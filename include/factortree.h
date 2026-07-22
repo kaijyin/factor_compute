@@ -104,11 +104,9 @@ private:
     ConstColumn source;
   };
 
-  size_t next_req_idx_;
   std::string expression_;
   OperatorPtr root_;
   OpExprMap expr_map_;
-  OperatorId next_op_id_; //   global operator id
   InitArgsPtr init_args_;
   std::vector<std::string> fields_;
   std::vector<OperatorPtr> input_operators_;

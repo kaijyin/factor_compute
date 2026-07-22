@@ -13,9 +13,11 @@
 namespace factor_tree {
 class DataOp : public BaseOperator {
 private:
-  OpResult GetResult(RequestIdx input) override final {
-    return OpResult(GetOpResult());
-  }
+  void Execute() override final {}
+
+  void BindInput(ConstColumn input) override { input_ = input; }
+
+  ConstColumn GetOpResult() const override { return input_; }
 
 public:
   static OperatorPtr Create(std::vector<Arg> args,
@@ -38,19 +40,27 @@ private:
 
 private:
   std::string data_name_;
+  ConstColumn input_;
 };
 
 class ConstantOp : public BaseOperator {
 private:
-  OpResult GetResult(RequestIdx input) override final {
-    if (GetOpCacheIdx() == input) {
-      return OpResult(GetOpResult());
-    }
+  void Execute() override final {}
+
+  void BindOutput(Column output) override {
+    BaseOperator::BindOutput(output);
+    FillOutput();
+  }
+
+  void ExpandStockNumber(size_t stock_num) override {
+    ResizeOutputBuffer(stock_num);
+    FillOutput();
+  }
+
+  void FillOutput() {
     OpOutput output(GetOpResultBuffer());
     output.GetColumn().fill(constant_value_);
-    UpdateRequestIdx(input);
-    return OpResult(GetOpResult());
-  };
+  }
 
 public:
   static OperatorPtr Create(std::vector<Arg> args,
@@ -73,8 +83,7 @@ public:
 private:
   ConstantOp(double constant_value, const OpInitArgs &init_args)
       : BaseOperator(init_args), constant_value_(constant_value) {
-    OpOutput output(GetOpResultBuffer());
-    output.GetColumn().fill(constant_value_);
+    FillOutput();
   };
 
 private:

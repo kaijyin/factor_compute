@@ -169,16 +169,6 @@ using OperatorPtr = std::shared_ptr<BaseOperator>;
 using OpExprMap = std::unordered_map<std::string, OperatorPtr>;
 using OpIdMap = std::unordered_map<OperatorId, OperatorPtr>;
 
-class OpResult {
-public:
-  explicit OpResult(ConstColumn data) : data_(data) {}
-
-  ConstColumn GetColumn() const { return data_; }
-
-private:
-  ConstColumn data_;
-};
-
 class OpOutput {
 public:
   explicit OpOutput(Column data)
@@ -190,7 +180,6 @@ private:
   MutableColumnView data_;
 };
 
-using RequestIdx = size_t;
 class OpInput {
 public:
   OpInput() = default;
@@ -306,25 +295,15 @@ public:
   virtual ~BaseOperator() = default;
 
   explicit BaseOperator(const OpInitArgs &init_args)
-      : op_config_(init_args), current_idx_(0), buffer_(Nstock()),
-        output_(buffer_.Get()), result_(output_) {}
+      : op_config_(init_args), buffer_(Nstock()), output_(buffer_.Get()) {}
 
-  inline virtual OpResult GetResult(RequestIdx input) = 0;
+  virtual void Execute() = 0;
 
   inline Column GetOpResultBuffer() { return output_; }
-  inline ConstColumn GetOpResult() const { return result_; }
+  virtual ConstColumn GetOpResult() const { return output_; }
 
-  inline size_t GetOpCacheIdx() const { return current_idx_; }
-
-  inline void UpdateRequestIdx(RequestIdx idx) {
-    current_idx_ = idx;
-    result_ = output_;
-  }
-
-  // Binds a non-owning input column. Used by DataOp.
-  inline void SetOpCache(size_t idx, ConstColumn data) {
-    current_idx_ = idx;
-    result_ = data;
+  virtual void BindInput(ConstColumn data) {
+    throw std::logic_error("operator does not accept external input");
   }
 
   virtual void BindOutput(Column output) {
@@ -332,13 +311,11 @@ public:
       throw std::invalid_argument("operator output size mismatch");
     }
     output_ = output;
-    result_ = output_;
   }
 
   void ResizeOutputBuffer(size_t stock_num) {
     buffer_.Resize(stock_num);
     output_ = buffer_.Get();
-    result_ = output_;
   }
 
   inline size_t Nstock() const { return op_config_.config->nstock; }
@@ -387,10 +364,8 @@ public:
 
 private:
   OpInitArgs op_config_;
-  RequestIdx current_idx_;
   Buffer buffer_;
   Column output_;
-  ConstColumn result_;
 };
 
 struct BaseState {
@@ -439,19 +414,11 @@ public:
     children.push_back(child_);
   }
 
-  //  计算函数，直接返回结果
-  OpResult GetResult(RequestIdx idx) override final {
-    if (GetOpCacheIdx() == idx) {
-      return OpResult(GetOpResult());
-    }
-    auto child_output = child_->GetResult(idx);
-    OpInput input(child_output.GetColumn());
+  void Execute() override final {
+    OpInput input(child_->GetOpResult());
     OpOutput output(GetOpResultBuffer());
 
     static_cast<RealOp *>(this)->Update(input, output);
-
-    UpdateRequestIdx(idx);
-    return OpResult(GetOpResult());
   };
 
 private:
@@ -514,22 +481,13 @@ public:
     children.push_back(right_child_);
   }
 
-  OpResult GetResult(RequestIdx idx) override final {
-    if (GetOpCacheIdx() == idx) {
-      return OpResult(GetOpResult());
-    }
-    auto left_output = left_child_->GetResult(idx);
-    auto right_output = right_child_->GetResult(idx);
-    OpInput input(left_output.GetColumn(), right_output.GetColumn());
+  void Execute() override final {
+    OpInput input(left_child_->GetOpResult(), right_child_->GetOpResult());
     OpOutput output(GetOpResultBuffer());
     //   有输入的Op需要实现这个接口
     //   即除data,constant,combined op外的所有算子都需要实现这个接口
 
     static_cast<RealOp *>(this)->Update(input, output);
-
-    // 更新缓存标记为最新的idx
-    UpdateRequestIdx(idx);
-    return OpResult(GetOpResult());
   };
 
 private:
@@ -601,24 +559,14 @@ public:
     children.push_back(third_child_);
   }
 
-  OpResult GetResult(RequestIdx idx) override final {
-    if (GetOpCacheIdx() == idx) {
-      return OpResult(GetOpResult());
-    }
-    auto first_output = first_child_->GetResult(idx);
-    auto second_output = second_child_->GetResult(idx);
-    auto third_output = third_child_->GetResult(idx);
-    OpInput input(first_output.GetColumn(), second_output.GetColumn(),
-                  third_output.GetColumn());
+  void Execute() override final {
+    OpInput input(first_child_->GetOpResult(), second_child_->GetOpResult(),
+                  third_child_->GetOpResult());
     OpOutput output(GetOpResultBuffer());
     //   有输入的Op需要实现这个接口
     //   即除data,constant,combined op外的所有算子都需要实现这个接口
 
     static_cast<RealOp *>(this)->Update(input, output);
-
-    // 更新缓存标记为最新的idx
-    UpdateRequestIdx(idx);
-    return OpResult(GetOpResult());
   };
 
 private:
@@ -763,6 +711,12 @@ public:
     }
   }
 
+  void Execute() override final {}
+
+  ConstColumn GetOpResult() const override {
+    return real_operator_->GetOpResult();
+  }
+
   OperatorPtr GetChild(const std::string &&child_name) const {
     auto it = child_.find(child_name);
     if (it == child_.end()) {
@@ -794,10 +748,6 @@ public:
     auto [root, expr_map] =
         build(expression_, GetInitArgs(), next_op_id, child_);
     real_operator_ = root;
-  }
-
-  OpResult GetResult(RequestIdx input) override final {
-    return real_operator_->GetResult(input);
   }
 
 private:

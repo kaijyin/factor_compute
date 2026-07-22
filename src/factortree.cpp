@@ -414,8 +414,7 @@ std::pair<OperatorPtr, OpExprMap> FromExpression(const std::string &expression,
 } // namespace
 
 FactorTree::FactorTree(const InitArgs &init_args)
-    : next_req_idx_(0), root_(nullptr), next_op_id_(0),
-      init_args_(std::make_shared<InitArgs>(init_args)) {
+    : root_(nullptr), init_args_(std::make_shared<InitArgs>(init_args)) {
   if (init_args_->stock_num == 0) {
     throw std::invalid_argument("stock_num must be greater than zero");
   }
@@ -470,9 +469,7 @@ void FactorTree::Build(const std::string &expression,
   expression_ = expression;
   root_ = root;
   expr_map_ = expr_map;
-  next_op_id_ = next_op_id;
   fields_ = fields;
-  next_req_idx_ = 0;
   input_operators_.clear();
   input_operators_.reserve(fields_.size());
   for (const std::string &field : fields_) {
@@ -482,18 +479,17 @@ void FactorTree::Build(const std::string &expression,
   }
   execution_nodes_.clear();
   std::unordered_set<const BaseOperator *> visited;
-  std::function<void(const OperatorPtr &)> visit =
-      [&](const OperatorPtr &op) {
-        if (!op || !visited.insert(op.get()).second) {
-          return;
-        }
-        std::vector<OperatorPtr> children;
-        op->GetChildren(children);
-        for (const OperatorPtr &child : children) {
-          visit(child);
-        }
-        execution_nodes_.push_back(op);
-      };
+  std::function<void(const OperatorPtr &)> visit = [&](const OperatorPtr &op) {
+    if (!op || !visited.insert(op.get()).second) {
+      return;
+    }
+    std::vector<OperatorPtr> children;
+    op->GetChildren(children);
+    for (const OperatorPtr &child : children) {
+      visit(child);
+    }
+    execution_nodes_.push_back(op);
+  };
   visit(root_);
   input_bindings_.clear();
   output_bindings_.clear();
@@ -524,8 +520,7 @@ void FactorTree::SetInput(Input input) {
     }
   }
 
-  std::vector<std::vector<InputBinding>> input_bindings(
-      init_args_->batch_size);
+  std::vector<std::vector<InputBinding>> input_bindings(init_args_->batch_size);
   for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
     const size_t offset = batch * init_args_->stock_num;
     auto &bindings = input_bindings[batch];
@@ -542,7 +537,7 @@ void FactorTree::SetInput(Input input) {
 
   input_bindings_ = std::move(input_bindings);
   for (const InputBinding &binding : input_bindings_.front()) {
-    binding.op->SetOpCache(next_req_idx_ + 1, binding.source);
+    binding.op->BindInput(binding.source);
   }
   input_set_ = true;
 }
@@ -580,8 +575,9 @@ void FactorTree::Execute() {
   assert(input_set_);
   assert(output_set_);
 
-  ++next_req_idx_;
-  root_->GetResult(next_req_idx_);
+  for (const OperatorPtr &node : execution_nodes_) {
+    node->Execute();
+  }
 }
 
 void FactorTree::BatchExecute() {
@@ -592,7 +588,7 @@ void FactorTree::BatchExecute() {
   for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
     root_->BindOutput(output_bindings_[batch]);
     for (const InputBinding &binding : input_bindings_[batch]) {
-      binding.op->SetOpCache(next_req_idx_ + 1, binding.source);
+      binding.op->BindInput(binding.source);
     }
     Execute();
   }
