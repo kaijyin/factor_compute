@@ -1,0 +1,999 @@
+#include "Checkpoint.hpp"
+#include "factortree.h"
+
+#include <cassert>
+#include <cstdio>
+#include <unordered_map>
+#include <xtensor/xrandom.hpp>
+#include <xtensor/xtensor.hpp>
+#include <xtensor/xview.hpp>
+
+#include <gtest/gtest.h>
+
+using namespace factor_tree;
+int nstock = 50;
+int timestamp = 10000;
+int window = 30;
+
+// Helper function to compare two values, considering NaN equality
+bool AreEqual(double a, double b) {
+  return (std::isnan(a) && std::isnan(b)) || (a == b);
+}
+
+TEST(Serialize, TsMeanOp) {
+  // 创建测试所需的数据
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+
+  // 创建第一个 FactorTree 实例
+  FactorTree tree(nstock);
+  std::string expression = "ts_mean(@open, " + std::to_string(window) + ")";
+  tree.CreateTree(expression);
+
+  // 运行一半的时间点来填充树的内部状态
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 使用Checkpoint序列化FactorTree
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建新的FactorTree实例并反序列化
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression); // 需要先创建相同的树结构
+  {
+    ss->seekg(0); // 重置流位置
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续为两个树提供相同的输入数据，并比较输出
+  for (int i = halfway_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    // 验证两个树的输出一致
+    ASSERT_EQ(original_output.size(), restored_output.size());
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, ExpandingNstockTest) {
+  // 定义初始股票数量和扩展后的股票数量
+  int initial_nstock = 50;
+  int expanded_nstock = 100; // 扩大的股票数量
+
+  // 创建测试所需的数据
+  // 注意：数据维度应足够大以适应扩展后的股票数量
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 1);
+
+  // 创建使用初始股票数量的 FactorTree 实例
+  FactorTree tree(initial_nstock);
+  std::string expression = "ts_mean(@open, " + std::to_string(window) + ")";
+  tree.CreateTree(expression);
+
+  // 运行一段时间来填充树的内部状态，但只使用初始股票数量的数据
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    // 提取初始股票数量的数据
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    tree.Update(values);
+  }
+
+  // 保存最后一次更新的输出结果，用于后续比较
+  auto last_output_original =
+      tree.Update({{"open", xt::view(open, halfway_point - 1,
+                                     xt::range(0, initial_nstock))}});
+
+  // 使用Checkpoint序列化FactorTree
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建扩展股票数量的新FactorTree实例并反序列化
+  FactorTree expanded_tree(expanded_nstock);
+  expanded_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(expanded_tree);
+  }
+
+  // 继续为两个树提供相同的输入数据，但扩展树接收更多股票数据
+  for (int i = halfway_point; i < timestamp; i++) {
+    // 原始树仍使用初始股票数量
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values_original{
+        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+
+    // 扩展树使用全部扩展股票数量
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values_expanded{
+        {"open", xt::view(open, i, xt::all())}};
+
+    auto original_output = tree.Update(values_original);
+    auto expanded_output = expanded_tree.Update(values_expanded);
+
+    // 验证两个树在重叠股票部分的输出一致
+    ASSERT_EQ(original_output.size(), initial_nstock);
+    ASSERT_EQ(expanded_output.size(), expanded_nstock);
+
+    for (int j = 0; j < initial_nstock; j++) {
+      ASSERT_TRUE(AreEqual(original_output[j], expanded_output[j]))
+          << "输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, MultipleExpansionTest) {
+  // 测试多次扩展股票数量的情况
+  int initial_nstock = 30;
+  int middle_nstock = 60;
+  int final_nstock = 120;
+
+  // 创建足够大的测试数据
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, final_nstock}, 0, 1);
+
+  // 表达式使用多个操作符以测试复杂情况
+  std::string expression = "ts_ema(ts_std(@open, " + std::to_string(window) +
+                           "), " + std::to_string(window) + ")";
+
+  // 第一阶段：创建初始树并更新
+  FactorTree initial_tree(initial_nstock);
+  initial_tree.CreateTree(expression);
+
+  int first_point = timestamp / 4;
+  for (int i = 0; i < first_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    initial_tree.Update(values);
+  }
+
+  // 第一次序列化
+  std::shared_ptr<std::stringstream> ss1 =
+      std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss1);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(initial_tree);
+  }
+
+  // 第二阶段：创建中等大小的树并反序列化
+  FactorTree middle_tree(middle_nstock);
+  middle_tree.CreateTree(expression);
+  {
+    ss1->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss1);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(middle_tree);
+  }
+
+  // 继续更新中等大小的树
+  int second_point = timestamp / 2;
+  for (int i = first_point; i < second_point; i++) {
+    // 初始树继续接收原始数量的股票数据
+    std::unordered_map<std::string, xt::xtensor<double, 1>> initial_values{
+        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    initial_tree.Update(initial_values);
+
+    // 中等树接收更大数量的股票数据
+    std::unordered_map<std::string, xt::xtensor<double, 1>> middle_values{
+        {"open", xt::view(open, i, xt::range(0, middle_nstock))}};
+    middle_tree.Update(middle_values);
+  }
+
+  // 第二次序列化
+  std::shared_ptr<std::stringstream> ss2 =
+      std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss2);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(middle_tree);
+  }
+
+  // 第三阶段：创建最终大小的树并反序列化
+  FactorTree final_tree(final_nstock);
+  final_tree.CreateTree(expression);
+  {
+    ss2->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss2);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(final_tree);
+  }
+
+  // 继续处理并验证结果
+  for (int i = second_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> initial_values{
+        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    auto initial_output = initial_tree.Update(initial_values);
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> middle_values{
+        {"open", xt::view(open, i, xt::range(0, middle_nstock))}};
+    auto middle_output = middle_tree.Update(middle_values);
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> final_values{
+        {"open", xt::view(open, i, xt::range(0, final_nstock))}};
+    auto final_output = final_tree.Update(final_values);
+
+    // 验证所有重叠部分的结果一致
+    for (int j = 0; j < initial_nstock; j++) {
+      ASSERT_TRUE(AreEqual(initial_output[j], middle_output[j]))
+          << "初始与中等树输出不匹配，时间点 " << i << "，股票 " << j;
+      ASSERT_TRUE(AreEqual(initial_output[j], final_output[j]))
+          << "初始与最终树输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+
+    // 验证中等与最终树的中间部分一致
+    for (int j = initial_nstock; j < middle_nstock; j++) {
+      ASSERT_TRUE(AreEqual(middle_output[j], final_output[j]))
+          << "中等与最终树输出不匹配，时间点 " << i << "，股票 " << j
+          << " middle:" << middle_output[j] << " final:" << final_output[j];
+    }
+  }
+}
+
+TEST(Serialize, ComplexOperatorTree) {
+  // 创建一个更复杂的表达式
+  std::string expression =
+      "ts_mean(ts_ema(ts_std(@open, " + std::to_string(window) + "), " +
+      std::to_string(window) + "), " + std::to_string(window) + ")";
+
+  // 生成测试数据
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+
+  // 创建原始树并处理一部分数据
+  FactorTree tree(nstock);
+  tree.CreateTree(expression);
+
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 使用Checkpoint序列化
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建新树并反序列化
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续处理剩余数据并验证结果
+  for (int i = halfway_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "复杂树输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, MultiInputTree) {
+  // 测试多输入操作符
+  std::string expression = "ts_filter_up(@low, ts_ema(@high, " +
+                           std::to_string(window) + "), " +
+                           std::to_string(window) + ")";
+
+  // 生成测试数据
+  xt::xtensor<double, 2> low =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  xt::xtensor<double, 2> high =
+      xt::random::randn<double>({timestamp, nstock}, 0, 3);
+
+  // 创建原始树并处理一部分数据
+  FactorTree tree(nstock);
+  tree.CreateTree(expression);
+
+  int checkpoint_point = timestamp / 3;
+  for (int i = 0; i < checkpoint_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"low", xt::view(low, i, xt::all())},
+        {"high", xt::view(high, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 序列化状态
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建新树并恢复状态
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续处理并比较结果
+  for (int i = checkpoint_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"low", xt::view(low, i, xt::all())},
+        {"high", xt::view(high, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "多输入树输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+// 测试包含NaN值和特殊情况
+TEST(Serialize, RobustnessTest) {
+  std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
+
+  // 生成包含一些特殊模式的数据
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+
+  // 添加一些特殊数据模式
+  for (int i = 0; i < timestamp; i++) {
+    // 恒定值
+    open(i, 0) = 10.0;
+
+    // 单调递增序列
+    open(i, 1) = i;
+
+    // 包含NaN值的序列
+    if (i % 5 == 0) {
+      open(i, 2) = std::numeric_limits<double>::quiet_NaN();
+    }
+  }
+
+  // 创建原始树并处理一部分数据
+  FactorTree tree(nstock);
+  tree.CreateTree(expression);
+
+  int checkpoint_point = timestamp / 2;
+  for (int i = 0; i < checkpoint_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 序列化状态
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建新树并恢复状态
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续处理并比较结果
+  for (int i = checkpoint_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "特殊数据测试输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, TsMaxOp) {
+  // 创建测试所需的数据
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+
+  // 创建第一个 FactorTree 实例
+  FactorTree tree(nstock);
+  std::string expression = "ts_max(@open, " + std::to_string(window) + ")";
+  tree.CreateTree(expression);
+
+  // 运行一半的时间点来填充树的内部状态
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 使用Checkpoint序列化FactorTree
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建新的FactorTree实例并反序列化
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression); // 需要先创建相同的树结构
+  {
+    ss->seekg(0); // 重置流位置
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续为两个树提供相同的输入数据，并比较输出
+  for (int i = halfway_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    // 验证两个树的输出一致
+    ASSERT_EQ(original_output.size(), restored_output.size());
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "TsMax输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, TsTopkMeanOp) {
+  // 创建测试所需的数据
+  xt::xtensor<double, 2> price =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  xt::xtensor<double, 2> volume =
+      xt::random::randn<double>({timestamp, nstock}, 1, 2);
+
+  // 创建第一个 FactorTree 实例
+  FactorTree tree(nstock);
+  double ratio = 0.3; // 选择top 30%
+  std::string expression = "ts_topk_mean(@price, @volume, " +
+                           std::to_string(window) + ", " +
+                           std::to_string(ratio) + ")";
+  tree.CreateTree(expression);
+
+  // 运行一半的时间点来填充树的内部状态
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"price", xt::view(price, i, xt::all())},
+        {"volume", xt::view(volume, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 使用Checkpoint序列化FactorTree
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建新的FactorTree实例并反序列化
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续为两个树提供相同的输入数据，并比较输出
+  for (int i = halfway_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"price", xt::view(price, i, xt::all())},
+        {"volume", xt::view(volume, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    // 验证两个树的输出一致
+    ASSERT_EQ(original_output.size(), restored_output.size());
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "TsTopkMean输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, TsRankOp) {
+  // 创建测试所需的数据
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+
+  // 创建第一个 FactorTree 实例
+  FactorTree tree(nstock);
+  std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
+  tree.CreateTree(expression);
+
+  // 运行一半的时间点来填充树的内部状态
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 使用Checkpoint序列化FactorTree
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 创建新的FactorTree实例并反序列化
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续为两个树提供相同的输入数据，并比较输出
+  for (int i = halfway_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    // 验证两个树的输出一致
+    ASSERT_EQ(original_output.size(), restored_output.size());
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "TsRank输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, TsRankWithNaNValues) {
+  // 测试TsRank在包含NaN值情况下的序列化
+  xt::xtensor<double, 2> open =
+      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+
+  // 人为添加一些NaN值
+  for (int i = 0; i < timestamp; i++) {
+    if (i % 7 == 0) { // 每7个时间点设置一些NaN值
+      for (int j = 0; j < nstock; j += 3) {
+        open(i, j) = std::numeric_limits<double>::quiet_NaN();
+      }
+    }
+  }
+
+  FactorTree tree(nstock);
+  std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
+  tree.CreateTree(expression);
+
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 序列化
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 反序列化
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续测试
+  for (int i = halfway_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"open", xt::view(open, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "TsRank NaN测试输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, CombinedOperatorsTest) {
+  // 测试组合使用这些操作符的复杂表达式
+  xt::xtensor<double, 2> price =
+      xt::random::randn<double>({timestamp, nstock}, 10, 5);
+  xt::xtensor<double, 2> volume =
+      xt::random::randn<double>({timestamp, nstock}, 100, 50);
+
+  FactorTree tree(nstock);
+  // 复杂表达式：结合rank、max和topk_mean
+  std::string expression = "ts_rank(ts_max(@price, " + std::to_string(window) +
+                           "), " + std::to_string(window) + ")";
+  tree.CreateTree(expression);
+
+  int checkpoint_point = timestamp / 3;
+  for (int i = 0; i < checkpoint_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"price", xt::view(price, i, xt::all())},
+        {"volume", xt::view(volume, i, xt::all())}};
+    tree.Update(values);
+  }
+
+  // 序列化
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 反序列化
+  FactorTree restored_tree(nstock);
+  restored_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(restored_tree);
+  }
+
+  // 继续测试
+  for (int i = checkpoint_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"price", xt::view(price, i, xt::all())},
+        {"volume", xt::view(volume, i, xt::all())}};
+
+    auto original_output = tree.Update(values);
+    auto restored_output = restored_tree.Update(values);
+
+    for (int j = 0; j < nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], restored_output[j]))
+          << "组合操作符测试输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, TsTopkMeanExpandStockTest) {
+  // 测试TsTopkMean在股票数量扩展时的序列化
+  int initial_nstock = 40;
+  int expanded_nstock = 80;
+
+  xt::xtensor<double, 2> price =
+      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 1);
+  xt::xtensor<double, 2> volume =
+      xt::random::randn<double>({timestamp, expanded_nstock}, 1, 2);
+
+  FactorTree tree(initial_nstock);
+  double ratio = 0.25;
+  std::string expression = "ts_topk_mean(@price, @volume, " +
+                           std::to_string(window) + ", " +
+                           std::to_string(ratio) + ")";
+  tree.CreateTree(expression);
+
+  int halfway_point = timestamp / 2;
+  for (int i = 0; i < halfway_point; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"price", xt::view(price, i, xt::range(0, initial_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, initial_nstock))}};
+    tree.Update(values);
+  }
+
+  // 序列化
+  std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(tree);
+  }
+
+  // 用扩展的股票数量反序列化
+  FactorTree expanded_tree(expanded_nstock);
+  expanded_tree.CreateTree(expression);
+  {
+    ss->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(expanded_tree);
+  }
+
+  // 继续测试
+  for (int i = halfway_point; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values_original{
+        {"price", xt::view(price, i, xt::range(0, initial_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, initial_nstock))}};
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values_expanded{
+        {"price", xt::view(price, i, xt::all())},
+        {"volume", xt::view(volume, i, xt::all())}};
+
+    auto original_output = tree.Update(values_original);
+    auto expanded_output = expanded_tree.Update(values_expanded);
+
+    // 验证重叠部分一致
+    for (int j = 0; j < initial_nstock; j++) {
+      EXPECT_TRUE(AreEqual(original_output[j], expanded_output[j]))
+          << "TsTopkMean扩展测试输出不匹配，时间点 " << i << "，股票 " << j;
+    }
+  }
+}
+
+TEST(Serialize, TsTopkMeanMultipleExpansionTest) {
+  // 测试TsTopkMean在连续多次扩展股票数量时的序列化和状态保持
+  int stage1_nstock = 20;  // 第一阶段股票数
+  int stage2_nstock = 50;  // 第二阶段股票数
+  int stage3_nstock = 100; // 第三阶段股票数
+  int stage4_nstock = 150; // 第四阶段股票数
+
+  // 创建足够大的测试数据以支持所有阶段
+  xt::xtensor<double, 2> price =
+      xt::random::randn<double>({timestamp, stage4_nstock}, 10, 5);
+  xt::xtensor<double, 2> volume =
+      xt::random::randn<double>({timestamp, stage4_nstock}, 100, 50);
+
+  double ratio = 0.3; // 选择top 30%
+  std::string expression = "ts_topk_mean(@price, @volume, " +
+                           std::to_string(window) + ", " +
+                           std::to_string(ratio) + ")";
+
+  // === 第一阶段：创建初始树 ===
+  FactorTree stage1_tree(stage1_nstock);
+  stage1_tree.CreateTree(expression);
+
+  int stage1_end = timestamp / 5;
+  for (int i = 0; i < stage1_end; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
+        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+    stage1_tree.Update(values);
+  }
+
+  // 序列化第一阶段状态
+  std::shared_ptr<std::stringstream> ss1 =
+      std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss1);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(stage1_tree);
+  }
+
+  // === 第二阶段：扩展到50只股票 ===
+  FactorTree stage2_tree(stage2_nstock);
+  stage2_tree.CreateTree(expression);
+  {
+    ss1->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss1);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(stage2_tree);
+  }
+
+  int stage2_end = timestamp * 2 / 5;
+  for (int i = stage1_end; i < stage2_end; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values1{
+        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values2{
+        {"price", xt::view(price, i, xt::range(0, stage2_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage2_nstock))}};
+
+    auto output1 = stage1_tree.Update(values1);
+    auto output2 = stage2_tree.Update(values2);
+
+    // 验证重叠部分一致
+    for (int j = 0; j < stage1_nstock; j++) {
+      EXPECT_TRUE(AreEqual(output1[j], output2[j]))
+          << "第二阶段扩展测试失败，时间点 " << i << "，股票 " << j
+          << " stage1:" << output1[j] << " stage2:" << output2[j];
+    }
+  }
+
+  // 序列化第二阶段状态
+  std::shared_ptr<std::stringstream> ss2 =
+      std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss2);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(stage2_tree);
+  }
+
+  // === 第三阶段：扩展到100只股票 ===
+  FactorTree stage3_tree(stage3_nstock);
+  stage3_tree.CreateTree(expression);
+  {
+    ss2->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss2);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(stage3_tree);
+  }
+
+  int stage3_end = timestamp * 3 / 5;
+  for (int i = stage2_end; i < stage3_end; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values1{
+        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values2{
+        {"price", xt::view(price, i, xt::range(0, stage2_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage2_nstock))}};
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values3{
+        {"price", xt::view(price, i, xt::range(0, stage3_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage3_nstock))}};
+
+    auto output1 = stage1_tree.Update(values1);
+    auto output2 = stage2_tree.Update(values2);
+    auto output3 = stage3_tree.Update(values3);
+
+    // 验证所有重叠部分一致
+    for (int j = 0; j < stage1_nstock; j++) {
+      EXPECT_TRUE(AreEqual(output1[j], output2[j]))
+          << "第三阶段扩展测试失败(1vs2)，时间点 " << i << "，股票 " << j;
+      EXPECT_TRUE(AreEqual(output1[j], output3[j]))
+          << "第三阶段扩展测试失败(1vs3)，时间点 " << i << "，股票 " << j;
+    }
+
+    for (int j = stage1_nstock; j < stage2_nstock; j++) {
+      EXPECT_TRUE(AreEqual(output2[j], output3[j]))
+          << "第三阶段扩展测试失败(2vs3)，时间点 " << i << "，股票 " << j;
+    }
+  }
+
+  // 序列化第三阶段状态
+  std::shared_ptr<std::stringstream> ss3 =
+      std::make_shared<std::stringstream>();
+  {
+    auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss3);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(stage3_tree);
+  }
+
+  // === 第四阶段：最终扩展到150只股票 ===
+  FactorTree stage4_tree(stage4_nstock);
+  stage4_tree.CreateTree(expression);
+  {
+    ss3->seekg(0);
+    auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss3);
+    auto g_ckpt = std::make_shared<Checkpoint>();
+    g_ckpt->set_archive(archive);
+    g_ckpt->ar(stage4_tree);
+  }
+
+  // 最终阶段测试
+  for (int i = stage3_end; i < timestamp; i++) {
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values1{
+        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values2{
+        {"price", xt::view(price, i, xt::range(0, stage2_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage2_nstock))}};
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values3{
+        {"price", xt::view(price, i, xt::range(0, stage3_nstock))},
+        {"volume", xt::view(volume, i, xt::range(0, stage3_nstock))}};
+
+    std::unordered_map<std::string, xt::xtensor<double, 1>> values4{
+        {"price", xt::view(price, i, xt::all())},
+        {"volume", xt::view(volume, i, xt::all())}};
+
+    auto output1 = stage1_tree.Update(values1);
+    auto output2 = stage2_tree.Update(values2);
+    auto output3 = stage3_tree.Update(values3);
+    auto output4 = stage4_tree.Update(values4);
+
+    // 验证所有重叠部分的一致性
+    for (int j = 0; j < stage1_nstock; j++) {
+      EXPECT_TRUE(AreEqual(output1[j], output2[j]))
+          << "最终阶段测试失败(1vs2)，时间点 " << i << "，股票 " << j;
+      EXPECT_TRUE(AreEqual(output1[j], output3[j]))
+          << "最终阶段测试失败(1vs3)，时间点 " << i << "，股票 " << j;
+      EXPECT_TRUE(AreEqual(output1[j], output4[j]))
+          << "最终阶段测试失败(1vs4)，时间点 " << i << "，股票 " << j;
+    }
+
+    for (int j = stage1_nstock; j < stage2_nstock; j++) {
+      EXPECT_TRUE(AreEqual(output2[j], output3[j]))
+          << "最终阶段测试失败(2vs3)，时间点 " << i << "，股票 " << j;
+      EXPECT_TRUE(AreEqual(output2[j], output4[j]))
+          << "最终阶段测试失败(2vs4)，时间点 " << i << "，股票 " << j;
+    }
+
+    for (int j = stage2_nstock; j < stage3_nstock; j++) {
+      EXPECT_TRUE(AreEqual(output3[j], output4[j]))
+          << "最终阶段测试失败(3vs4)，时间点 " << i << "，股票 " << j;
+    }
+
+    // 验证最终状态的数据结构完整性
+    EXPECT_EQ(output1.size(), stage1_nstock);
+    EXPECT_EQ(output2.size(), stage2_nstock);
+    EXPECT_EQ(output3.size(), stage3_nstock);
+    EXPECT_EQ(output4.size(), stage4_nstock);
+  }
+}

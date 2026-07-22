@@ -1,0 +1,73 @@
+from conan import ConanFile
+from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
+
+
+class FactorTreeConan(ConanFile):
+    required_conan_version = ">=2.0"
+    name = "factor-tree"
+    description = "Expression-based financial factor calculation library."
+    license = "Proprietary"
+    topics = ("quant", "factor", "time-series")
+
+    package_type = "static-library"
+    settings = "os", "compiler", "arch", "build_type"
+    options = {
+        "with_benchmarks": [True, False],
+        "with_python": [True, False],
+        "with_tests": [True, False],
+    }
+    default_options = {
+        "with_benchmarks": True,
+        "with_python": True,
+        "with_tests": True,
+    }
+    exports_sources = (
+        "CMakeLists.txt",
+        "benchmark/**",
+        "factor_tree_py/**",
+        "include/**",
+        "src/**",
+        "tests/**",
+    )
+
+    def requirements(self):
+        self.requires("cereal/1.3.2")
+        self.requires("xsimd/13.0.0")
+        self.requires("xtensor/0.25.0")
+        if self.options.with_python:
+            self.requires("pybind11/2.10.0")
+        if self.options.with_tests:
+            self.requires("gtest/1.12.1")
+
+    def generate(self):
+        toolchain = CMakeToolchain(self)
+        toolchain.cache_variables["BUILD_BENCHMARKS"] = (
+            self.options.with_benchmarks
+        )
+        toolchain.cache_variables["BUILD_PYTHON_BINDINGS"] = (
+            self.options.with_python
+        )
+        toolchain.cache_variables["BUILD_TESTS"] = self.options.with_tests
+        toolchain.generate()
+
+        dependencies = CMakeDeps(self)
+        dependencies.generate()
+
+    def layout(self):
+        cmake_layout(self)
+
+    def build(self):
+        cmake = CMake(self)
+        cmake.configure()
+        cmake.build()
+
+    def package(self):
+        cmake = CMake(self)
+        cmake.install()
+
+    def package_info(self):
+        self.cpp_info.set_property("cmake_file_name", "FactorTree")
+        self.cpp_info.set_property(
+            "cmake_target_name", "FactorTree::FactorTree"
+        )
+        self.cpp_info.libs = ["FactorTree"]

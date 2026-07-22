@@ -1,0 +1,2 @@
+/usr/bin/ar qc libFactorTree.a CMakeFiles/FactorTree.dir/src/factortree.cpp.o
+/usr/bin/ranlib libFactorTree.a

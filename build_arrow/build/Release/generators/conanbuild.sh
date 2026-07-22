@@ -1,0 +1,1 @@
+. "/home/qying/code/factor_tree/build_arrow/build/Release/generators/conanbuildenv-release-x86_64.sh"

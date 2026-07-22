@@ -1,0 +1,77 @@
+# Factor Tree
+
+Factor Tree 是一个高性能因子计算库，支持通过表达式构建多种金融时间序列计算。本项目同时提供 C++ 和 Python 接口。
+
+## 1. 编译
+
+```bash
+# 首次使用时安装 Conan 2
+pip install "conan>=2"
+# build.sh 会在缺少默认 profile 时自动执行 conan profile detect
+
+# 默认使用 Release 模式编译
+./build.sh
+
+# debug 模式编译
+./build.sh --debug
+
+# 清理构建目录并重新编译
+# 如果修改后需要安装库到系统，最好是clean编译，这样会保证安装的是最新的库
+./build.sh --clean
+
+```
+
+`build.sh` 会先根据 `conanfile.py` 安装 cereal、xtensor/xtl、GoogleTest
+和 pybind11，再调用 CMake 编译；仓库不再内置第三方源码。
+
+## 2. 安装
+
+```bash
+# 系统级安装（需要 sudo 权限）
+./install.sh
+```
+_安装脚本会：_
+
+_将 C++ 库文件安装到系统库目录_
+
+_将头文件安装到系统包含目录_
+
+_将 Python 模块安装到 Python 的 site-packages 目录_
+
+_更新动态链接器缓存_
+
+## 3.demo
+
+### c++
+```bash
+# 进入演示目录
+cd demo
+# 编译 C++ 演示程序
+g++ -std=c++17 -o demo demo.cpp -lFactorTree
+# 运行演示
+./demo
+```
+### python
+```bash
+# 进入演示目录
+cd demo
+# 运行 Python 演示程序
+python demo.py
+```
+
+## 4. Benchmark
+
+```bash
+# 参数依次为元素数量和迭代次数；省略时使用 1048576 和 20
+./build_release/build/Release/xtensor_bench [elements] [iterations]
+```
+
+该基准比较 xtensor 表达式、直接 xsimd 和相同编译选项下的直接循环，并在
+计时前校验三种实现的计算结果。
+
+## 5. 测试
+
+```bash
+#运行所有系统测试
+./run_all_test.sh
+```
