@@ -15,7 +15,7 @@ size_t num_nan = 1000;
 TEST(Relu, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "relu(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -23,7 +23,7 @@ TEST(Relu, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected =
         xt::maximum(xt::view(open, i, xt::all()), 0.0);
     expected = xt::where(xt::isnan(xt::view(open, i, xt::all())),
@@ -45,7 +45,7 @@ TEST(Relu, MathTest) {
 TEST(If, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "if(@open,@close,@volume)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -58,7 +58,7 @@ TEST(If, MathTest) {
         {"close", xt::view(close, i, xt::all())},
         {"volume", xt::view(volume, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto open_row = xt::view(open, i, xt::all());
     auto close_row = xt::view(close, i, xt::all());
     auto volume_row = xt::view(volume, i, xt::all());
@@ -90,7 +90,7 @@ TEST(If, MathTest) {
 TEST(Constant, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "add(@open,-1.5)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -98,7 +98,7 @@ TEST(Constant, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::view(open, i, xt::all()) - 1.5;
 
     for (size_t j = 0; j < nstock; j++) {
@@ -118,7 +118,7 @@ TEST(Constant, MathTest) {
 TEST(Greater, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "greater(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -128,7 +128,7 @@ TEST(Greater, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::greater(
         xt::view(open, i, xt::all()), xt::view(close, i, xt::all()));
 
@@ -148,7 +148,7 @@ TEST(Greater, MathTest) {
 TEST(Less, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "less(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -158,7 +158,7 @@ TEST(Less, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected =
         xt::less(xt::view(open, i, xt::all()), xt::view(close, i, xt::all()));
 
@@ -178,7 +178,7 @@ TEST(Less, MathTest) {
 TEST(Add, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "add(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -188,7 +188,7 @@ TEST(Add, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected =
         xt::view(open, i, xt::all()) + xt::view(close, i, xt::all());
 
@@ -209,7 +209,7 @@ TEST(Add, MathTest) {
 TEST(Subtract, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "subtract(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -219,7 +219,7 @@ TEST(Subtract, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected =
         xt::view(open, i, xt::all()) - xt::view(close, i, xt::all());
 
@@ -240,7 +240,7 @@ TEST(Subtract, MathTest) {
 TEST(Multiply, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "multiply(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -250,7 +250,7 @@ TEST(Multiply, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected =
         xt::view(open, i, xt::all()) * xt::view(close, i, xt::all());
 
@@ -271,7 +271,7 @@ TEST(Multiply, MathTest) {
 TEST(Divide, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "divide(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -281,7 +281,7 @@ TEST(Divide, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected =
         xt::view(open, i, xt::all()) / xt::view(close, i, xt::all());
 
@@ -302,7 +302,7 @@ TEST(Divide, MathTest) {
 TEST(Divide2, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "divide2(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -314,7 +314,7 @@ TEST(Divide2, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
     auto open_row = xt::view(open, i, xt::all());
@@ -355,7 +355,7 @@ TEST(Divide2, MathTest) {
 TEST(Abs, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "abs(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -363,7 +363,7 @@ TEST(Abs, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::abs(xt::view(open, i, xt::all()));
 
     for (size_t j = 0; j < nstock; j++) {
@@ -383,7 +383,7 @@ TEST(Abs, MathTest) {
 TEST(Log1p, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "log1p(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -391,7 +391,7 @@ TEST(Log1p, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::log1p(xt::view(open, i, xt::all()));
 
     for (size_t j = 0; j < nstock; j++) {
@@ -411,7 +411,7 @@ TEST(Log1p, MathTest) {
 TEST(Sqrt, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "sqrt(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -419,7 +419,7 @@ TEST(Sqrt, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::sqrt(xt::view(open, i, xt::all()));
 
     for (size_t j = 0; j < nstock; j++) {
@@ -439,7 +439,7 @@ TEST(Sqrt, MathTest) {
 TEST(Expm1, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "expm1(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -447,7 +447,7 @@ TEST(Expm1, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::expm1(xt::view(open, i, xt::all()));
 
     for (size_t j = 0; j < nstock; j++) {
@@ -467,7 +467,7 @@ TEST(Expm1, MathTest) {
 TEST(Minus, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "minus(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -475,7 +475,7 @@ TEST(Minus, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = -xt::view(open, i, xt::all());
 
     for (size_t j = 0; j < nstock; j++) {
@@ -495,7 +495,7 @@ TEST(Minus, MathTest) {
 TEST(Power2, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "power2(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -503,7 +503,7 @@ TEST(Power2, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::pow(xt::view(open, i, xt::all()), 2);
 
     for (size_t j = 0; j < nstock; j++) {
@@ -523,7 +523,7 @@ TEST(Power2, MathTest) {
 TEST(Power3, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "power3(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -531,7 +531,7 @@ TEST(Power3, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::pow(xt::view(open, i, xt::all()), 3);
 
     for (size_t j = 0; j < nstock; j++) {
@@ -551,7 +551,7 @@ TEST(Power3, MathTest) {
 TEST(Power4, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "power4(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -559,7 +559,7 @@ TEST(Power4, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::pow(xt::view(open, i, xt::all()), 4);
 
     for (size_t j = 0; j < nstock; j++) {
@@ -579,7 +579,7 @@ TEST(Power4, MathTest) {
 TEST(Positive, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "positive(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -589,7 +589,7 @@ TEST(Positive, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
     xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
@@ -617,7 +617,7 @@ TEST(Positive, MathTest) {
 TEST(Negative, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "negative(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -627,7 +627,7 @@ TEST(Negative, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
     xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
@@ -654,7 +654,7 @@ TEST(Negative, MathTest) {
 TEST(Null, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "null(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -662,7 +662,7 @@ TEST(Null, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
 
     for (size_t j = 0; j < nstock; j++) {
@@ -682,7 +682,7 @@ TEST(Null, MathTest) {
 TEST(Inverse, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "inverse(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -690,7 +690,7 @@ TEST(Inverse, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
     xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
@@ -720,7 +720,7 @@ TEST(Inverse, MathTest) {
 TEST(CsZscore, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_zscore(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -728,7 +728,7 @@ TEST(CsZscore, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Calculate mean and standard deviation
     auto row = xt::view(open, i, xt::all());
@@ -754,7 +754,7 @@ TEST(CsZscore, MathTest) {
 TEST(CsDemean, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_demean(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -762,7 +762,7 @@ TEST(CsDemean, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Calculate the mean
     auto row = xt::view(open, i, xt::all());
@@ -786,7 +786,7 @@ TEST(CsDemean, MathTest) {
 TEST(CsMean, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_mean(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -794,7 +794,7 @@ TEST(CsMean, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Calculate the mean
     auto row = xt::view(open, i, xt::all());
@@ -822,7 +822,7 @@ TEST(CsMean, MathTest) {
 TEST(CsStd, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_std(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -830,7 +830,7 @@ TEST(CsStd, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Calculate the standard deviation
     auto row = xt::view(open, i, xt::all());
@@ -858,7 +858,7 @@ TEST(CsStd, MathTest) {
 TEST(CsSum, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_sum(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -866,7 +866,7 @@ TEST(CsSum, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Calculate sum manually
     auto row = xt::view(open, i, xt::all());
@@ -901,7 +901,7 @@ TEST(CsSum, MathTest) {
 TEST(CsMinMax, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_minmax(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -909,7 +909,7 @@ TEST(CsMinMax, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Calculate the position values manually
     auto row = xt::view(open, i, xt::all());
@@ -969,7 +969,7 @@ TEST(CsMinMax, MathTest) {
 TEST(CsWinsorize, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_winsorize(@open,2.0)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -977,7 +977,7 @@ TEST(CsWinsorize, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Calculate winsorized values manually
     auto row = xt::view(open, i, xt::all());
@@ -1027,7 +1027,7 @@ TEST(CsWinsorize, MathTest) {
 TEST(CsRank, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_rank(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -1035,7 +1035,7 @@ TEST(CsRank, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto row = xt::view(open, i, xt::all());
 
     // Verify basic properties of the rank transformation
@@ -1095,7 +1095,7 @@ TEST(CsRank, MathTest) {
 TEST(Imbalance, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "imbalance(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1105,7 +1105,7 @@ TEST(Imbalance, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     xt::xtensor<double, 1> expected =
         (xt::view(open, i, xt::all()) - xt::view(close, i, xt::all())) /
         (xt::abs(xt::view(open, i, xt::all())) +
@@ -1128,7 +1128,7 @@ TEST(Imbalance, MathTest) {
 TEST(CsOLSRes, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_ols_res(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1138,7 +1138,7 @@ TEST(CsOLSRes, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // Get the row data for this iteration
     auto x_row = xt::view(open, i, xt::all());
@@ -1193,7 +1193,7 @@ TEST(CsOLSRes, MathTest) {
 TEST(CsGroupDemean, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_group_demean(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1203,7 +1203,7 @@ TEST(CsGroupDemean, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto group_data = xt::view(close, i, xt::all());
 
@@ -1262,7 +1262,7 @@ TEST(CsGroupDemean, MathTest) {
 TEST(CsGroupRank, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_group_rank(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1272,7 +1272,7 @@ TEST(CsGroupRank, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto group_data = xt::view(close, i, xt::all());
 
@@ -1337,7 +1337,7 @@ TEST(CsGroupRank, MathTest) {
 TEST(CsGroupMinMax, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_group_minmax(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1347,7 +1347,7 @@ TEST(CsGroupMinMax, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto group_data = xt::view(close, i, xt::all());
 
@@ -1422,7 +1422,7 @@ TEST(CsGroupMinMax, MathTest) {
 TEST(CsGroupZscore, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_group_zscore(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1432,7 +1432,7 @@ TEST(CsGroupZscore, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto group_data = xt::view(close, i, xt::all());
 
@@ -1511,7 +1511,7 @@ TEST(CsGroupZscore, MathTest) {
 TEST(CsGroupMean, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_group_mean(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1521,7 +1521,7 @@ TEST(CsGroupMean, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto group_data = xt::view(close, i, xt::all());
 
@@ -1581,7 +1581,7 @@ TEST(CsGroupMean, MathTest) {
 TEST(CsGroupSum, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_group_sum(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1591,7 +1591,7 @@ TEST(CsGroupSum, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto group_data = xt::view(close, i, xt::all());
 
@@ -1650,7 +1650,7 @@ TEST(CsGroupSum, MathTest) {
 TEST(CsGroupStd, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "cs_group_std(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1660,7 +1660,7 @@ TEST(CsGroupStd, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto group_data = xt::view(close, i, xt::all());
 
@@ -1732,7 +1732,7 @@ TEST(CsGroupStd, MathTest) {
 TEST(CsMask, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "mask(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
   xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1742,7 +1742,7 @@ TEST(CsMask, MathTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto x_data = xt::view(open, i, xt::all());
     auto mask_data = xt::view(close, i, xt::all());
 
@@ -1776,7 +1776,7 @@ TEST(CsMask, MathTest) {
 TEST(Symlog1p, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "symlog1p(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -1784,7 +1784,7 @@ TEST(Symlog1p, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto input_data_row = xt::view(open, i, xt::all());
 
     // Calculate expected result: log1p(abs(x))*sign(x)
@@ -1822,7 +1822,7 @@ TEST(Symlog1p, MathTest) {
 TEST(Sign, MathTest) {
   FactorTree tree(nstock);
   std::string expression = "sign(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -1830,7 +1830,7 @@ TEST(Sign, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto input_data_row = xt::view(open, i, xt::all());
 
     // Calculate expected result: sign(x)
@@ -1867,7 +1867,7 @@ TEST(CsQuantilize, MathTest) {
   {
     FactorTree tree(nstock);
     std::string expression = "cs_quantilize(@open,10)";
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1876,7 +1876,7 @@ TEST(CsQuantilize, MathTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
 
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
       auto input_data_row = xt::view(open, i, xt::all());
 
       // Calculate expected result for quantilization with 10 bins
@@ -1931,7 +1931,7 @@ TEST(ConstantOnly, MathTest) {
   FactorTree tree(nstock);
   double constant_value = 3.14;
   std::string expression = std::to_string(constant_value);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -1939,7 +1939,7 @@ TEST(ConstantOnly, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
 
     // 验证所有输出都是常量值
     for (size_t j = 0; j < nstock; j++) {
@@ -1969,7 +1969,7 @@ TEST(ConstantArithmetic, MathTest) {
     FactorTree tree(nstock);
     std::string expression =
         test_case.op + "(@open," + std::to_string(test_case.constant) + ")";
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -1978,7 +1978,7 @@ TEST(ConstantArithmetic, MathTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
 
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
       auto row = xt::view(open, i, xt::all());
 
       for (size_t j = 0; j < nstock; j++) {
@@ -2013,7 +2013,7 @@ TEST(SpecialConstants, MathTest) {
   for (double constant : special_constants) {
     FactorTree tree(nstock);
     std::string expression = "multiply(@open," + std::to_string(constant) + ")";
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -2022,7 +2022,7 @@ TEST(SpecialConstants, MathTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
 
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
       auto row = xt::view(open, i, xt::all());
 
       for (size_t j = 0; j < nstock; j++) {
@@ -2055,7 +2055,7 @@ TEST(ComplexConstantExpressions, MathTest) {
 
   for (const auto &test_case : test_expressions) {
     FactorTree tree(nstock);
-    tree.CreateTree(test_case.first);
+    BuildTree(tree, test_case.first);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -2064,7 +2064,7 @@ TEST(ComplexConstantExpressions, MathTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
 
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
       auto row = xt::view(open, i, xt::all());
 
       for (size_t j = 0; j < nstock; j++) {
@@ -2088,7 +2088,7 @@ TEST(MultipleConstants, MathTest) {
   FactorTree tree(nstock);
   // 表达式: 2.5 * @open + 3.7
   std::string expression = "add(multiply(@open,2.5),3.7)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -2096,7 +2096,7 @@ TEST(MultipleConstants, MathTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
     auto row = xt::view(open, i, xt::all());
 
     for (size_t j = 0; j < nstock; j++) {

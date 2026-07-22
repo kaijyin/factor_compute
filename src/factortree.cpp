@@ -14,6 +14,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
@@ -290,6 +291,37 @@ std::vector<std::string> split(const std::string &str) {
   return tokens;
 }
 
+std::vector<std::string> ExtractInputFields(std::string_view expression) {
+  std::vector<std::string> fields;
+  std::unordered_set<std::string> seen;
+
+  size_t position = 0;
+  while ((position = expression.find('@', position)) !=
+         std::string_view::npos) {
+    const size_t name_begin = position + 1;
+    size_t name_end = name_begin;
+    while (name_end < expression.size()) {
+      const char c = expression[name_end];
+      if (c == '(' || c == ')' || c == ',' || c == '+' || c == '-' ||
+          c == '*' || c == '/' || c == '<' || c == '>' ||
+          std::isspace(static_cast<unsigned char>(c))) {
+        break;
+      }
+      ++name_end;
+    }
+
+    if (name_end > name_begin) {
+      std::string field(expression.substr(name_begin, name_end - name_begin));
+      if (seen.insert(field).second) {
+        fields.push_back(std::move(field));
+      }
+    }
+    position = name_end;
+  }
+
+  return fields;
+}
+
 std::pair<OperatorPtr, OpExprMap> FromExpression(const std::string &expression,
                                                  InitArgsPtr config,
                                                  OperatorId &next_op_id,
@@ -421,8 +453,8 @@ void FactorTree::Build(const std::string &expression,
 
   std::string converted_expression = NormalizeExpression(expression);
   OperatorId next_op_id = 0;
-  auto [root, expr_map] = FromExpression(converted_expression, init_args_,
-                                         next_op_id, OpExprMap());
+  auto [root, expr_map] =
+      FromExpression(converted_expression, init_args_, next_op_id, OpExprMap());
 
   for (const auto &[name, op] : expr_map) {
     if (!op->IsInputDataOp()) {
@@ -440,21 +472,18 @@ void FactorTree::Build(const std::string &expression,
   next_op_id_ = next_op_id;
   fields_ = fields;
   next_req_idx_ = 0;
-  input_columns_.clear();
-  input_columns_.reserve(fields_.size());
-  for (size_t i = 0; i < fields_.size(); ++i) {
-    input_columns_.push_back(std::make_shared<Column>(
-        xt::xtensor<double, 1>::from_shape({init_args_->stock_num})));
+  input_operators_.clear();
+  input_operators_.reserve(fields_.size());
+  for (const std::string &field : fields_) {
+    const auto input_it = expr_map_.find("@" + field);
+    input_operators_.push_back(input_it == expr_map_.end() ? nullptr
+                                                           : input_it->second);
   }
   input_ = Input();
   output_ = Output();
   built_ = true;
   input_set_ = false;
   output_set_ = false;
-}
-
-void FactorTree::CreateTree(const std::string &expression) {
-  Build(expression, GetInputNames(expression));
 }
 
 void FactorTree::SetInput(Input input) {
@@ -471,8 +500,7 @@ void FactorTree::SetInput(Input input) {
       std::numeric_limits<size_t>::max() / init_args_->batch_size) {
     throw std::overflow_error("batch_size * stock_num overflows size_t");
   }
-  const size_t expected_size =
-      init_args_->batch_size * init_args_->stock_num;
+  const size_t expected_size = init_args_->batch_size * init_args_->stock_num;
   for (size_t i = 0; i < columns.size(); ++i) {
     if (columns[i].size() != expected_size) {
       throw std::invalid_argument("input column size mismatch for field: " +
@@ -493,10 +521,10 @@ void FactorTree::SetOutput(Output output) {
       std::numeric_limits<size_t>::max() / init_args_->batch_size) {
     throw std::overflow_error("batch_size * stock_num overflows size_t");
   }
-  const size_t expected_size =
-      init_args_->batch_size * init_args_->stock_num;
+  const size_t expected_size = init_args_->batch_size * init_args_->stock_num;
   if (output.GetValues().size() != expected_size) {
-    throw std::invalid_argument("output size must equal batch_size * stock_num");
+    throw std::invalid_argument(
+        "output size must equal batch_size * stock_num");
   }
 
   output_ = output;
@@ -520,51 +548,25 @@ void FactorTree::Execute() {
   for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
     ++next_req_idx_;
     const size_t offset = batch * init_args_->stock_num;
+    Column output = output_values.subspan(offset, init_args_->stock_num);
+    root_->BindOutput(output);
 
     for (size_t field = 0; field < fields_.size(); ++field) {
-      auto op_it = expr_map_.find("@" + fields_[field]);
-      if (op_it == expr_map_.end()) {
+      if (input_operators_[field] == nullptr) {
         continue;
       }
 
-      const auto source = input_columns[field].subspan(
-          offset, init_args_->stock_num);
-      std::copy(source.begin(), source.end(), input_columns_[field]->begin());
-      op_it->second->SetOpCache(next_req_idx_, input_columns_[field]);
+      const ConstColumn source =
+          input_columns[field].subspan(offset, init_args_->stock_num);
+      input_operators_[field]->SetOpCache(next_req_idx_, source);
     }
 
-    const ColumnPtr result = root_->GetResult(next_req_idx_).GetColumnPtr();
-    std::copy(result->begin(), result->end(),
-              output_values.begin() + static_cast<std::ptrdiff_t>(offset));
-  }
-}
-
-Column FactorTree::Update(
-    const std::unordered_map<std::string, Column> &data) {
-  next_req_idx_++;
-  for (auto &[input_op_name, input_data] : data) {
-    auto it = expr_map_.find("@" + input_op_name);
-    if (it == expr_map_.end()) {
-      continue;
+    const ConstColumn result = root_->GetResult(next_req_idx_).GetColumn();
+    if (result.data() != output.data()) {
+      throw std::invalid_argument(
+          "passthrough output must alias its input column");
     }
-    auto op = it->second;
-    op->SetOpCache(next_req_idx_, std::make_shared<Column>(input_data));
   }
-  return *root_->GetResult(next_req_idx_).GetColumnPtr();
-}
-
-ColumnPtr
-FactorTree::Update(const std::unordered_map<std::string, ColumnPtr> &data) {
-  next_req_idx_++;
-  for (auto &[input_op_name, input_data] : data) {
-    auto it = expr_map_.find("@" + input_op_name);
-    if (it == expr_map_.end()) {
-      continue;
-    }
-    auto op = it->second;
-    op->SetOpCache(next_req_idx_, input_data);
-  }
-  return root_->GetResult(next_req_idx_).GetColumnPtr();
 }
 
 void FactorTree::SaveCheckpoint(const std::string &filename) {
@@ -579,29 +581,17 @@ void FactorTree::LoadCheckpoint(const std::string &filename) {
   this->serialize(archive);
 }
 
-std::string FactorTree::ParseExpression(const std::string &expression) {
+ParsedExpression FactorTree::ParseExpression(const std::string &expression) {
   OperatorId next_op_id = 0;
   std::string normalized_expression = NormalizeExpression(expression);
   auto [root, _] =
-      FromExpression(normalized_expression, std::make_shared<InitArgs>(),
+      FromExpression(normalized_expression, std::make_shared<InitArgs>(1),
                      next_op_id, OpExprMap());
-  return root->ToString();
-}
-
-std::vector<std::string>
-FactorTree::GetInputNames(const std::string &expression) {
-  OperatorId next_op_id = 0;
-  std::string normalized_expression = NormalizeExpression(expression);
-  auto [root, expr_map] =
-      FromExpression(normalized_expression, std::make_shared<InitArgs>(),
-                     next_op_id, OpExprMap());
-  std::vector<std::string> input_names;
-  for (auto &[key, op] : expr_map) {
-    if (op->IsInputDataOp()) {
-      input_names.push_back(key.substr(1));
-    }
-  }
-  return input_names;
+  normalized_expression = root->ToString();
+  return ParsedExpression{
+      .normalized_expression = normalized_expression,
+      .fields = ExtractInputFields(normalized_expression),
+  };
 }
 
 } // namespace factor_tree

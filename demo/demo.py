@@ -26,7 +26,8 @@ def main() -> None:
 
     # 初始化参数
     nstock = 5
-    init_args = ft.InitArgs(nstock, 40)
+    init_args = ft.InitArgs(nstock)
+    init_args.batch_per_day = 40
 
     print(f"创建计算树: {nstock}只股票，每日{init_args.batch_per_day}批数据")
 
@@ -35,11 +36,10 @@ def main() -> None:
 
     # 创建计算表达式: 5日移动平均
     expression = "ts_mean(@open, 5)"
-    expression = ft.FactorTree.parse_expression(expression)
-    print(f"解析表达式: {expression}")
-    factor_tree.create_tree(expression)
-    inputs = ft.FactorTree.get_input_names(expression)
-    print(f"输入变量: {inputs}")
+    parsed = ft.FactorTree.parse_expression(expression)
+    print(f"解析表达式: {parsed.normalized_expression}")
+    factor_tree.build(expression, parsed.fields)
+    print(f"输入变量: {parsed.fields}")
     print(f"计算表达式: {expression}")
     print(f"树结构: {factor_tree.to_string()}")
 
@@ -53,11 +53,7 @@ def main() -> None:
             # 准备输入数据 - 5只股票的开盘价
             open_prices = np.random.uniform(50.0, 150.0, nstock)
 
-            # 准备输入数据字典
-            data = {"open": open_prices}
-
-            # 更新计算树并获取结果
-            result = factor_tree.update(data)
+            result = factor_tree.execute([open_prices])
 
             # 显示输入和输出
             print(f"  批次 {batch + 1}:")

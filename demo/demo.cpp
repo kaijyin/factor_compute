@@ -1,7 +1,12 @@
 #include "factor_tree/factortree.h"
+
+#include <cmath>
+#include <cstdio>
 #include <iomanip>
 #include <iostream>
 #include <random>
+#include <span>
+#include <vector>
 
 using namespace factor_tree;
 int main() {
@@ -21,9 +26,9 @@ int main() {
 
   // 创建计算表达式: 5日移动平均
   std::string expression = "ts_mean(@open, 5)";
-  factor_tree.CreateTree(expression);
-  auto input_names = FactorTree::GetInputNames(expression);
-  for (const auto &name : input_names) {
+  const ParsedExpression parsed = FactorTree::ParseExpression(expression);
+  factor_tree.Build(expression, parsed.fields);
+  for (const auto &name : parsed.fields) {
     std::cout << "输入名称: " << name << std::endl;
   }
   std::cout << "计算表达式: " << expression << std::endl;
@@ -42,23 +47,21 @@ int main() {
     // 每天处理4批数据
     for (int batch = 0; batch < 4; ++batch) {
       // 准备输入数据 - 5只股票的开盘价
-      xt::xtensor<double, 1> open_prices = xt::zeros<double>({STOCK_COUNT});
+      std::vector<double> open_prices(STOCK_COUNT);
+      std::vector<double> result(STOCK_COUNT);
       for (size_t i = 0; i < STOCK_COUNT; ++i) {
-        open_prices(i) = dis(gen);
+        open_prices[i] = dis(gen);
       }
 
-      // 准备输入数据字典 - 使用构造函数而不是赋值
-      std::unordered_map<std::string, xt::xtensor<double, 1>> data;
-      data.emplace("open", open_prices); // 使用emplace而不是赋值
-
-      // 更新计算树并获取结果
-      xt::xtensor<double, 1> result = factor_tree.Update(data);
+      factor_tree.SetInput(Input({std::span<const double>(open_prices)}));
+      factor_tree.SetOutput(Output(std::span<double>(result)));
+      factor_tree.Execute();
 
       // 显示输入和输出
       std::cout << "  批次 " << batch + 1 << ":" << std::endl;
       std::cout << "  输入: ";
       for (size_t i = 0; i < STOCK_COUNT; ++i) {
-        std::cout << std::fixed << std::setprecision(2) << open_prices(i)
+        std::cout << std::fixed << std::setprecision(2) << open_prices[i]
                   << " ";
       }
       std::cout << std::endl;
@@ -66,10 +69,10 @@ int main() {
       std::cout << "  输出: ";
       for (size_t i = 0; i < STOCK_COUNT; ++i) {
         std::cout << std::fixed << std::setprecision(2);
-        if (std::isnan(result(i))) {
+        if (std::isnan(result[i])) {
           std::cout << "NaN ";
         } else {
-          std::cout << result(i) << " ";
+          std::cout << result[i] << " ";
         }
       }
       std::cout << std::endl;
@@ -86,7 +89,7 @@ int main() {
 
   // 从检查点加载
   FactorTree new_tree(args);
-  new_tree.CreateTree(expression);
+  new_tree.Build(expression, parsed.fields);
   new_tree.LoadCheckpoint(checkpoint_file);
   std::cout << "从检查点加载到新树，表达式: " << new_tree.ToString()
             << std::endl;

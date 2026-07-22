@@ -18,7 +18,7 @@ TEST(Basic, BasicTreeTest) {
   FactorTree tree(5);
   std::string expression = "add( relu(@open) , ts_mean( @close,3 ))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   expression.erase(std::remove(expression.begin(), expression.end(), ' '),
                    expression.end());
@@ -52,7 +52,7 @@ TEST(Basic, ErrorTest) {
   FactorTree tree(5);
   std::string expression = "ts_mean";
   try {
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
   } catch (const std::exception &e) {
     ASSERT_EQ(e.what(), std::string("expression parse error,unexpected token"));
   }
@@ -62,7 +62,7 @@ TEST(Basic, BasicConvertTest) {
   FactorTree tree(5);
   std::string expression = "relu(@open)+(ts_mean( @close,3 ) *100)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(),
             "add(relu(@open),multiply(ts_mean(@close,3),100))");
 }
@@ -71,7 +71,7 @@ TEST(Basic, BasicConvertTest2) {
   FactorTree tree(5);
   std::string expression = "(relu(@open)*(ts_mean( @close,3 ) -100))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(),
             "multiply(relu(@open),subtract(ts_mean(@close,3),100))");
 }
@@ -81,7 +81,7 @@ TEST(Basic, NestedExpression) {
   std::string expression =
       "relu(@open) + ts_mean(@close,3) * 100 - @volume / 2";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "subtract(add(relu(@open),multiply(ts_mean(@close,"
                              "3),100)),divide(@volume,2))");
 }
@@ -91,7 +91,7 @@ TEST(Basic, PrecedenceTest) {
   // 乘法优先于加法
   std::string expression = "@open + @close * @volume";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "add(@open,multiply(@close,@volume))");
 }
 
@@ -100,7 +100,7 @@ TEST(Basic, ParenthesesTest) {
   // 括号改变计算优先级
   std::string expression = "(@open + @close) * @volume";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "multiply(add(@open,@close),@volume)");
 }
 
@@ -109,7 +109,7 @@ TEST(Basic, NegativeNumberTest) {
   // 测试负数常量
   std::string expression = "@open  -10.5";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "subtract(@open,10.5)");
 }
 
@@ -118,7 +118,7 @@ TEST(Basic, NegationOperatorTest) {
   // 测试求负操作
   std::string expression = "-(@open + @close)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "minus(add(@open,@close))");
 }
 
@@ -128,7 +128,7 @@ TEST(Basic, ComplexExpressionTest) {
   std::string expression =
       "(relu(@open) + 2) * (-ts_mean(@close,3) / (@volume - 5))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "multiply(add(relu(@open),2),divide(minus(ts_"
                              "mean(@close,3)),subtract(@volume,5)))");
 }
@@ -138,7 +138,7 @@ TEST(Basic, MultipleOperatorsTest) {
   // 连续多个相同优先级操作符
   std::string expression = "@open + @close - @volume + @high";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "add(subtract(add(@open,@close),@volume),@high)");
 }
 
@@ -150,7 +150,7 @@ TEST(Basic, InvalidExpressionTest) {
   EXPECT_THROW(
       {
         try {
-          tree.CreateTree(expression);
+          BuildTree(tree, expression);
         } catch (const std::exception &e) {
           EXPECT_TRUE(std::string(e.what()).find("expression parse error") !=
                       std::string::npos);
@@ -168,7 +168,7 @@ TEST(Basic, MismatchedParenthesesTest) {
   EXPECT_THROW(
       {
         try {
-          tree.CreateTree(expression);
+          BuildTree(tree, expression);
         } catch (const std::exception &e) {
           EXPECT_TRUE(std::string(e.what()).find("expression parse error") !=
                       std::string::npos);
@@ -183,7 +183,7 @@ TEST(Basic, FunctionCallInInfixTest) {
   // 函数调用内部使用中缀表达式
   std::string expression = "ts_mean(@open + @close, 3)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "ts_mean(add(@open,@close),3)");
 }
 
@@ -192,7 +192,7 @@ TEST(Basic, NestedFunctionCallTest) {
   // 嵌套函数调用与中缀表达式混合
   std::string expression = "ts_mean(ts_std(@open, 5) * 2, 3)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "ts_mean(multiply(ts_std(@open,5),2),3)");
 }
 
@@ -201,7 +201,7 @@ TEST(Basic, OperatorAssociativityTest) {
   // 测试运算符的左结合性
   std::string expression = "@open + @close + @volume";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   // 检查结果是否符合预期的左结合
   std::string result = tree.ToString();
   ASSERT_EQ(result, "add(add(@open,@close),@volume)");
@@ -212,7 +212,7 @@ TEST(Basic, ComplexArithmeticTest) {
   // 复杂算术表达式
   std::string expression = "@open * @close / (@high - @low) + 5 * (-@volume)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "add(divide(multiply(@open,@close),subtract(@high,"
                              "@low)),multiply(5,minus(@volume)))");
 }
@@ -223,7 +223,7 @@ TEST(Basic, DeepNestedExpressionsTest) {
   std::string expression =
       "((((@open + @close) * @volume) - 10) / (@high + (@low * 2)))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "divide(subtract(multiply(add(@open,@close),@"
                              "volume),10),add(@high,multiply(@low,2)))");
 }
@@ -233,7 +233,7 @@ TEST(Basic, MultiLayerFunctionNestingTest) {
   FactorTree tree(5);
   std::string expression = "ts_mean(ts_std(ts_delay(abs(@close), 2), 5), 3)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "ts_mean(ts_std(ts_delay(abs(@close),2),5),3)");
 }
 
@@ -243,7 +243,7 @@ TEST(Basic, ComplexOperatorCombinationsTest) {
   std::string expression = "@open * (-(@close - @volume)) + ts_mean(@high / "
                            "@low, 5) * (-2.5) / (@volume + 0.01)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(
       tree.ToString(),
       "add(multiply(@open,minus(subtract(@close,@volume))),divide(multiply(ts_"
@@ -256,7 +256,7 @@ TEST(Basic, ComplexFunctionArgumentsTest) {
   std::string expression =
       "ts_corr((@open + @close) / 2, @volume * @high / @low, 10)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "ts_corr(divide(add(@open,@close),2),divide("
                              "multiply(@volume,@high),@low),10)");
 }
@@ -266,7 +266,7 @@ TEST(Basic, ConsecutiveUnaryOperatorsTest) {
   FactorTree tree(5);
   std::string expression = "-(-(-@open))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "minus(minus(minus(@open)))");
 }
 
@@ -275,7 +275,7 @@ TEST(Basic, MixedUnaryBinaryOperatorsTest) {
   FactorTree tree(5);
   std::string expression = "(-@open) * (-@close) + (-(@volume / @high))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(
       tree.ToString(),
       "add(multiply(minus(@open),minus(@close)),minus(divide(@volume,@high)))");
@@ -286,7 +286,7 @@ TEST(Basic, VariousNumberFormatsTest) {
   FactorTree tree(5);
   std::string expression = "@open * 0.001 + @close / 1000 - @volume * (-0.5)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "subtract(add(multiply(@open,0.001),divide(@"
                              "close,1000)),multiply(@volume,-0.5))");
 }
@@ -299,7 +299,7 @@ TEST(Basic, ExtremelyComplexExpressionTest) {
       "ts_delay(@low, 3)) / "
       "(ts_sum(@volume, 20) * 0.01 + 1) - (-ts_corr(@open, @close, 30)) * 2";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(
       tree.ToString(),
       "subtract(divide(multiply(add(ts_mean(@open,5),ts_std(@close,10)),"
@@ -313,7 +313,7 @@ TEST(Basic, FunctionArgumentSeparationTest) {
   // 故意在函数参数之间省略逗号，应该抛出异常
   std::string expression = "ts_mean(@open @close, 3)";
 
-  EXPECT_THROW({ tree.CreateTree(expression); }, std::exception);
+  EXPECT_THROW({ BuildTree(tree, expression); }, std::exception);
 }
 
 // 测试中缀表达式中的运算符优先级和结合性
@@ -321,7 +321,7 @@ TEST(Basic, OperatorPrecedenceAndAssociativityTest) {
   FactorTree tree(5);
   std::string expression = "@open + @close * @volume / @high - @low * 2";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   // 期望： (@open + ((@close * @volume) / @high)) - (@low * #2)
   ASSERT_EQ(tree.ToString(), "subtract(add(@open,divide(multiply(@close,@"
                              "volume),@high)),multiply(@low,2))");
@@ -332,7 +332,7 @@ TEST(Basic, ExtremeBracketNestingTest) {
   FactorTree tree(5);
   std::string expression = "(((((@open + @close)))))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "add(@open,@close)");
 }
 
@@ -342,7 +342,7 @@ TEST(Basic, ArithmeticEdgeCasesTest) {
   // 测试多个运算符之间没有空格的情况
   std::string expression = "@open+@close*@volume/@high-@low*2";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(), "subtract(add(@open,divide(multiply(@close,@"
                              "volume),@high)),multiply(@low,2))");
 }
@@ -353,7 +353,7 @@ TEST(Basic, ComplexFunctionWithMultipleArgsTest) {
   std::string expression =
       "ts_corr(@open + @close, @high - @low, 10) * ts_mean(@volume / 100, 20)";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(),
             "multiply(ts_corr(add(@open,@close),subtract(@high,@low),10),ts_"
             "mean(divide(@volume,100),20))");
@@ -376,7 +376,7 @@ bool CompareVectors(const std::vector<std::string> &v1,
 // 测试简单表达式中的单个输入
 TEST(Basic, SingleInput) {
   std::string expression = "@close";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   ASSERT_EQ(input_names.size(), 1);
   EXPECT_EQ(input_names[0], "close");
@@ -385,7 +385,7 @@ TEST(Basic, SingleInput) {
 // 测试带算子的单输入表达式
 TEST(Basic, SingleInputWithOperator) {
   std::string expression = "relu(@open)";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   ASSERT_EQ(input_names.size(), 1);
   EXPECT_EQ(input_names[0], "open");
@@ -394,7 +394,7 @@ TEST(Basic, SingleInputWithOperator) {
 // 测试有多个不同输入的表达式
 TEST(Basic, MultipleInputs) {
   std::string expression = "add(@open, @close)";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   std::vector<std::string> expected = {"open", "close"};
   EXPECT_TRUE(CompareVectors(input_names, expected));
@@ -403,7 +403,7 @@ TEST(Basic, MultipleInputs) {
 // 测试带有重复输入的表达式
 TEST(Basic, DuplicateInputs) {
   std::string expression = "add(@close, multiply(@close, 2))";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   // 应该只返回唯一的输入名称
   ASSERT_EQ(input_names.size(), 1);
@@ -413,7 +413,7 @@ TEST(Basic, DuplicateInputs) {
 // 测试复杂数学表达式
 TEST(Basic, ComplexMathExpression) {
   std::string expression = "@open + @close * @volume / (@high - @low)";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   std::vector<std::string> expected = {"open", "close", "volume", "high",
                                        "low"};
@@ -426,7 +426,7 @@ TEST(Basic, VeryComplexExpression) {
       "(ts_mean(@open, 5) + ts_std(@close, 10)) * "
       "(ts_delay(@high, 2) - ts_delay(@low, 3)) / "
       "(ts_sum(@volume, 20) * 0.01 + ts_corr(@vwap, @turnover, 15))";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   std::vector<std::string> expected = {"open",   "close", "high",    "low",
                                        "volume", "vwap",  "turnover"};
@@ -436,7 +436,7 @@ TEST(Basic, VeryComplexExpression) {
 // 测试无输入的表达式
 TEST(Basic, NoInputs) {
   std::string expression = "100";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   EXPECT_TRUE(input_names.empty());
 }
@@ -444,7 +444,7 @@ TEST(Basic, NoInputs) {
 // 测试括号和运算符优先级
 TEST(Basic, BracketsAndPrecedence) {
   std::string expression = "((@open + @close) * (@high - @low)) / 2";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   std::vector<std::string> expected = {"open", "close", "high", "low"};
   EXPECT_TRUE(CompareVectors(input_names, expected));
@@ -453,7 +453,7 @@ TEST(Basic, BracketsAndPrecedence) {
 // 测试一元操作符
 TEST(Basic, UnaryOperators) {
   std::string expression = "-(@open) + abs(@close)";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   std::vector<std::string> expected = {"open", "close"};
   EXPECT_TRUE(CompareVectors(input_names, expected));
@@ -462,14 +462,15 @@ TEST(Basic, UnaryOperators) {
 TEST(Basic, UnaryOperatorsWithFunction) {
   std::string expression = "ts_zscore(divide(ts_rs(ts_ret(@close,30),89),add("
                            "ts_wave(@close,89),0.001)),10000)";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   std::vector<std::string> expected = {"close"};
   EXPECT_TRUE(CompareVectors(input_names, expected));
   std::cout << factor_tree::FactorTree::ParseExpression(expression)
+                   .normalized_expression
             << std::endl;
   FactorTree tree(5);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   std::cout << tree.ToString() << std::endl;
 }
 
@@ -479,11 +480,11 @@ TEST(Basic, ComparisonMixError) {
 
   // 测试在同一表达式中混用 > 和 < - 应该抛出错误
   std::string expression1 = "@close > @open < @volume";
-  EXPECT_THROW({ tree.CreateTree(expression1); }, std::runtime_error);
+  EXPECT_THROW({ BuildTree(tree, expression1); }, std::runtime_error);
 
   // 测试在同一表达式中混用 < 和 > - 应该抛出错误
   std::string expression2 = "@close < @open > @volume";
-  EXPECT_THROW({ tree.CreateTree(expression2); }, std::runtime_error);
+  EXPECT_THROW({ BuildTree(tree, expression2); }, std::runtime_error);
 }
 
 // 测试比较运算符与算术运算符混用（应该是允许的）
@@ -492,22 +493,22 @@ TEST(Basic, ComparisonArithmeticMixAllowed) {
 
   // 测试 > 与 + 混用 - 应该是允许的
   std::string expression1 = "@close > @open + @volume";
-  tree.CreateTree(expression1);
+  BuildTree(tree, expression1);
   ASSERT_EQ(tree.ToString(), "greater(@close,add(@open,@volume))");
 
   // 测试 < 与 * 混用 - 应该是允许的
   std::string expression2 = "@close < @open * @volume";
-  tree.CreateTree(expression2);
+  BuildTree(tree, expression2);
   ASSERT_EQ(tree.ToString(), "less(@close,multiply(@open,@volume))");
 
   // 测试 + 与 > 混用 - 应该是允许的
   std::string expression3 = "@close + @open > @volume";
-  tree.CreateTree(expression3);
+  BuildTree(tree, expression3);
   ASSERT_EQ(tree.ToString(), "greater(add(@close,@open),@volume)");
 
   // 测试复杂的算术与比较混用
   std::string expression4 = "@close * 2 + @open > @volume / 3";
-  tree.CreateTree(expression4);
+  BuildTree(tree, expression4);
   ASSERT_EQ(tree.ToString(),
             "greater(add(multiply(@close,2),@open),divide(@volume,3))");
 }
@@ -519,7 +520,7 @@ TEST(Basic, ComparisonInFunctionArguments) {
   // 在函数的不同参数中使用比较运算符是允许的
   std::string expression =
       "if(@close > @open, @volume, if(@high < @low, 1, 0))";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(),
             "if(greater(@close,@open),@volume,if(less(@high,@low),1,0))");
 }
@@ -534,7 +535,7 @@ TEST(Basic, CTAFactorExpressionCorrected) {
       "20), 1, 0), if(@close < ts_min(@close, 20) * 0.98, if(@volume > "
       "ts_mean(@volume, 20), -1, 0), 0))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(
       tree.ToString(),
       "if(greater(@close,multiply(ts_max(@close,20),1.02)),if(greater(@volume,"
@@ -548,7 +549,7 @@ TEST(Basic, ArithmeticOnlyExpressions) {
 
   // 纯算术运算符表达式应该正常工作
   std::string expression = "@open + @close * @volume / @high - @low";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(),
             "subtract(add(@open,divide(multiply(@close,@volume),@high)),@low)");
 }
@@ -559,11 +560,11 @@ TEST(Basic, ComparisonOnlyExpressions) {
 
   // 只使用比较运算符
   std::string expression1 = "@close > @open";
-  tree.CreateTree(expression1);
+  BuildTree(tree, expression1);
   ASSERT_EQ(tree.ToString(), "greater(@close,@open)");
 
   std::string expression2 = "@volume < ts_mean(@volume, 10)";
-  tree.CreateTree(expression2);
+  BuildTree(tree, expression2);
   ASSERT_EQ(tree.ToString(), "less(@volume,ts_mean(@volume,10))");
 }
 
@@ -574,7 +575,7 @@ TEST(Basic, ComplexExpressionWithProperSeparation) {
   // 使用括号正确分隔不同类型的运算符
   std::string expression =
       "if((@close > @open), (@high + @low), (@volume * 2))";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
   ASSERT_EQ(tree.ToString(),
             "if(greater(@close,@open),add(@high,@low),multiply(@volume,2))");
 }
@@ -583,7 +584,7 @@ TEST(Basic, ComplexExpressionWithProperSeparation) {
 TEST(Basic, InputExtractionWithMixedOperators) {
   std::string expression =
       "if(@close > @open + @high, @volume * @amount, @low - @vwap)";
-  auto input_names = FactorTree::GetInputNames(expression);
+  auto input_names = FactorTree::ParseExpression(expression).fields;
 
   std::vector<std::string> expected = {"close",  "open", "high", "volume",
                                        "amount", "low",  "vwap"};

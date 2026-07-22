@@ -1,16 +1,23 @@
 #pragma once
 
+#include "utils/buffer.h"
+
 #include <cereal/archives/binary.hpp>
+#include <xtensor/xadapt.hpp>
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xtensor_forward.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <regex>
+#include <span>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace factor_tree {
@@ -149,44 +156,80 @@ enum class ArgType : int {
 class BaseOperator;
 using OperatorId = size_t;
 
-using Column = xt::xtensor<double, 1>;
-using ColumnPtr = std::shared_ptr<Column>;
+using Column = std::span<double>;
+using ConstColumn = std::span<const double>;
+
+using MutableColumnView =
+    decltype(xt::adapt(std::declval<double *>(), size_t{}, xt::no_ownership()));
+using ConstColumnView = decltype(xt::adapt(std::declval<const double *>(),
+                                           size_t{}, xt::no_ownership()));
 
 using OperatorPtr = std::shared_ptr<BaseOperator>;
 
 using OpExprMap = std::unordered_map<std::string, OperatorPtr>;
 using OpIdMap = std::unordered_map<OperatorId, OperatorPtr>;
 
-class OpOutput {
+class OpResult {
 public:
-  OpOutput(ColumnPtr &&data) : data_(std::move(data)) {}
-  ColumnPtr GetColumnPtr() { return data_; }
-  Column &GetColumn() { return *data_; }
+  explicit OpResult(ConstColumn data) : data_(data) {}
+
+  ConstColumn GetColumn() const { return data_; }
 
 private:
-  ColumnPtr data_;
+  ConstColumn data_;
+};
+
+class OpOutput {
+public:
+  explicit OpOutput(Column data)
+      : data_(xt::adapt(data.data(), data.size(), xt::no_ownership())) {}
+
+  MutableColumnView &GetColumn() { return data_; }
+
+private:
+  MutableColumnView data_;
 };
 
 using RequestIdx = size_t;
 class OpInput {
 public:
   OpInput() = default;
-  explicit OpInput(std::vector<ColumnPtr> &&input_columns)
-      : input_columns_(std::move(input_columns)) {}
-  explicit OpInput(ColumnPtr &&input_column)
-      : input_columns_({std::move(input_column)}) {}
-
-  inline ColumnPtr GetColumnData() { return input_columns_[0]; }
-
-  inline ColumnPtr GetColumnData(int col_idx) {
-    return input_columns_[col_idx];
+  explicit OpInput(ConstColumn input) {
+    input_columns_[0].emplace(
+        xt::adapt(input.data(), input.size(), xt::no_ownership()));
+  }
+  OpInput(ConstColumn first, ConstColumn second) {
+    input_columns_[0].emplace(
+        xt::adapt(first.data(), first.size(), xt::no_ownership()));
+    input_columns_[1].emplace(
+        xt::adapt(second.data(), second.size(), xt::no_ownership()));
+  }
+  OpInput(ConstColumn first, ConstColumn second, ConstColumn third) {
+    input_columns_[0].emplace(
+        xt::adapt(first.data(), first.size(), xt::no_ownership()));
+    input_columns_[1].emplace(
+        xt::adapt(second.data(), second.size(), xt::no_ownership()));
+    input_columns_[2].emplace(
+        xt::adapt(third.data(), third.size(), xt::no_ownership()));
   }
 
-  inline ColumnPtr GetLeftColumnData() { return input_columns_[0]; }
-  inline ColumnPtr GetRightColumnData() { return input_columns_[1]; }
+  inline const ConstColumnView *GetColumnData() {
+    return &input_columns_[0].value();
+  }
+
+  inline const ConstColumnView *GetColumnData(int col_idx) {
+    return &input_columns_[col_idx].value();
+  }
+
+  inline const ConstColumnView *GetLeftColumnData() {
+    return &input_columns_[0].value();
+  }
+  inline const ConstColumnView *GetRightColumnData() {
+    return &input_columns_[1].value();
+  }
 
 private:
-  std::vector<ColumnPtr> input_columns_;
+  std::array<std::optional<ConstColumnView>, 3> input_columns_;
 };
 
 class Arg {
@@ -233,15 +276,13 @@ struct InitArgs {
   // Used by ad_* operators to identify the same intraday slot across days.
   size_t batch_per_day;
 
-  InitArgs()
-      : stock_num(0), batch_size(1), thread_num(1), batch_per_day(49) {}
+  InitArgs() : stock_num(0), batch_size(1), thread_num(1), batch_per_day(49) {}
   InitArgs(const InitArgs &init_args)
       : stock_num(init_args.stock_num), batch_size(init_args.batch_size),
         thread_num(init_args.thread_num),
         batch_per_day(init_args.batch_per_day) {}
   explicit InitArgs(size_t stock_num)
-      : stock_num(stock_num), batch_size(1), thread_num(1),
-        batch_per_day(49) {}
+      : stock_num(stock_num), batch_size(1), thread_num(1), batch_per_day(49) {}
   InitArgs(size_t stock_num, size_t batch_size, size_t thread_num)
       : stock_num(stock_num), batch_size(batch_size), thread_num(thread_num),
         batch_per_day(49) {}
@@ -265,27 +306,39 @@ public:
   virtual ~BaseOperator() = default;
 
   explicit BaseOperator(const OpInitArgs &init_args)
-      : op_config_(init_args), current_idx_(0),
-        buffer_(std::make_shared<Column>(
-            xt::xtensor<double, 1>::from_shape({Nstock()}))) {}
+      : op_config_(init_args), current_idx_(0), buffer_(Nstock()),
+        output_(buffer_.Get()), result_(output_) {}
 
-  inline virtual OpOutput GetResult(RequestIdx input) = 0;
+  inline virtual OpResult GetResult(RequestIdx input) = 0;
 
-  // 获取缓冲区指针,combined op的root节点可以共用一个缓冲区,就不用拷贝了
-  inline ColumnPtr GetOpResultBuffer() const {
-    // 注意这里永远都是值拷贝，防止被move,导致buffer指向空指针。
-    // 除data其他所有op的buffer_指针在创建后就不再改变
-    return buffer_;
-  }
+  inline Column GetOpResultBuffer() { return output_; }
+  inline ConstColumn GetOpResult() const { return result_; }
 
   inline size_t GetOpCacheIdx() const { return current_idx_; }
 
-  inline void UpdateRequestIdx(RequestIdx idx) { current_idx_ = idx; }
-
-  //   直接设置缓存数据,DataOp和CombinedOp使用
-  inline void SetOpCache(size_t idx, const ColumnPtr &data) {
+  inline void UpdateRequestIdx(RequestIdx idx) {
     current_idx_ = idx;
-    buffer_ = data;
+    result_ = output_;
+  }
+
+  // Binds a non-owning input column. Used by DataOp.
+  inline void SetOpCache(size_t idx, ConstColumn data) {
+    current_idx_ = idx;
+    result_ = data;
+  }
+
+  virtual void BindOutput(Column output) {
+    if (output.size() != Nstock()) {
+      throw std::invalid_argument("operator output size mismatch");
+    }
+    output_ = output;
+    result_ = output_;
+  }
+
+  void ResizeOutputBuffer(size_t stock_num) {
+    buffer_.Resize(stock_num);
+    output_ = buffer_.Get();
+    result_ = output_;
   }
 
   inline size_t Nstock() const { return op_config_.config->nstock; }
@@ -325,12 +378,16 @@ public:
   inline virtual void OnDayEnd() {};
 
   //   股票池数量变化时，扩展缓存空间
-  inline virtual void ExpandStockNumber(size_t nstock) {};
+  inline virtual void ExpandStockNumber(size_t nstock) {
+    ResizeOutputBuffer(nstock);
+  };
 
 private:
   OpInitArgs op_config_;
   RequestIdx current_idx_;
-  ColumnPtr buffer_;
+  Buffer buffer_;
+  Column output_;
+  ConstColumn result_;
 };
 
 struct BaseState {
@@ -356,6 +413,7 @@ public:
   void OnDayEnd() override { UnaryChildOnDayEnd(); }
 
   void ExpandStockNumber(size_t nstock) override {
+    ResizeOutputBuffer(nstock);
     UnaryChildExpandStockNumber(nstock);
   }
 
@@ -375,18 +433,18 @@ public:
   std::shared_ptr<BaseOperator> GetChild() const { return child_; }
 
   //  计算函数，直接返回结果
-  OpOutput GetResult(RequestIdx idx) override final {
+  OpResult GetResult(RequestIdx idx) override final {
     if (GetOpCacheIdx() == idx) {
-      return OpOutput(GetOpResultBuffer());
+      return OpResult(GetOpResult());
     }
     auto child_output = child_->GetResult(idx);
-    OpInput input{child_output.GetColumnPtr()};
+    OpInput input(child_output.GetColumn());
     OpOutput output(GetOpResultBuffer());
 
     static_cast<RealOp *>(this)->Update(input, output);
 
     UpdateRequestIdx(idx);
-    return output;
+    return OpResult(GetOpResult());
   };
 
 private:
@@ -412,6 +470,7 @@ public:
   void OnDayEnd() override { BinaryChildOnDayEnd(); }
 
   void ExpandStockNumber(size_t nstock) override {
+    ResizeOutputBuffer(nstock);
     BinaryChildExpandStockNumber(nstock);
   }
 
@@ -443,15 +502,13 @@ public:
 
   OperatorPtr GetRightChild() const { return right_child_; }
 
-  OpOutput GetResult(RequestIdx idx) override final {
+  OpResult GetResult(RequestIdx idx) override final {
     if (GetOpCacheIdx() == idx) {
-      return OpOutput(GetOpResultBuffer());
+      return OpResult(GetOpResult());
     }
     auto left_output = left_child_->GetResult(idx);
     auto right_output = right_child_->GetResult(idx);
-    std::vector<ColumnPtr> input_columns{left_output.GetColumnPtr(),
-                                         right_output.GetColumnPtr()};
-    OpInput input(std::move(input_columns));
+    OpInput input(left_output.GetColumn(), right_output.GetColumn());
     OpOutput output(GetOpResultBuffer());
     //   有输入的Op需要实现这个接口
     //   即除data,constant,combined op外的所有算子都需要实现这个接口
@@ -460,7 +517,7 @@ public:
 
     // 更新缓存标记为最新的idx
     UpdateRequestIdx(idx);
-    return output;
+    return OpResult(GetOpResult());
   };
 
 private:
@@ -487,6 +544,7 @@ public:
   void OnDayEnd() override { BinaryChildOnDayEnd(); }
 
   void ExpandStockNumber(size_t nstock) override {
+    ResizeOutputBuffer(nstock);
     BinaryChildExpandStockNumber(nstock);
   }
 
@@ -525,17 +583,15 @@ public:
 
   OperatorPtr GetThirdChild() const { return third_child_; }
 
-  OpOutput GetResult(RequestIdx idx) override final {
+  OpResult GetResult(RequestIdx idx) override final {
     if (GetOpCacheIdx() == idx) {
-      return OpOutput(GetOpResultBuffer());
+      return OpResult(GetOpResult());
     }
     auto first_output = first_child_->GetResult(idx);
     auto second_output = second_child_->GetResult(idx);
     auto third_output = third_child_->GetResult(idx);
-    std::vector<ColumnPtr> input_columns{first_output.GetColumnPtr(),
-                                         second_output.GetColumnPtr(),
-                                         third_output.GetColumnPtr()};
-    OpInput input(std::move(input_columns));
+    OpInput input(first_output.GetColumn(), second_output.GetColumn(),
+                  third_output.GetColumn());
     OpOutput output(GetOpResultBuffer());
     //   有输入的Op需要实现这个接口
     //   即除data,constant,combined op外的所有算子都需要实现这个接口
@@ -544,7 +600,7 @@ public:
 
     // 更新缓存标记为最新的idx
     UpdateRequestIdx(idx);
-    return output;
+    return OpResult(GetOpResult());
   };
 
 private:
@@ -601,6 +657,7 @@ public:
   }
 
   void ExpandStockNumber(size_t nstock) override final {
+    this->ResizeOutputBuffer(nstock);
     this->StateExpandStockNumber(nstock);
     this->UnaryChildExpandStockNumber(nstock);
   }
@@ -634,6 +691,7 @@ public:
   }
 
   void ExpandStockNumber(size_t nstock) override final {
+    this->ResizeOutputBuffer(nstock);
     this->StateExpandStockNumber(nstock);
     this->BinaryChildExpandStockNumber(nstock);
   }
@@ -677,6 +735,10 @@ public:
     real_operator_->ExpandStockNumber(nstock);
   }
 
+  void BindOutput(Column output) override {
+    real_operator_->BindOutput(output);
+  }
+
   OperatorPtr GetChild(const std::string &&child_name) const {
     auto it = child_.find(child_name);
     if (it == child_.end()) {
@@ -708,11 +770,9 @@ public:
     auto [root, expr_map] =
         build(expression_, GetInitArgs(), next_op_id, child_);
     real_operator_ = root;
-    // root节点和当前节点使用相同的缓存空间
-    SetOpCache(0, real_operator_->GetOpResultBuffer());
   }
 
-  OpOutput GetResult(RequestIdx input) override final {
+  OpResult GetResult(RequestIdx input) override final {
     return real_operator_->GetResult(input);
   }
 

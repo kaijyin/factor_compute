@@ -26,7 +26,7 @@ TEST(ad_mean, test) {
   init_args.batch_per_day = batch_per_day;
   FactorTree tree(init_args);
   std::string expression = "ad_mean(@open," + std::to_string(window) + ")";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -39,7 +39,7 @@ TEST(ad_mean, test) {
       }
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i + cur_batch, xt::all())}};
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
       int day = i / batch_per_day;
       //   如果窗口不足,使用
       size_t actual_window = std::min(window, static_cast<size_t>(day + 1));
@@ -80,7 +80,7 @@ TEST(ad_sum, test) {
   init_args.batch_per_day = batch_per_day;
   FactorTree tree(init_args);
   std::string expression = "ad_sum(@open," + std::to_string(window) + ")";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -93,7 +93,7 @@ TEST(ad_sum, test) {
       }
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i + cur_batch, xt::all())}};
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
       int day = i / batch_per_day;
       //   如果窗口不足,使用
       size_t actual_window = std::min(window, static_cast<size_t>(day + 1));

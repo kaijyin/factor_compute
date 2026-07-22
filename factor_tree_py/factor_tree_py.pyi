@@ -1,5 +1,5 @@
 # factor_tree_py.pyi
-from typing import Dict, List, Optional, Union, overload
+from typing import List, overload
 import numpy as np
 from numpy.typing import NDArray
 
@@ -32,60 +32,31 @@ class InitArgs:
         self, stock_num: int, batch_size: int, thread_num: int = 1
     ) -> None: ...
 
+class ParsedExpression:
+    normalized_expression: str
+    fields: List[str]
+
 class FactorTree:
     """Factor calculation tree for financial time series data."""
 
-    def __init__(
-        self, nstock_or_args: Union[int, InitArgs], expression: Optional[str] = None
-    ) -> None: ...
-    @staticmethod
-    def parse_expression(expression: str) -> str:
-        """
-        Parse an expression and return its standardized form.
+    @overload
+    def __init__(self, stock_num: int) -> None: ...
 
-        Args:
-            expression: Factor expression string.
+    @overload
+    def __init__(self, init_args: InitArgs) -> None: ...
 
-        Returns:
-            Standardized expression string.
-        """
+    @overload
+    def __init__(self, expression: str, init_args: InitArgs) -> None: ...
 
     @staticmethod
-    def get_input_names(expression: str) -> List[str]:
-        """
-        Get names of input variables used in an expression.
-
-        Args:
-            expression: Factor expression string.
-
-        Returns:
-            List of input variable names without @ prefix.
-        """
-
-    def create_tree(self, expression: str) -> None:
-        """
-        Create a calculation tree from the given expression.
-
-        Args:
-            expression: Factor expression string.
-                        Example: "ts_mean(@open, 5)"
-        """
+    def parse_expression(expression: str) -> ParsedExpression: ...
 
     def build(self, expression: str, fields: List[str]) -> None:
         """Build one factor expression with ordered input fields."""
 
-    def update(self, data: Dict[str, NDArray[np.float64]]) -> NDArray[np.float64]:
-        """
-        Update calculation with new data and return results.
-
-        Args:
-            data: Dictionary of input data.
-                 Keys are data names (without @ prefix),
-                 Values are numpy arrays of shape (nstock,).
-
-        Returns:
-            Numpy array of shape (nstock,) containing calculation results.
-        """
+    def execute(
+        self, input_columns: List[NDArray[np.float64]]
+    ) -> NDArray[np.float64]: ...
 
     def to_string(self) -> str:
         """Get string representation of the calculation tree."""

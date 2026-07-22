@@ -1,9 +1,49 @@
+#include "factortree.h"
+
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
 #include <xtensor/xrandom.hpp>
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xview.hpp>
+
+inline void BuildTree(factor_tree::FactorTree &tree,
+                      const std::string &expression) {
+  const factor_tree::ParsedExpression parsed =
+      factor_tree::FactorTree::ParseExpression(expression);
+  tree.Build(expression, parsed.fields);
+}
+
+template <typename InputMap>
+xt::xtensor<double, 1> ExecuteTree(factor_tree::FactorTree &tree,
+                                  const InputMap &data) {
+  std::vector<std::span<const double>> columns;
+  columns.reserve(tree.GetFields().size());
+  for (const std::string &field : tree.GetFields()) {
+    const auto it = data.find(field);
+    if (it == data.end()) {
+      throw std::invalid_argument("missing test input field: " + field);
+    }
+    columns.emplace_back(it->second.data(), it->second.size());
+  }
+
+  std::vector<double> output(tree.GetOutputSize());
+  tree.SetInput(factor_tree::Input(std::move(columns)));
+  tree.SetOutput(factor_tree::Output(std::span<double>(output)));
+  tree.Execute();
+
+  xt::xtensor<double, 1> result =
+      xt::xtensor<double, 1>::from_shape({output.size()});
+  std::copy(output.begin(), output.end(), result.begin());
+  return result;
+}
 
 inline xt::xtensor<double, 2> generate_2d_tensor(size_t nrow, size_t ncol,
                                                  size_t num_nan) {

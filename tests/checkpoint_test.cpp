@@ -1,4 +1,5 @@
 #include "factortree.h"
+#include "test_utils.h"
 
 #include <cassert>
 #include <cstdio>
@@ -23,19 +24,19 @@ TEST(Checkpoint, TsMeanOp) {
 
   std::string expression = "ts_mean(@open, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -43,7 +44,7 @@ TEST(Checkpoint, TsMeanOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -56,25 +57,25 @@ TEST(Checkpoint, TsMeanOpComplex) {
 
   std::string expression = "ts_mean(@open, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (2 * timestamp / 3 > i && i > timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -82,7 +83,7 @@ TEST(Checkpoint, TsMeanOpComplex) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -96,19 +97,19 @@ TEST(Checkpoint, TsStdOp) {
 
   std::string expression = "ts_std(@close, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> close =
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -116,7 +117,7 @@ TEST(Checkpoint, TsStdOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -130,19 +131,19 @@ TEST(Checkpoint, TsEmaOp) {
 
   std::string expression = "ts_ema(@high, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> high =
       xt::random::randn<double>({timestamp, nstock}, 0, 3);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"high", xt::view(high, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -150,7 +151,7 @@ TEST(Checkpoint, TsEmaOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -165,7 +166,7 @@ TEST(Checkpoint, TsFilterUpOp) {
   std::string expression =
       "ts_filter_up(@low, @close, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> low =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -173,14 +174,14 @@ TEST(Checkpoint, TsFilterUpOp) {
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"low", xt::view(low, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -188,7 +189,7 @@ TEST(Checkpoint, TsFilterUpOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -203,7 +204,7 @@ TEST(Checkpoint, TsFilterDownOp) {
   std::string expression =
       "ts_filter_down(@high, @open, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> high =
       xt::random::randn<double>({timestamp, nstock}, 0, 3);
@@ -211,14 +212,14 @@ TEST(Checkpoint, TsFilterDownOp) {
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"high", xt::view(high, i, xt::all())},
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -226,7 +227,7 @@ TEST(Checkpoint, TsFilterDownOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -239,19 +240,19 @@ TEST(Checkpoint, TsRankOp) {
 
   std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -259,7 +260,7 @@ TEST(Checkpoint, TsRankOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -272,19 +273,19 @@ TEST(Checkpoint, TsMaxOp) {
 
   std::string expression = "ts_max(@high, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> high =
       xt::random::randn<double>({timestamp, nstock}, 0, 3);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"high", xt::view(high, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -292,7 +293,7 @@ TEST(Checkpoint, TsMaxOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -305,19 +306,19 @@ TEST(Checkpoint, TsMinOp) {
 
   std::string expression = "ts_min(@low, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> low =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"low", xt::view(low, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -325,7 +326,7 @@ TEST(Checkpoint, TsMinOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -338,19 +339,19 @@ TEST(Checkpoint, TsZscoreOp) {
 
   std::string expression = "ts_zscore(@close, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> close =
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -358,7 +359,7 @@ TEST(Checkpoint, TsZscoreOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -371,19 +372,19 @@ TEST(Checkpoint, TsRetOp) {
 
   std::string expression = "ts_ret(@open, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -391,7 +392,7 @@ TEST(Checkpoint, TsRetOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -407,21 +408,21 @@ TEST(Checkpoint, ComplexOperatorTree) {
       "ts_mean(ts_ema(ts_std(@open, " + std::to_string(window) + "), " +
       std::to_string(window) + "), " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random input data
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     // Prepare input data for the current timestamp
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
     if (i == timestamp / 2) {
@@ -431,7 +432,7 @@ TEST(Checkpoint, ComplexOperatorTree) {
 
     // Verify that the output matches after loading the checkpoint
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -448,7 +449,7 @@ TEST(Checkpoint, MultiInputComplexTree) {
       "ts_mean(ts_filter_up(@high, ts_ema(@low, " + std::to_string(window) +
       "), " + std::to_string(window) + "), " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random input data
   xt::xtensor<double, 2> high =
@@ -457,7 +458,7 @@ TEST(Checkpoint, MultiInputComplexTree) {
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
@@ -465,14 +466,14 @@ TEST(Checkpoint, MultiInputComplexTree) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"high", xt::view(high, i, xt::all())},
         {"low", xt::view(low, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
     if (i == timestamp / 3) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (2 * timestamp / 3 > i && i > timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -480,7 +481,7 @@ TEST(Checkpoint, MultiInputComplexTree) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -497,7 +498,7 @@ TEST(Checkpoint, NestedOperatorsWithMultipleInputs) {
                            std::to_string(window) + "), " +
                            std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random input data
   xt::xtensor<double, 2> close =
@@ -506,7 +507,7 @@ TEST(Checkpoint, NestedOperatorsWithMultipleInputs) {
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
@@ -514,13 +515,13 @@ TEST(Checkpoint, NestedOperatorsWithMultipleInputs) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"close", xt::view(close, i, xt::all())},
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (2 * timestamp / 3 > i && i > timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -528,7 +529,7 @@ TEST(Checkpoint, NestedOperatorsWithMultipleInputs) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -541,19 +542,19 @@ TEST(Checkpoint, TsSkewOp) {
 
   std::string expression = "ts_skew(@open, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
     if (i == timestamp / 2) {
@@ -562,7 +563,7 @@ TEST(Checkpoint, TsSkewOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -576,19 +577,19 @@ TEST(Checkpoint, TsKurtOp) {
 
   std::string expression = "ts_kurt(@close, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> close =
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
     if (i == timestamp / 2) {
@@ -597,7 +598,7 @@ TEST(Checkpoint, TsKurtOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -611,19 +612,19 @@ TEST(Checkpoint, TsConcentOp) {
 
   std::string expression = "ts_concent(@high, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> high =
       xt::random::randn<double>({timestamp, nstock}, 0, 3);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"high", xt::view(high, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
     if (i == timestamp / 2) {
@@ -632,7 +633,7 @@ TEST(Checkpoint, TsConcentOp) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -646,7 +647,7 @@ TEST(Checkpoint, TsRankSpecialCases) {
 
   std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成包含多种特殊模式的数据
   xt::xtensor<double, 2> open =
@@ -681,14 +682,14 @@ TEST(Checkpoint, TsRankSpecialCases) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_rank_checkpoint";
 
   // 第一阶段：处理1/3的数据
   for (int i = 0; i < timestamp / 3; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
   }
 
   // 在1/3处保存检查点
@@ -699,8 +700,8 @@ TEST(Checkpoint, TsRankSpecialCases) {
   for (int i = timestamp / 3; i < 2 * timestamp / 3; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     // 验证两个树的输出一致
     for (int j = 0; j < nstock; j++) {
@@ -717,8 +718,8 @@ TEST(Checkpoint, TsRankSpecialCases) {
   for (int i = 2 * timestamp / 3; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     // 验证两个树的输出一致
     for (int j = 0; j < nstock; j++) {
@@ -739,20 +740,20 @@ TEST(Checkpoint, TsRankAfterFullWindow) {
   std::string expression =
       "ts_rank(@open, " + std::to_string(small_window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_rank_full_window";
 
   // 先处理足够多的数据以确保窗口填满
   for (int i = 0; i < small_window + 20; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())}};
-    tree.Update(values);
+    ExecuteTree(tree, values);
   }
 
   // 保存并加载检查点
@@ -763,8 +764,8 @@ TEST(Checkpoint, TsRankAfterFullWindow) {
   for (int i = small_window + 20; i < small_window + 100; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i % timestamp, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     // 验证输出一致
     for (int j = 0; j < nstock; j++) {
@@ -784,19 +785,19 @@ TEST(Checkpoint, TsRankWithNestedOperators) {
                            std::to_string(window / 2) + "), " +
                            std::to_string(window) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> close =
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_rank_nested";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -804,7 +805,7 @@ TEST(Checkpoint, TsRankWithNestedOperators) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -821,7 +822,7 @@ TEST(Checkpoint, TsTopkMeanOp) {
   std::string expression =
       "ts_topk_mean(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机测试数据
   xt::xtensor<double, 2> open =
@@ -843,14 +844,14 @@ TEST(Checkpoint, TsTopkMeanOp) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_topk_mean_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       // 在处理一半数据后保存检查点
@@ -860,7 +861,7 @@ TEST(Checkpoint, TsTopkMeanOp) {
 
     if (i > timestamp / 2) {
       // 对比原始树和从检查点恢复的树的输出
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "在时间戳 " << i << "，股票 " << j << " 的输出不匹配";
@@ -877,7 +878,7 @@ TEST(Checkpoint, TsTopkMeanOpMultiCheckpoint) {
   std::string expression =
       "ts_topk_mean(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -885,21 +886,21 @@ TEST(Checkpoint, TsTopkMeanOpMultiCheckpoint) {
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_topk_mean_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       // 第一个检查点
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > timestamp / 3 && i < 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -908,7 +909,7 @@ TEST(Checkpoint, TsTopkMeanOpMultiCheckpoint) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -924,7 +925,7 @@ TEST(Checkpoint, TsTopkMeanOpSpecialCases) {
   std::string expression =
       "ts_topk_mean(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -953,7 +954,7 @@ TEST(Checkpoint, TsTopkMeanOpSpecialCases) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_topk_mean_special_cases";
 
   // 确保处理足够多数据以填满窗口
@@ -961,7 +962,7 @@ TEST(Checkpoint, TsTopkMeanOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    tree.Update(values);
+    ExecuteTree(tree, values);
   }
 
   // 保存检查点并加载
@@ -973,8 +974,8 @@ TEST(Checkpoint, TsTopkMeanOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     for (int j = 0; j < nstock; j++) {
       EXPECT_TRUE(AreEqual(output[j], new_output[j]))
@@ -991,7 +992,7 @@ TEST(Checkpoint, TsBotkMeanOp) {
   std::string expression =
       "ts_botk_mean(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机测试数据
   xt::xtensor<double, 2> open =
@@ -1013,14 +1014,14 @@ TEST(Checkpoint, TsBotkMeanOp) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_mean_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       // 在处理一半数据后保存检查点
@@ -1030,7 +1031,7 @@ TEST(Checkpoint, TsBotkMeanOp) {
 
     if (i > timestamp / 2) {
       // 对比原始树和从检查点恢复的树的输出
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "在时间戳 " << i << "，股票 " << j << " 的输出不匹配";
@@ -1047,7 +1048,7 @@ TEST(Checkpoint, TsBotkMeanOpMultiCheckpoint) {
   std::string expression =
       "ts_botk_mean(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1055,21 +1056,21 @@ TEST(Checkpoint, TsBotkMeanOpMultiCheckpoint) {
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_mean_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       // 第一个检查点
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > timestamp / 3 && i < 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1078,7 +1079,7 @@ TEST(Checkpoint, TsBotkMeanOpMultiCheckpoint) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1094,7 +1095,7 @@ TEST(Checkpoint, TsBotkMeanOpSpecialCases) {
   std::string expression =
       "ts_botk_mean(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1123,7 +1124,7 @@ TEST(Checkpoint, TsBotkMeanOpSpecialCases) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_mean_special_cases";
 
   // 确保处理足够多数据以填满窗口
@@ -1131,7 +1132,7 @@ TEST(Checkpoint, TsBotkMeanOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    tree.Update(values);
+    ExecuteTree(tree, values);
   }
 
   // 保存检查点并加载
@@ -1143,8 +1144,8 @@ TEST(Checkpoint, TsBotkMeanOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     for (int j = 0; j < nstock; j++) {
       EXPECT_TRUE(AreEqual(output[j], new_output[j]))
@@ -1162,7 +1163,7 @@ TEST(Checkpoint, TsTopkStdOp) {
   std::string expression =
       "ts_topk_std(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机测试数据
   xt::xtensor<double, 2> open =
@@ -1184,14 +1185,14 @@ TEST(Checkpoint, TsTopkStdOp) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_topk_std_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       // 在处理一半数据后保存检查点
@@ -1201,7 +1202,7 @@ TEST(Checkpoint, TsTopkStdOp) {
 
     if (i > timestamp / 2) {
       // 对比原始树和从检查点恢复的树的输出
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "在时间戳 " << i << "，股票 " << j << " 的输出不匹配";
@@ -1218,7 +1219,7 @@ TEST(Checkpoint, TsTopkStdOpMultiCheckpoint) {
   std::string expression =
       "ts_topk_std(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1226,21 +1227,21 @@ TEST(Checkpoint, TsTopkStdOpMultiCheckpoint) {
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_topk_std_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       // 第一个检查点
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > timestamp / 3 && i < 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1249,7 +1250,7 @@ TEST(Checkpoint, TsTopkStdOpMultiCheckpoint) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1266,7 +1267,7 @@ TEST(Checkpoint, TsBotkStdOp) {
   std::string expression =
       "ts_botk_std(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机测试数据
   xt::xtensor<double, 2> open =
@@ -1288,14 +1289,14 @@ TEST(Checkpoint, TsBotkStdOp) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_std_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       // 在处理一半数据后保存检查点
@@ -1305,7 +1306,7 @@ TEST(Checkpoint, TsBotkStdOp) {
 
     if (i > timestamp / 2) {
       // 对比原始树和从检查点恢复的树的输出
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "在时间戳 " << i << "，股票 " << j << " 的输出不匹配";
@@ -1322,7 +1323,7 @@ TEST(Checkpoint, TsBotkStdOpMultiCheckpoint) {
   std::string expression =
       "ts_botk_std(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1330,21 +1331,21 @@ TEST(Checkpoint, TsBotkStdOpMultiCheckpoint) {
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_std_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       // 第一个检查点
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > timestamp / 3 && i < 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1353,7 +1354,7 @@ TEST(Checkpoint, TsBotkStdOpMultiCheckpoint) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1369,7 +1370,7 @@ TEST(Checkpoint, TsBotkStdOpSpecialCases) {
   std::string expression =
       "ts_botk_std(@open, @close, " + std::to_string(window) + ", 0.5)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1398,7 +1399,7 @@ TEST(Checkpoint, TsBotkStdOpSpecialCases) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_std_special_cases";
 
   // 确保处理足够多数据以填满窗口
@@ -1406,7 +1407,7 @@ TEST(Checkpoint, TsBotkStdOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    tree.Update(values);
+    ExecuteTree(tree, values);
   }
 
   // 保存检查点并加载
@@ -1418,8 +1419,8 @@ TEST(Checkpoint, TsBotkStdOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     for (int j = 0; j < nstock; j++) {
       EXPECT_TRUE(AreEqual(output[j], new_output[j]))
@@ -1439,7 +1440,7 @@ TEST(Checkpoint, TsFilterTopRatioOp) {
                            std::to_string(window) + ", " +
                            std::to_string(ratio) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机测试数据
   xt::xtensor<double, 2> open =
@@ -1461,14 +1462,14 @@ TEST(Checkpoint, TsFilterTopRatioOp) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_top_ratio_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       // 在处理一半数据后保存检查点
@@ -1478,7 +1479,7 @@ TEST(Checkpoint, TsFilterTopRatioOp) {
 
     if (i > timestamp / 2) {
       // 对比原始树和从检查点恢复的树的输出
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "在时间戳 " << i << "，股票 " << j << " 的输出不匹配";
@@ -1497,7 +1498,7 @@ TEST(Checkpoint, TsFilterTopRatioOpMultiCheckpoint) {
                            std::to_string(window) + ", " +
                            std::to_string(ratio) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1505,21 +1506,21 @@ TEST(Checkpoint, TsFilterTopRatioOpMultiCheckpoint) {
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_top_ratio_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       // 第一个检查点
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > timestamp / 3 && i < 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1528,7 +1529,7 @@ TEST(Checkpoint, TsFilterTopRatioOpMultiCheckpoint) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1546,7 +1547,7 @@ TEST(Checkpoint, TsFilterTopRatioOpSpecialCases) {
                            std::to_string(window) + ", " +
                            std::to_string(ratio) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1575,7 +1576,7 @@ TEST(Checkpoint, TsFilterTopRatioOpSpecialCases) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_top_ratio_special_cases";
 
   // 确保处理足够多数据以填满窗口
@@ -1583,7 +1584,7 @@ TEST(Checkpoint, TsFilterTopRatioOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    tree.Update(values);
+    ExecuteTree(tree, values);
   }
 
   // 保存检查点并加载
@@ -1595,8 +1596,8 @@ TEST(Checkpoint, TsFilterTopRatioOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     for (int j = 0; j < nstock; j++) {
       EXPECT_TRUE(AreEqual(output[j], new_output[j]))
@@ -1616,7 +1617,7 @@ TEST(Checkpoint, TsFilterBotRatioOp) {
                            std::to_string(window) + ", " +
                            std::to_string(ratio) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机测试数据
   xt::xtensor<double, 2> open =
@@ -1638,14 +1639,14 @@ TEST(Checkpoint, TsFilterBotRatioOp) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_bot_ratio_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       // 在处理一半数据后保存检查点
@@ -1655,7 +1656,7 @@ TEST(Checkpoint, TsFilterBotRatioOp) {
 
     if (i > timestamp / 2) {
       // 对比原始树和从检查点恢复的树的输出
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "在时间戳 " << i << "，股票 " << j << " 的输出不匹配";
@@ -1674,7 +1675,7 @@ TEST(Checkpoint, TsFilterBotRatioOpMultiCheckpoint) {
                            std::to_string(window) + ", " +
                            std::to_string(ratio) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1682,21 +1683,21 @@ TEST(Checkpoint, TsFilterBotRatioOpMultiCheckpoint) {
       xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_bot_ratio_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       // 第一个检查点
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > timestamp / 3 && i < 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1705,7 +1706,7 @@ TEST(Checkpoint, TsFilterBotRatioOpMultiCheckpoint) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]));
       }
@@ -1723,7 +1724,7 @@ TEST(Checkpoint, TsFilterBotRatioOpSpecialCases) {
                            std::to_string(window) + ", " +
                            std::to_string(ratio) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
@@ -1752,7 +1753,7 @@ TEST(Checkpoint, TsFilterBotRatioOpSpecialCases) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_bot_ratio_special_cases";
 
   // 确保处理足够多数据以填满窗口
@@ -1760,7 +1761,7 @@ TEST(Checkpoint, TsFilterBotRatioOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    tree.Update(values);
+    ExecuteTree(tree, values);
   }
 
   // 保存检查点并加载
@@ -1772,8 +1773,8 @@ TEST(Checkpoint, TsFilterBotRatioOpSpecialCases) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(values);
-    auto new_output = new_tree.Update(values);
+    auto output = ExecuteTree(tree, values);
+    auto new_output = ExecuteTree(new_tree, values);
 
     for (int j = 0; j < nstock; j++) {
       EXPECT_TRUE(AreEqual(output[j], new_output[j]))
@@ -1797,7 +1798,7 @@ TEST(Checkpoint, ComplexNestedExpressionWithTopkBotk) {
       std::to_string(window / 2) + "), " + std::to_string(window) + "))";
 
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成测试数据
   xt::xtensor<double, 2> open =
@@ -1817,7 +1818,7 @@ TEST(Checkpoint, ComplexNestedExpressionWithTopkBotk) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./complex_topk_botk_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
@@ -1827,13 +1828,13 @@ TEST(Checkpoint, ComplexNestedExpressionWithTopkBotk) {
         {"high", xt::view(high, i, xt::all())},
         {"volume", xt::view(volume, i, xt::all())}};
 
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > timestamp / 3 && i < 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "输出不匹配，时间戳=" << i << ", 股票=" << j;
@@ -1842,7 +1843,7 @@ TEST(Checkpoint, ComplexNestedExpressionWithTopkBotk) {
       tree.SaveCheckpoint(checkpoint_file_path);
       new_tree.LoadCheckpoint(checkpoint_file_path);
     } else if (i > 2 * timestamp / 3) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "输出不匹配，时间戳=" << i << ", 股票=" << j;
@@ -1866,7 +1867,7 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest) {
                              std::to_string(test_window) + ", " +
                              std::to_string(ratio) + ")";
     FactorTree tree(nstock);
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
 
     // 生成随机测试数据
     xt::xtensor<double, 2> open =
@@ -1875,7 +1876,7 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest) {
         xt::random::randn<double>({timestamp, nstock}, 0, 2);
 
     FactorTree new_tree(nstock);
-    new_tree.CreateTree(expression);
+    BuildTree(new_tree, expression);
     std::string checkpoint_file_path =
         "./window_size_" + std::to_string(test_window) + "_checkpoint";
 
@@ -1890,7 +1891,7 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest) {
           {"open", xt::view(open, data_idx, xt::all())},
           {"close", xt::view(close, data_idx, xt::all())}};
 
-      auto output = tree.Update(values);
+      auto output = ExecuteTree(tree, values);
 
       if (i == test_window + 10) { // 确保窗口已填满
         tree.SaveCheckpoint(checkpoint_file_path);
@@ -1898,7 +1899,7 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest) {
       }
 
       if (i > test_window + 10) {
-        auto new_output = new_tree.Update(values);
+        auto new_output = ExecuteTree(new_tree, values);
         for (int j = 0; j < nstock; j++) {
           EXPECT_TRUE(AreEqual(output[j], new_output[j]))
               << "Window size " << test_window << " 输出不匹配，时间戳=" << i
@@ -1911,13 +1912,13 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest) {
 
     // 对botk进行同样的测试
     FactorTree botk_tree(nstock);
-    botk_tree.CreateTree(expression);
+    BuildTree(botk_tree, expression);
     std::string botk_expression = "ts_botk_mean(@open, @close, " +
                                   std::to_string(test_window) + ", " +
                                   std::to_string(ratio) + ")";
 
     FactorTree new_botk_tree(nstock);
-    new_botk_tree.CreateTree(expression);
+    BuildTree(new_botk_tree, expression);
     std::string botk_checkpoint_file_path =
         "./window_size_botk_" + std::to_string(test_window) + "_checkpoint";
 
@@ -1928,7 +1929,7 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest) {
           {"open", xt::view(open, data_idx, xt::all())},
           {"close", xt::view(close, data_idx, xt::all())}};
 
-      auto output = botk_tree.Update(values);
+      auto output = ExecuteTree(botk_tree, values);
 
       if (i == test_window + 10) {
         botk_tree.SaveCheckpoint(botk_checkpoint_file_path);
@@ -1936,7 +1937,7 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest) {
       }
 
       if (i > test_window + 10) {
-        auto new_output = new_botk_tree.Update(values);
+        auto new_output = ExecuteTree(new_botk_tree, values);
         for (int j = 0; j < nstock; j++) {
           EXPECT_TRUE(AreEqual(output[j], new_output[j]))
               << "Window size " << test_window << " 输出不匹配，时间戳=" << i
@@ -1955,7 +1956,7 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest) {
   std::string expression =
       "ts_topk_mean(@open, @close, " + std::to_string(window) + ", 0.3)";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成各种分布的测试数据
   xt::xtensor<double, 2> open = xt::zeros<double>({timestamp, nstock});
@@ -2009,7 +2010,7 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest) {
   }
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./mixed_distributions_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
@@ -2017,7 +2018,7 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
       tree.SaveCheckpoint(checkpoint_file_path);
@@ -2025,7 +2026,7 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_tree.Update(values);
+      auto new_output = ExecuteTree(new_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "输出不匹配，时间戳=" << i << ", 股票=" << j;
@@ -2039,10 +2040,10 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest) {
   std::string botk_expression =
       "ts_botk_mean(@open, @close, " + std::to_string(window) + ", 0.3)";
   FactorTree botk_tree(nstock);
-  botk_tree.CreateTree(botk_expression);
+  BuildTree(botk_tree, botk_expression);
 
   FactorTree new_botk_tree(nstock);
-  new_botk_tree.CreateTree(botk_expression);
+  BuildTree(new_botk_tree, botk_expression);
   std::string botk_checkpoint_file_path =
       "./mixed_distributions_botk_checkpoint";
 
@@ -2051,7 +2052,7 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = botk_tree.Update(values);
+    auto output = ExecuteTree(botk_tree, values);
 
     if (i == timestamp / 2) {
       botk_tree.SaveCheckpoint(botk_checkpoint_file_path);
@@ -2059,7 +2060,7 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest) {
     }
 
     if (i > timestamp / 2) {
-      auto new_output = new_botk_tree.Update(values);
+      auto new_output = ExecuteTree(new_botk_tree, values);
       for (int j = 0; j < nstock; j++) {
         EXPECT_TRUE(AreEqual(output[j], new_output[j]))
             << "输出不匹配，时间戳=" << i << ", 股票=" << j;
@@ -2079,7 +2080,7 @@ TEST(Checkpoint, StabilityStressTest) {
                            std::to_string(stress_window) + ", " +
                            std::to_string(ratio) + ")";
   FactorTree tree(nstock);
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // 生成随机测试数据
   xt::xtensor<double, 2> open =
@@ -2088,7 +2089,7 @@ TEST(Checkpoint, StabilityStressTest) {
       xt::random::randn<double>({stress_timestamp, nstock}, 0, 2);
 
   FactorTree new_tree(nstock);
-  new_tree.CreateTree(expression);
+  BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./stability_stress_test_checkpoint";
 
   // 每1000个时间点保存一次检查点
@@ -2099,7 +2100,7 @@ TEST(Checkpoint, StabilityStressTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = tree.Update(values);
+    auto output = ExecuteTree(tree, values);
 
     // 定期保存检查点并加载
     if (i > stress_window && i % checkpoint_interval == 0) {
@@ -2115,8 +2116,8 @@ TEST(Checkpoint, StabilityStressTest) {
             {"open", xt::view(open, i + k, xt::all())},
             {"close", xt::view(close, i + k, xt::all())}};
 
-        auto original_output = tree.Update(next_values);
-        auto loaded_output = new_tree.Update(next_values);
+        auto original_output = ExecuteTree(tree, next_values);
+        auto loaded_output = ExecuteTree(new_tree, next_values);
 
         for (int j = 0; j < nstock; j++) {
           EXPECT_TRUE(AreEqual(original_output[j], loaded_output[j]))
@@ -2137,9 +2138,9 @@ TEST(Checkpoint, StabilityStressTest) {
                                 std::to_string(stress_window) + ", " +
                                 std::to_string(ratio) + ")";
   FactorTree botk_tree(nstock);
-  botk_tree.CreateTree(botk_expression);
+  BuildTree(botk_tree, botk_expression);
   FactorTree new_botk_tree(nstock);
-  new_botk_tree.CreateTree(botk_expression);
+  BuildTree(new_botk_tree, botk_expression);
   std::string botk_checkpoint_file_path =
       "./stability_stress_test_botk_checkpoint";
 
@@ -2151,7 +2152,7 @@ TEST(Checkpoint, StabilityStressTest) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
 
-    auto output = botk_tree.Update(values);
+    auto output = ExecuteTree(botk_tree, values);
 
     if (i > stress_window && i % botk_checkpoint_interval == 0) {
       botk_tree.SaveCheckpoint(botk_checkpoint_file_path);
@@ -2165,8 +2166,8 @@ TEST(Checkpoint, StabilityStressTest) {
             {"open", xt::view(open, i + k, xt::all())},
             {"close", xt::view(close, i + k, xt::all())}};
 
-        auto original_output = botk_tree.Update(next_values);
-        auto loaded_output = new_botk_tree.Update(next_values);
+        auto original_output = ExecuteTree(botk_tree, next_values);
+        auto loaded_output = ExecuteTree(new_botk_tree, next_values);
 
         for (int j = 0; j < nstock; j++) {
           EXPECT_TRUE(AreEqual(original_output[j], loaded_output[j]))
@@ -2199,13 +2200,13 @@ TEST(Checkpoint, FileStorageStockExpansionTest) {
 
   // 第一阶段：使用初始股票数量
   FactorTree initial_tree(initial_nstock);
-  initial_tree.CreateTree(expression);
+  BuildTree(initial_tree, expression);
 
   int checkpoint_point = timestamp / 2;
   for (int i = 0; i < checkpoint_point; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
-    initial_tree.Update(values);
+    ExecuteTree(initial_tree, values);
   }
 
   // 保存检查点到文件
@@ -2213,7 +2214,7 @@ TEST(Checkpoint, FileStorageStockExpansionTest) {
 
   // 第二阶段：创建扩展股票数量的新树并从文件加载检查点
   FactorTree expanded_tree(expanded_nstock);
-  expanded_tree.CreateTree(expression);
+  BuildTree(expanded_tree, expression);
   expanded_tree.LoadCheckpoint(checkpoint_file_path);
 
   // 继续处理数据并验证结果
@@ -2226,8 +2227,8 @@ TEST(Checkpoint, FileStorageStockExpansionTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> expanded_values{
         {"open", xt::view(open, i, xt::all())}};
 
-    auto initial_output = initial_tree.Update(initial_values);
-    auto expanded_output = expanded_tree.Update(expanded_values);
+    auto initial_output = ExecuteTree(initial_tree, initial_values);
+    auto expanded_output = ExecuteTree(expanded_tree, expanded_values);
 
     // 验证重叠部分的输出一致
     ASSERT_EQ(initial_output.size(), initial_nstock);
@@ -2261,13 +2262,13 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest) {
 
   // === 第一阶段：初始股票数量 ===
   FactorTree stage1_tree(stage1_nstock);
-  stage1_tree.CreateTree(expression);
+  BuildTree(stage1_tree, expression);
 
   int stage1_end = timestamp / 3;
   for (int i = 0; i < stage1_end; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"close", xt::view(close, i, xt::range(0, stage1_nstock))}};
-    stage1_tree.Update(values);
+    ExecuteTree(stage1_tree, values);
   }
 
   // 保存第一阶段检查点
@@ -2275,7 +2276,7 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest) {
 
   // === 第二阶段：扩展到中等股票数量 ===
   FactorTree stage2_tree(stage2_nstock);
-  stage2_tree.CreateTree(expression);
+  BuildTree(stage2_tree, expression);
   stage2_tree.LoadCheckpoint(checkpoint1_path);
 
   int stage2_end = timestamp * 2 / 3;
@@ -2286,8 +2287,8 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> stage2_values{
         {"close", xt::view(close, i, xt::range(0, stage2_nstock))}};
 
-    auto stage1_output = stage1_tree.Update(stage1_values);
-    auto stage2_output = stage2_tree.Update(stage2_values);
+    auto stage1_output = ExecuteTree(stage1_tree, stage1_values);
+    auto stage2_output = ExecuteTree(stage2_tree, stage2_values);
 
     // 验证重叠部分一致
     for (int j = 0; j < stage1_nstock; j++) {
@@ -2301,7 +2302,7 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest) {
 
   // === 第三阶段：扩展到最大股票数量 ===
   FactorTree stage3_tree(stage3_nstock);
-  stage3_tree.CreateTree(expression);
+  BuildTree(stage3_tree, expression);
   stage3_tree.LoadCheckpoint(checkpoint2_path);
 
   // 最终阶段测试
@@ -2315,9 +2316,9 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> stage3_values{
         {"close", xt::view(close, i, xt::all())}};
 
-    auto stage1_output = stage1_tree.Update(stage1_values);
-    auto stage2_output = stage2_tree.Update(stage2_values);
-    auto stage3_output = stage3_tree.Update(stage3_values);
+    auto stage1_output = ExecuteTree(stage1_tree, stage1_values);
+    auto stage2_output = ExecuteTree(stage2_tree, stage2_values);
+    auto stage3_output = ExecuteTree(stage3_tree, stage3_values);
 
     // 验证所有重叠部分一致
     for (int j = 0; j < stage1_nstock; j++) {
@@ -2360,7 +2361,7 @@ TEST(Checkpoint, FileStorageComplexExpressionStockExpansionTest) {
 
   // 创建小规模树并处理数据
   FactorTree small_tree(small_nstock);
-  small_tree.CreateTree(expression);
+  BuildTree(small_tree, expression);
 
   int checkpoint_point = timestamp / 2;
   for (int i = 0; i < checkpoint_point; i++) {
@@ -2368,7 +2369,7 @@ TEST(Checkpoint, FileStorageComplexExpressionStockExpansionTest) {
         {"open", xt::view(open, i, xt::range(0, small_nstock))},
         {"high", xt::view(high, i, xt::range(0, small_nstock))},
         {"low", xt::view(low, i, xt::range(0, small_nstock))}};
-    small_tree.Update(values);
+    ExecuteTree(small_tree, values);
   }
 
   // 保存检查点
@@ -2376,7 +2377,7 @@ TEST(Checkpoint, FileStorageComplexExpressionStockExpansionTest) {
 
   // 创建大规模树并加载检查点
   FactorTree large_tree(large_nstock);
-  large_tree.CreateTree(expression);
+  BuildTree(large_tree, expression);
   large_tree.LoadCheckpoint(checkpoint_file_path);
 
   // 继续处理并验证
@@ -2391,8 +2392,8 @@ TEST(Checkpoint, FileStorageComplexExpressionStockExpansionTest) {
         {"high", xt::view(high, i, xt::all())},
         {"low", xt::view(low, i, xt::all())}};
 
-    auto small_output = small_tree.Update(small_values);
-    auto large_output = large_tree.Update(large_values);
+    auto small_output = ExecuteTree(small_tree, small_values);
+    auto large_output = ExecuteTree(large_tree, large_values);
 
     // 验证重叠部分一致
     for (int j = 0; j < small_nstock; j++) {
@@ -2428,14 +2429,14 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest) {
 
   // === 测试TsTopkMean ===
   FactorTree topk_initial_tree(initial_nstock);
-  topk_initial_tree.CreateTree(topk_expression);
+  BuildTree(topk_initial_tree, topk_expression);
 
   int checkpoint_point = timestamp / 2;
   for (int i = 0; i < checkpoint_point; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::range(0, initial_nstock))},
         {"close", xt::view(close, i, xt::range(0, initial_nstock))}};
-    topk_initial_tree.Update(values);
+    ExecuteTree(topk_initial_tree, values);
   }
 
   // 保存topk检查点
@@ -2443,19 +2444,19 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest) {
 
   // 创建扩展的topk树
   FactorTree topk_expanded_tree(expanded_nstock);
-  topk_expanded_tree.CreateTree(topk_expression);
+  BuildTree(topk_expanded_tree, topk_expression);
   topk_expanded_tree.LoadCheckpoint(topk_checkpoint_path);
 
   // === 测试TsBotkMean ===
   FactorTree botk_initial_tree(initial_nstock);
-  botk_initial_tree.CreateTree(botk_expression);
+  BuildTree(botk_initial_tree, botk_expression);
 
   // 重新处理数据用于botk
   for (int i = 0; i < checkpoint_point; i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> values{
         {"open", xt::view(open, i, xt::range(0, initial_nstock))},
         {"close", xt::view(close, i, xt::range(0, initial_nstock))}};
-    botk_initial_tree.Update(values);
+    ExecuteTree(botk_initial_tree, values);
   }
 
   // 保存botk检查点
@@ -2463,7 +2464,7 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest) {
 
   // 创建扩展的botk树
   FactorTree botk_expanded_tree(expanded_nstock);
-  botk_expanded_tree.CreateTree(botk_expression);
+  BuildTree(botk_expanded_tree, botk_expression);
   botk_expanded_tree.LoadCheckpoint(botk_checkpoint_path);
 
   // 继续处理并验证两种操作符
@@ -2477,12 +2478,12 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest) {
         {"close", xt::view(close, i, xt::all())}};
 
     // 测试topk
-    auto topk_initial_output = topk_initial_tree.Update(initial_values);
-    auto topk_expanded_output = topk_expanded_tree.Update(expanded_values);
+    auto topk_initial_output = ExecuteTree(topk_initial_tree, initial_values);
+    auto topk_expanded_output = ExecuteTree(topk_expanded_tree, expanded_values);
 
     // 测试botk
-    auto botk_initial_output = botk_initial_tree.Update(initial_values);
-    auto botk_expanded_output = botk_expanded_tree.Update(expanded_values);
+    auto botk_initial_output = ExecuteTree(botk_initial_tree, initial_values);
+    auto botk_expanded_output = ExecuteTree(botk_expanded_tree, expanded_values);
 
     // 验证topk重叠部分
     for (int j = 0; j < initial_nstock; j++) {

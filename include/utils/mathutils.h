@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <type_traits>
 #include <vector>
 #include <xtensor/xmath.hpp>
 #include <xtensor/xsort.hpp>
@@ -14,8 +15,8 @@
 
 namespace MathUtils {
 
-template <typename T>
-inline xt::xtensor<T, 1> &rank_in_place(xt::xtensor<T, 1> &alpha) {
+template <typename E> inline E &rank_in_place(E &alpha) {
+    using T = typename E::value_type;
     size_t n = alpha.shape()[0];
 
     // Create vector of pairs (value, index) for valid values
@@ -71,8 +72,8 @@ inline xt::xtensor<T, 1> rank(const xt::xtensor<T, 1> &alpha) {
   return result;
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> &power_in_place(xt::xtensor<T, 1> &alpha, T exponent) {
+template <typename E, typename T>
+inline E &power_in_place(E &alpha, T exponent) {
   // Get output
   rank_in_place(alpha);
   alpha -= 0.5;
@@ -116,9 +117,9 @@ inline xt::xtensor<T, 1> scaleToBook(const xt::xtensor<T, 1> &arr, T book) {
   return result;
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> &normalize_in_place(xt::xtensor<T, 1> &alpha,
-                                             bool use_std = true) {
+template <typename E>
+inline E &normalize_in_place(E &alpha, bool use_std = true) {
+  using T = typename E::value_type;
   // Filter out NaN values for calculations
   auto valid_data = xt::filter(alpha, !xt::isnan(alpha));
 
@@ -180,10 +181,11 @@ inline xt::xtensor<T, 1> &winsorize_in_place(xt::xtensor<T, 1> &alpha,
   return alpha;
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> winsorize(const xt::xtensor<T, 1> &alpha, T num_std) {
+template <typename E, typename T>
+inline xt::xtensor<typename E::value_type, 1> winsorize(const E &alpha,
+                                                        T num_std) {
   // Create a copy of the input
-  xt::xtensor<T, 1> result = alpha;
+  xt::xtensor<typename E::value_type, 1> result = alpha;
 
   // Call winsorize_in_place on the copy
   winsorize_in_place(result, num_std);
@@ -191,10 +193,17 @@ inline xt::xtensor<T, 1> winsorize(const xt::xtensor<T, 1> &alpha, T num_std) {
   return result;
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> safe_divide(
-    const xt::xtensor<T, 1> &numerator, const xt::xtensor<T, 1> &denominator,
-    T fill_value = std::numeric_limits<T>::quiet_NaN(), T epsilon = 1e-9) {
+template <typename E1, typename E2>
+inline xt::xtensor<
+    std::common_type_t<typename E1::value_type, typename E2::value_type>, 1>
+safe_divide(
+    const E1 &numerator, const E2 &denominator,
+    std::common_type_t<typename E1::value_type, typename E2::value_type>
+        fill_value = std::numeric_limits<std::common_type_t<
+            typename E1::value_type,
+            typename E2::value_type>>::quiet_NaN(),
+    std::common_type_t<typename E1::value_type, typename E2::value_type>
+        epsilon = 1e-9) {
   // 创建分母接近零的掩码 (包括等于零和绝对值小于epsilon的情况)
   auto near_zero_denom = xt::abs(denominator) < epsilon;
 

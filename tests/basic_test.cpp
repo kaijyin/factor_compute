@@ -1,4 +1,5 @@
 #include "factortree.h"
+#include "test_utils.h"
 
 #include <algorithm>
 #include <cassert>
@@ -10,7 +11,7 @@ int main() {
   FactorTree tree(5);
   std::string expression = "add( relu(@open) , ts_mean( @close,3 ))";
 
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   expression.erase(std::remove(expression.begin(), expression.end(), ' '),
                    expression.end());

@@ -11,6 +11,16 @@
 namespace factor_tree {
 namespace {
 
+TEST(SpanApiTest, ParseExpressionReturnsNormalizedExpressionAndFields) {
+  const ParsedExpression parsed =
+      FactorTree::ParseExpression("add(@open,add(@close,add(@open,@volume)))");
+
+  EXPECT_EQ(parsed.normalized_expression,
+            "add(@open,add(@close,add(@open,@volume)))");
+  EXPECT_EQ(parsed.fields,
+            (std::vector<std::string>{"open", "close", "volume"}));
+}
+
 TEST(SpanApiTest, UsesBuildFieldOrder) {
   InitArgs args(3, 2, 1);
   FactorTree tree(args);
@@ -20,13 +30,12 @@ TEST(SpanApiTest, UsesBuildFieldOrder) {
   std::vector<double> open = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
   std::vector<double> result(6, 0.0);
 
-  tree.SetInput(Input({std::span<const double>(close),
-                       std::span<const double>(open)}));
+  tree.SetInput(
+      Input({std::span<const double>(close), std::span<const double>(open)}));
   tree.SetOutput(Output(std::span<double>(result)));
   tree.Execute();
 
-  EXPECT_EQ(result,
-            (std::vector<double>{11.0, 22.0, 33.0, 44.0, 55.0, 66.0}));
+  EXPECT_EQ(result, (std::vector<double>{11.0, 22.0, 33.0, 44.0, 55.0, 66.0}));
 }
 
 TEST(SpanApiTest, AdvancesStateForEachBatch) {
@@ -35,9 +44,7 @@ TEST(SpanApiTest, AdvancesStateForEachBatch) {
   tree.Build("ts_diff(@open, 1)", {"open"});
 
   std::vector<double> open = {
-      1.0, 10.0,
-      3.0, 13.0,
-      8.0, 20.0,
+      1.0, 10.0, 3.0, 13.0, 8.0, 20.0,
   };
   std::vector<double> result(6, 0.0);
 
@@ -59,9 +66,8 @@ TEST(SpanApiTest, ValidatesInputAndOutputSizes) {
   tree.Build("@open", {"open"});
 
   std::vector<double> short_input(3, 0.0);
-  EXPECT_THROW(
-      tree.SetInput(Input({std::span<const double>(short_input)})),
-      std::invalid_argument);
+  EXPECT_THROW(tree.SetInput(Input({std::span<const double>(short_input)})),
+               std::invalid_argument);
 
   std::vector<double> input(4, 0.0);
   std::vector<double> short_output(3, 0.0);
@@ -73,10 +79,34 @@ TEST(SpanApiTest, ValidatesInputAndOutputSizes) {
 TEST(SpanApiTest, ValidatesBuildFields) {
   FactorTree tree(2);
 
-  EXPECT_THROW(tree.Build("@open + @close", {"open"}),
-               std::invalid_argument);
-  EXPECT_THROW(tree.Build("@open", {"open", "open"}),
-               std::invalid_argument);
+  EXPECT_THROW(tree.Build("@open + @close", {"open"}), std::invalid_argument);
+  EXPECT_THROW(tree.Build("@open", {"open", "open"}), std::invalid_argument);
+}
+
+TEST(SpanApiTest, PassthroughOutputMustAliasInput) {
+  FactorTree tree(3);
+  tree.Build("@open", {"open"});
+
+  std::vector<double> input = {1.0, 2.0, 3.0};
+  tree.SetInput(Input({std::span<const double>(input)}));
+  tree.SetOutput(Output(std::span<double>(input)));
+  EXPECT_NO_THROW(tree.Execute());
+
+  std::vector<double> separate_output(3, 0.0);
+  tree.SetOutput(Output(std::span<double>(separate_output)));
+  EXPECT_THROW(tree.Execute(), std::invalid_argument);
+}
+
+TEST(SpanApiTest, ConstantRootWritesExternalOutput) {
+  FactorTree tree(3);
+  tree.Build("2.5", {});
+
+  std::vector<double> result(3, 0.0);
+  tree.SetInput(Input());
+  tree.SetOutput(Output(std::span<double>(result)));
+  tree.Execute();
+
+  EXPECT_EQ(result, (std::vector<double>{2.5, 2.5, 2.5}));
 }
 
 } // namespace

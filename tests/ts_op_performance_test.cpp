@@ -23,15 +23,15 @@ TEST(Basic, PerformanceTest) {
 
   FactorTree factor_std(nstock);
   std::string expression_std = "ts_std(@open," + std::to_string(window) + ")";
-  factor_std.CreateTree(expression_std);
+  BuildTree(factor_std, expression_std);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
-    // auto output1 = factor_mean.Update(input_data);
-    auto output2 = factor_std.Update(input_data);
+    // auto output1 = ExecuteTree(factor_mean, input_data);
+    auto output2 = ExecuteTree(factor_std, input_data);
   }
 }
 
@@ -41,7 +41,7 @@ TEST(Union, PerformanceTest) {
     // 记录开始时间
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree factor(nstock);
-    factor.CreateTree(expression);
+    BuildTree(factor, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -49,7 +49,7 @@ TEST(Union, PerformanceTest) {
     for (size_t i = 0; i < open.shape(0); i++) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
-      auto output = factor.Update(input_data);
+      auto output = ExecuteTree(factor, input_data);
     }
     // 记录结束时间
     auto end_time = std::chrono::high_resolution_clock::now();
@@ -64,7 +64,7 @@ TEST(Union, PerformanceTest) {
   auto test_2D_expression = [](std::string expression) {
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree tree(nstock);
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
     // 生成随机数据并插入 NaN 值
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -76,7 +76,7 @@ TEST(Union, PerformanceTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())},
           {"close", xt::view(close, i, xt::all())}};
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
     }
     // 记录结束时间
     auto end_time = std::chrono::high_resolution_clock::now();
@@ -147,19 +147,19 @@ TEST(MaxMin, PerformanceTest) {
 
   FactorTree factor(nstock);
   std::string expression = "ts_max(@open," + std::to_string(window) + ")";
-  factor.CreateTree(expression);
+  BuildTree(factor, expression);
 
   FactorTree factor2(nstock);
   std::string expression2 = "ts_min(@open," + std::to_string(window) + ")";
-  factor2.CreateTree(expression2);
+  BuildTree(factor2, expression2);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
-    auto output = factor.Update(input_data);
-    auto output2 = factor2.Update(input_data);
+    auto output = ExecuteTree(factor, input_data);
+    auto output2 = ExecuteTree(factor2, input_data);
   }
 }
 
@@ -167,7 +167,7 @@ TEST(Filter, PerformanceTest) {
   auto test_filter_operator = [](std::string &expression) {
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree tree(nstock);
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
 
     // Generate random data with NaN values
     xt::xtensor<double, 2> open =
@@ -180,7 +180,7 @@ TEST(Filter, PerformanceTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())},
           {"close", xt::view(close, i, xt::all())}};
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
     }
 
     auto end_time = std::chrono::high_resolution_clock::now();
@@ -256,7 +256,7 @@ TEST(CsGroupDemean, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "cs_group_demean(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -267,7 +267,7 @@ TEST(CsGroupDemean, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -281,7 +281,7 @@ TEST(CsGroupRank, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "cs_group_rank(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -292,7 +292,7 @@ TEST(CsGroupRank, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -306,7 +306,7 @@ TEST(CsGroupMinmax, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "cs_group_minmax(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -317,7 +317,7 @@ TEST(CsGroupMinmax, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -331,7 +331,7 @@ TEST(CsGroupZscore, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "cs_group_zscore(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -342,7 +342,7 @@ TEST(CsGroupZscore, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -356,7 +356,7 @@ TEST(CsGroupMean, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "cs_group_mean(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -367,7 +367,7 @@ TEST(CsGroupMean, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -381,7 +381,7 @@ TEST(CsGroupSum, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "cs_group_sum(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -392,7 +392,7 @@ TEST(CsGroupSum, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -406,7 +406,7 @@ TEST(CsGroupStd, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "cs_group_std(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -417,7 +417,7 @@ TEST(CsGroupStd, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -431,7 +431,7 @@ TEST(CsMask, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "mask(@open,@close)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -442,7 +442,7 @@ TEST(CsMask, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -460,13 +460,13 @@ TEST(Symlog1p, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "symlog1p(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Update and calculate results
   for (size_t i = 0; i < open.shape(0); i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -484,13 +484,13 @@ TEST(Sign, PerformanceTest) {
   auto start_time = std::chrono::high_resolution_clock::now();
   FactorTree tree(nstock);
   std::string expression = "sign(@open)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Update and calculate results
   for (size_t i = 0; i < open.shape(0); i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -505,7 +505,7 @@ TEST(CsQuantilize, PerformanceTest) {
 
   FactorTree tree(nstock);
   std::string expression = "cs_quantilize(@open,10)";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
@@ -513,7 +513,7 @@ TEST(CsQuantilize, PerformanceTest) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end = std::chrono::high_resolution_clock::now();
@@ -527,7 +527,7 @@ TEST(TsEma, PerformanceTest) {
 
   FactorTree tree(nstock);
   std::string expression = "ts_ema(@open," + std::to_string(window) + ")";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -536,7 +536,7 @@ TEST(TsEma, PerformanceTest) {
   for (size_t i = 0; i < open.shape(0); i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -551,7 +551,7 @@ TEST(TsRank, PerformanceTest) {
 
   FactorTree tree(nstock);
   std::string expression = "ts_rank(@open," + std::to_string(window) + ")";
-  tree.CreateTree(expression);
+  BuildTree(tree, expression);
 
   // Generate random data with NaN values
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -560,7 +560,7 @@ TEST(TsRank, PerformanceTest) {
   for (size_t i = 0; i < open.shape(0); i++) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
-    auto output = tree.Update(input_data);
+    auto output = ExecuteTree(tree, input_data);
   }
 
   auto end_time = std::chrono::high_resolution_clock::now();
@@ -578,7 +578,7 @@ TEST(TsWindowSizes, PerformanceTest) {
 
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree factor(nstock);
-    factor.CreateTree(expression);
+    BuildTree(factor, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -586,7 +586,7 @@ TEST(TsWindowSizes, PerformanceTest) {
     for (size_t i = 0; i < open.shape(0); i++) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
-      auto output = factor.Update(input_data);
+      auto output = ExecuteTree(factor, input_data);
     }
 
     auto end_time = std::chrono::high_resolution_clock::now();

@@ -13,9 +13,9 @@
 namespace factor_tree {
 class DataOp : public BaseOperator {
 private:
-  OpOutput GetResult(RequestIdx input) override final {
-    return OpOutput(GetOpResultBuffer());
-  };
+  OpResult GetResult(RequestIdx input) override final {
+    return OpResult(GetOpResult());
+  }
 
 public:
   static OperatorPtr Create(std::vector<Arg> args,
@@ -42,8 +42,14 @@ private:
 
 class ConstantOp : public BaseOperator {
 private:
-  OpOutput GetResult(RequestIdx input) override final {
-    return OpOutput(GetOpResultBuffer());
+  OpResult GetResult(RequestIdx input) override final {
+    if (GetOpCacheIdx() == input) {
+      return OpResult(GetOpResult());
+    }
+    OpOutput output(GetOpResultBuffer());
+    output.GetColumn().fill(constant_value_);
+    UpdateRequestIdx(input);
+    return OpResult(GetOpResult());
   };
 
 public:
@@ -67,9 +73,8 @@ public:
 private:
   ConstantOp(double constant_value, const OpInitArgs &init_args)
       : BaseOperator(init_args), constant_value_(constant_value) {
-    // 在初始化时就把缓存计算好
-    auto &result = *GetOpResultBuffer();
-    result.fill(constant_value_);
+    OpOutput output(GetOpResultBuffer());
+    output.GetColumn().fill(constant_value_);
   };
 
 private:

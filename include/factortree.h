@@ -4,12 +4,15 @@
 #include <cstddef>
 #include <span>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
-#include <xtensor/xtensor.hpp>
 
 namespace factor_tree {
+
+struct ParsedExpression {
+  std::string normalized_expression;
+  std::vector<std::string> fields;
+};
 
 // Non-owning column-major input. Column order must match the fields passed to
 // FactorTree::Build(). Each column contains batch_size * stock_num values.
@@ -45,7 +48,8 @@ public:
   explicit FactorTree(size_t stock_num) : FactorTree(InitArgs(stock_num)) {}
   FactorTree(const std::string &expression, const InitArgs &init_args)
       : FactorTree(init_args) {
-    CreateTree(expression);
+    const ParsedExpression parsed = ParseExpression(expression);
+    Build(expression, parsed.fields);
   }
   ~FactorTree();
 
@@ -56,15 +60,12 @@ public:
   void SetOutput(Output output);
   void Execute();
 
-  // Compatibility API. New callers should use Build/SetInput/SetOutput/Execute.
-  void CreateTree(const std::string &expression);
-
-  ColumnPtr
-  Update(const std::unordered_map<std::string, ColumnPtr> &data);
-
-  Column Update(const std::unordered_map<std::string, Column> &data);
-
   std::string ToString() const { return root_->ToString(); }
+
+  const std::vector<std::string> &GetFields() const { return fields_; }
+  size_t GetOutputSize() const {
+    return init_args_->batch_size * init_args_->stock_num;
+  }
 
   void OnDayBegin() { root_->OnDayBegin(); }
   void OnDayEnd() { root_->OnDayEnd(); }
@@ -91,9 +92,7 @@ public:
     }
   }
 
-  static std::string ParseExpression(const std::string &expression);
-
-  static std::vector<std::string> GetInputNames(const std::string &expression);
+  static ParsedExpression ParseExpression(const std::string &expression);
 
 private:
   size_t next_req_idx_;
@@ -103,7 +102,7 @@ private:
   OperatorId next_op_id_; //   global operator id
   InitArgsPtr init_args_;
   std::vector<std::string> fields_;
-  std::vector<ColumnPtr> input_columns_;
+  std::vector<OperatorPtr> input_operators_;
   Input input_;
   Output output_;
   bool built_ = false;

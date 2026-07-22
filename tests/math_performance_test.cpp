@@ -25,7 +25,7 @@ TEST(MathOps, PerformanceTest) {
     // 记录开始时间
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree factor(nstock);
-    factor.CreateTree(expression);
+    BuildTree(factor, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -33,7 +33,7 @@ TEST(MathOps, PerformanceTest) {
     for (size_t i = 0; i < open.shape(0); i++) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
-      auto output = factor.Update(input_data);
+      auto output = ExecuteTree(factor, input_data);
     }
     // 记录结束时间
     auto end_time = std::chrono::high_resolution_clock::now();
@@ -98,7 +98,7 @@ TEST(MathBinaryOps, PerformanceTest) {
   auto test_2D_expression = [](std::string expression) {
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree tree(nstock);
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
 
     // A生成随机数据并插入 NaN 值
     xt::xtensor<double, 2> open =
@@ -111,7 +111,7 @@ TEST(MathBinaryOps, PerformanceTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())},
           {"close", xt::view(close, i, xt::all())}};
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
     }
 
     // 记录结束时间
@@ -160,7 +160,7 @@ TEST(MathCombined, PerformanceTest) {
     // 记录开始时间
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree factor(nstock);
-    factor.CreateTree(expression);
+    BuildTree(factor, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -168,7 +168,7 @@ TEST(MathCombined, PerformanceTest) {
     for (size_t i = 0; i < open.shape(0); i++) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
-      auto output = factor.Update(input_data);
+      auto output = ExecuteTree(factor, input_data);
     }
     // 记录结束时间
     auto end_time = std::chrono::high_resolution_clock::now();
@@ -213,7 +213,7 @@ TEST(CsOps, PerformanceTest) {
     // 记录开始时间
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree factor(nstock);
-    factor.CreateTree(expression);
+    BuildTree(factor, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
@@ -221,7 +221,7 @@ TEST(CsOps, PerformanceTest) {
     for (size_t i = 0; i < open.shape(0); i++) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
-      auto output = factor.Update(input_data);
+      auto output = ExecuteTree(factor, input_data);
     }
     // 记录结束时间
     auto end_time = std::chrono::high_resolution_clock::now();
@@ -271,7 +271,7 @@ TEST(CsGroupOps, PerformanceTest) {
   auto test_2D_expression = [](std::string expression) {
     auto start_time = std::chrono::high_resolution_clock::now();
     FactorTree tree(nstock);
-    tree.CreateTree(expression);
+    BuildTree(tree, expression);
 
     // 生成随机数据和分组
     xt::xtensor<double, 2> data = generate_2d_tensor(timestamp, nstock, num_nan);
@@ -293,7 +293,7 @@ TEST(CsGroupOps, PerformanceTest) {
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"data", xt::view(data, i, xt::all())},
           {"group", xt::view(group, i, xt::all())}};
-      auto output = tree.Update(input_data);
+      auto output = ExecuteTree(tree, input_data);
     }
 
     // 记录结束时间
