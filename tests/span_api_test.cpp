@@ -47,9 +47,24 @@ TEST(SpanApiTest, UsesBuildFieldOrder) {
   tree.SetInput(
       Input({std::span<const double>(close), std::span<const double>(open)}));
   tree.SetOutput(Output(std::span<double>(result)));
-  tree.Execute();
+  tree.BatchExecute();
 
   EXPECT_EQ(result, (std::vector<double>{11.0, 22.0, 33.0, 44.0, 55.0, 66.0}));
+}
+
+TEST(SpanApiTest, ExecuteProcessesOnlyOneBatch) {
+  InitArgs args(2, 2, 1);
+  FactorTree tree(args);
+  tree.Build("@open + 1", {"open"});
+
+  std::vector<double> open = {1.0, 2.0, 10.0, 20.0};
+  std::vector<double> result(4, -1.0);
+
+  tree.SetInput(Input({std::span<const double>(open)}));
+  tree.SetOutput(Output(std::span<double>(result)));
+  tree.Execute();
+
+  EXPECT_EQ(result, (std::vector<double>{2.0, 3.0, -1.0, -1.0}));
 }
 
 TEST(SpanApiTest, AdvancesStateForEachBatch) {
@@ -64,7 +79,7 @@ TEST(SpanApiTest, AdvancesStateForEachBatch) {
 
   tree.SetInput(Input({std::span<const double>(open)}));
   tree.SetOutput(Output(std::span<double>(result)));
-  tree.Execute();
+  tree.BatchExecute();
 
   EXPECT_TRUE(std::isnan(result[0]));
   EXPECT_TRUE(std::isnan(result[1]));

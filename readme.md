@@ -84,7 +84,7 @@ tree.SetInput(factor_tree::Input({
     std::span<const double>(close),
 }));
 tree.SetOutput(factor_tree::Output(std::span<double>(result)));
-tree.Execute();
+tree.BatchExecute();
 ```
 
 `batch_size` 个截面按输入内存中的先后顺序执行，因此时序算子状态会连续推进

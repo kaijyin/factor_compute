@@ -541,6 +541,9 @@ void FactorTree::SetInput(Input input) {
   }
 
   input_bindings_ = std::move(input_bindings);
+  for (const InputBinding &binding : input_bindings_.front()) {
+    binding.op->SetOpCache(next_req_idx_ + 1, binding.source);
+  }
   input_set_ = true;
 }
 
@@ -568,6 +571,7 @@ void FactorTree::SetOutput(Output output) {
   }
 
   output_bindings_ = std::move(output_bindings);
+  root_->BindOutput(output_bindings_.front());
   output_set_ = true;
 }
 
@@ -576,13 +580,21 @@ void FactorTree::Execute() {
   assert(input_set_);
   assert(output_set_);
 
+  ++next_req_idx_;
+  root_->GetResult(next_req_idx_);
+}
+
+void FactorTree::BatchExecute() {
+  assert(built_);
+  assert(input_set_);
+  assert(output_set_);
+
   for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
-    ++next_req_idx_;
     root_->BindOutput(output_bindings_[batch]);
     for (const InputBinding &binding : input_bindings_[batch]) {
-      binding.op->SetOpCache(next_req_idx_, binding.source);
+      binding.op->SetOpCache(next_req_idx_ + 1, binding.source);
     }
-    root_->GetResult(next_req_idx_);
+    Execute();
   }
 }
 

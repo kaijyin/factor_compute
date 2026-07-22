@@ -59,6 +59,7 @@ public:
   void SetInput(Input input);
   void SetOutput(Output output);
   void Execute();
+  void BatchExecute();
 
   std::string ToString() const { return root_->ToString(); }
 
