@@ -80,12 +80,11 @@ fixed_matrix，后者为 fixed_columns。
 5500 股票下，重新分配模式的 setup 耗时随字段数近似线性增加：单字段约
 8.8-9.5 us，双字段约 17.1 us，六字段约 51.1 us。
 
-- 1_add: Execute 2.74 us，setup 17.08 us，e2e 19.95 us。内存准备约为计算
-  的 6.2 倍。
-- 5_add: Execute 14.38 us，setup 51.06 us，e2e 65.66 us。
-- 5_ts_mean: Execute 129.38 us，setup 9.52 us，e2e 139.04 us。
-- 5_cs_zscore: Execute 302.20 us，setup 9.14 us，e2e 311.44 us。
-- 15_mixed: Execute 437.87 us，setup 51.11 us，e2e 489.25 us。
+- 1_add: Execute 2.74 us，setup 17.08 us。内存准备约为计算的 6.2 倍。
+- 5_add: Execute 14.38 us，setup 51.06 us。
+- 5_ts_mean: Execute 129.38 us，setup 9.52 us。
+- 5_cs_zscore: Execute 302.20 us，setup 9.14 us。
+- 15_mixed: Execute 437.87 us，setup 51.11 us。
 
 轻量数学因子中，内存申请、填充和 SetInput/SetOutput 可能远贵于 Execute；重型
 时序和截面因子中，算子计算占主导。生产环境应尽量复用 Input、Output 和字段

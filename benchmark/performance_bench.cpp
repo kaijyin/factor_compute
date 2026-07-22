@@ -53,7 +53,6 @@ struct Measurement {
   size_t field_count;
   double execute_seconds;
   double setup_seconds;
-  double end_to_end_seconds;
   double checksum;
 };
 
@@ -254,7 +253,6 @@ Measurement MeasureFixedMatrix(const TreeCase &tree_case,
           tree_case.fields.size(),
           seconds,
           0.0,
-          seconds,
           Checksum(output)};
 }
 
@@ -297,7 +295,6 @@ Measurement MeasureFixedColumns(const TreeCase &tree_case,
           tree_case.fields.size(),
           seconds,
           0.0,
-          seconds,
           Checksum(output)};
 }
 
@@ -343,18 +340,13 @@ Measurement MeasureReallocatedColumns(const TreeCase &tree_case,
 
   std::vector<double> setup_samples;
   std::vector<double> execute_samples;
-  std::vector<double> total_samples;
   setup_samples.reserve(config.samples);
   execute_samples.reserve(config.samples);
-  total_samples.reserve(config.samples);
   for (size_t sample = 0; sample < config.samples; ++sample) {
     double setup_seconds = 0.0;
     double execute_seconds = 0.0;
-    const auto total_start = Clock::now();
     run_updates(sample * config.iterations, config.iterations, &setup_seconds,
                 &execute_seconds);
-    total_samples.push_back(
-        std::chrono::duration<double>(Clock::now() - total_start).count());
     setup_samples.push_back(setup_seconds);
     execute_samples.push_back(execute_seconds);
   }
@@ -365,7 +357,6 @@ Measurement MeasureReallocatedColumns(const TreeCase &tree_case,
           tree_case.fields.size(),
           Median(std::move(execute_samples)),
           Median(std::move(setup_samples)),
-          Median(std::move(total_samples)),
           checksum};
 }
 
@@ -411,22 +402,18 @@ void PrintMeasurements(const std::vector<Measurement> &measurements,
   std::cout << std::left << std::setw(16) << "tree" << std::setw(15) << "memory"
             << std::right << std::setw(7) << "nodes" << std::setw(8) << "fields"
             << std::setw(14) << "exec ns" << std::setw(14) << "exec/s"
-            << std::setw(16) << "M values/s" << std::setw(14) << "setup ns"
-            << std::setw(14) << "e2e ns" << std::setw(14) << "e2e/s" << '\n';
-  std::cout << std::string(132, '-') << '\n';
+            << std::setw(14) << "ns/value" << std::setw(14) << "setup ns"
+            << '\n';
+  std::cout << std::string(102, '-') << '\n';
 
   double checksum = 0.0;
   for (const Measurement &measurement : measurements) {
     const double iterations = static_cast<double>(config.iterations);
     const double execute_ns = measurement.execute_seconds * 1e9 / iterations;
     const double setup_ns = measurement.setup_seconds * 1e9 / iterations;
-    const double end_to_end_ns =
-        measurement.end_to_end_seconds * 1e9 / iterations;
     const double executes_per_second = iterations / measurement.execute_seconds;
-    const double end_to_end_per_second =
-        iterations / measurement.end_to_end_seconds;
-    const double million_values_per_second =
-        executes_per_second * static_cast<double>(config.stock_num) / 1e6;
+    const double nanoseconds_per_value =
+        execute_ns / static_cast<double>(config.stock_num);
 
     std::cout << std::left << std::setw(16) << measurement.tree_name
               << std::setw(15) << MemoryModeName(measurement.memory_mode)
@@ -434,11 +421,8 @@ void PrintMeasurements(const std::vector<Measurement> &measurements,
               << std::setw(8) << measurement.field_count << std::fixed
               << std::setprecision(1) << std::setw(14) << execute_ns
               << std::setprecision(0) << std::setw(14) << executes_per_second
-              << std::setprecision(2) << std::setw(16)
-              << million_values_per_second << std::setprecision(1)
-              << std::setw(14) << setup_ns << std::setw(14) << end_to_end_ns
-              << std::setprecision(0) << std::setw(14) << end_to_end_per_second
-              << '\n';
+              << std::setprecision(3) << std::setw(14) << nanoseconds_per_value
+              << std::setprecision(1) << std::setw(14) << setup_ns << '\n';
     checksum += measurement.checksum;
   }
   std::cout << "checksum: " << std::setprecision(12) << checksum << '\n';
