@@ -23,25 +23,12 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# 基于编译器和构建类型设置不同的编译选项
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    # 通用选项
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-extra -Wno-maybe-uninitialized -Wno-unused-parameter -Wno-sign-compare -Wno-unused-local-typedefs -Wno-dangling-else -Wno-dev")
-
-    # Debug 模式选项
-    set(CMAKE_CXX_FLAGS_DEBUG "-Og -g")
-
-    # Release 模式选项 启动O3+native优化
-    set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -march=native ")
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-    # 没测试过，慎用
-    # 通用选项
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W4 /EHsc")
-    # Debug 模式选项
-    set(CMAKE_CXX_FLAGS_DEBUG "/Od /Zi /RTC1 /MDd")
-    # Release 模式选项
-    set(CMAKE_CXX_FLAGS_RELEASE "/O2 /Ob2 /DNDEBUG /MD")
-endif()
+# 通用选项
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-extra -Wno-maybe-uninitialized -Wno-unused-parameter -Wno-sign-compare -Wno-unused-local-typedefs -Wno-dangling-else -Wno-dev")
+# Debug 模式选项
+set(CMAKE_CXX_FLAGS_DEBUG "-Og -g")
+# Release 模式选项 启动O3+native优化
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -march=native ")
 
 # Conan 提供所有第三方依赖及其传递依赖（例如 xtensor 所需的 xtl）。
 find_package(cereal CONFIG REQUIRED)
@@ -205,6 +192,9 @@ if(BUILD_BENCHMARKS)
     message(STATUS "Building benchmark programs")
     add_executable(xtensor_bench benchmark/xtensor_bench.cpp)
     target_link_libraries(xtensor_bench PRIVATE xtensor xsimd)
+
+    add_executable(performance_bench benchmark/performance_bench.cpp)
+    target_link_libraries(performance_bench PRIVATE FactorTree)
 else()
     message(STATUS "Benchmark programs disabled")
 endif()

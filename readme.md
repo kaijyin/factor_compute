@@ -101,6 +101,19 @@ tree.BatchExecute();
 该基准比较 xtensor 表达式、直接 xsimd 和相同编译选项下的直接循环，并在
 计时前校验三种实现的计算结果。
 
+FactorTree 执行性能基准：
+
+```bash
+# 参数依次为股票数、迭代次数、采样次数和预热次数
+./build_release/build/Release/performance_bench [stock_num] [iterations] \
+  [samples] [warmup_iterations]
+```
+
+该基准比较连续矩阵、固定独立列和每次重新分配独立列三种输入内存模式，
+覆盖 1 个和 5 个同类算子节点，以及 15 个混合算子节点的表达式。输出纯
+`Execute()` 耗时、动态内存准备耗时、端到端更新耗时和对应吞吐量。固定
+矩阵和固定列模式的内存准备耗时记为 0。
+
 ## 6. 测试
 
 ```bash

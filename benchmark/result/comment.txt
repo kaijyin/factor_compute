@@ -1,0 +1,97 @@
+FactorTree benchmark 结果与结论
+
+测试使用固定输入反复调用 Execute。以下主要采用 fixed_matrix 数据；fixed_columns
+结果通常接近。当前 samples=1，适合判断数量级和趋势，不适合解释几个百分点的
+小幅差异。
+
+一、不同股票数量下的 Execute 耗时
+
+单位：ns/次 Execute
+
+case             stock=1       stock=10      stock=5500
+1_add                53.0           55.0          3010.3
+1_multiply           52.7           58.0          2446.8
+1_ts_mean           157.0          207.2         25779.3
+1_ts_std            164.1          281.6         62654.1
+1_cs_mean            54.5           71.0         12115.4
+1_cs_zscore          75.2          311.6         59289.9
+1_cs_rank            67.9          120.0        306493.5
+5_add               255.5          270.1         14493.8
+5_ts_mean           810.8         1046.8        128231.1
+5_cs_zscore         398.2         1755.3        296823.3
+15_mixed           1496.4         3048.7        440892.7
+
+单品种下，一个简单 add/multiply 约 53 ns，单个 ts_mean/ts_std 约
+157-164 ns。此时实际数值计算量很小，递归 GetResult、虚调用、cache 判断和
+输入输出包装等框架成本占比较高。
+
+股票池扩大到 5500 后，一次 Execute 同时更新 5500 个股票：add 为 3.01 us，
+multiply 为 2.45 us，ts_mean 为 25.78 us，ts_std 为 62.65 us，cs_mean 为
+12.12 us，cs_zscore 为 59.29 us，cs_rank 为 306.49 us。
+
+二、股票池扩大后，单股票成本明显下降
+
+1_add 从 stock=1 时的 53.0 ns/股票，下降到 stock=5500 时约
+0.55 ns/股票，吞吐量从 18.86 M values/s 提升到 1827.07 M values/s。
+
+1_ts_mean 从 157.0 ns/股票下降到约 4.69 ns/股票，5500 股票时吞吐量为
+213.35 M values/s。说明大股票池能有效摊薄每次 Execute 的固定框架成本，
+并更充分利用连续内存访问和 SIMD。
+
+三、不同算子节点的成本不能等同
+
+5500 股票下的单节点耗时：
+
+- multiply: 2.45 us
+- add: 3.01 us
+- cs_mean: 12.12 us
+- ts_mean: 25.78 us
+- cs_zscore: 59.29 us
+- ts_std: 62.65 us
+- cs_rank: 306.49 us
+
+数学算子最轻；ts_mean/ts_std 需要维护每只股票的时序状态；cs_zscore 需要全
+截面统计；cs_rank 需要截面排名，因此明显更重。性能评估不能只看节点数量，
+还必须看节点类型。
+
+四、多节点链的耗时基本按节点累加
+
+5500 股票下：
+
+- 1_add 为 3.01 us，5_add 为 14.49 us，约为 4.8 倍。
+- 1_ts_mean 为 25.78 us，5_ts_mean 为 128.23 us，约为 5.0 倍。
+- 1_cs_zscore 为 59.29 us，5_cs_zscore 为 296.82 us，约为 5.0 倍。
+- 15_mixed 实测 440.89 us；5_add、5_ts_mean 和 5_cs_zscore 的耗时之和
+  约为 439.55 us。
+
+这说明当前复杂因子的总成本基本可以由各类算子节点成本相加估算。
+
+五、固定矩阵和固定独立列差异较小
+
+5500 股票下：ts_mean 为 25.78/26.36 us，ts_std 为 62.65/63.08 us，
+cs_rank 为 306.49/306.02 us，15_mixed 为 440.89/437.92 us，其中前者为
+fixed_matrix，后者为 fixed_columns。
+
+说明 FactorTree 更依赖每个字段列内部连续，不强依赖所有字段来自同一块矩阵。
+少数数学 case 存在约 5%-15% 波动，但 samples=1 时不能据此判断哪种布局更快。
+
+六、重新分配内存对轻量因子影响最大
+
+5500 股票下，重新分配模式的 setup 耗时随字段数近似线性增加：单字段约
+8.8-9.5 us，双字段约 17.1 us，六字段约 51.1 us。
+
+- 1_add: Execute 2.74 us，setup 17.08 us，e2e 19.95 us。内存准备约为计算
+  的 6.2 倍。
+- 5_add: Execute 14.38 us，setup 51.06 us，e2e 65.66 us。
+- 5_ts_mean: Execute 129.38 us，setup 9.52 us，e2e 139.04 us。
+- 5_cs_zscore: Execute 302.20 us，setup 9.14 us，e2e 311.44 us。
+- 15_mixed: Execute 437.87 us，setup 51.11 us，e2e 489.25 us。
+
+轻量数学因子中，内存申请、填充和 SetInput/SetOutput 可能远贵于 Execute；重型
+时序和截面因子中，算子计算占主导。生产环境应尽量复用 Input、Output 和字段
+列内存。
+
+七、单品种与股票截面场景应分开理解
+
+stock_num=1 适合评估单品种数学和时序算子。此时 FactorTree 的框架开销占比
+较高，扁平化 ExecutePlan 对降低单次调用延迟可能更有价值。
