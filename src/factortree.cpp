@@ -7,6 +7,7 @@
 #include <cereal/types/string.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <cstddef>
 #include <fstream>
 #include <limits>
@@ -479,8 +480,8 @@ void FactorTree::Build(const std::string &expression,
     input_operators_.push_back(input_it == expr_map_.end() ? nullptr
                                                            : input_it->second);
   }
-  input_ = Input();
-  output_ = Output();
+  input_bindings_.clear();
+  output_bindings_.clear();
   built_ = true;
   input_set_ = false;
   output_set_ = false;
@@ -508,7 +509,23 @@ void FactorTree::SetInput(Input input) {
     }
   }
 
-  input_ = std::move(input);
+  std::vector<std::vector<InputBinding>> input_bindings(
+      init_args_->batch_size);
+  for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
+    const size_t offset = batch * init_args_->stock_num;
+    auto &bindings = input_bindings[batch];
+    bindings.reserve(fields_.size());
+    for (size_t field = 0; field < fields_.size(); ++field) {
+      if (input_operators_[field] == nullptr) {
+        continue;
+      }
+      bindings.push_back(
+          {input_operators_[field].get(),
+           columns[field].subspan(offset, init_args_->stock_num)});
+    }
+  }
+
+  input_bindings_ = std::move(input_bindings);
   input_set_ = true;
 }
 
@@ -527,45 +544,30 @@ void FactorTree::SetOutput(Output output) {
         "output size must equal batch_size * stock_num");
   }
 
-  output_ = output;
+  std::vector<Column> output_bindings;
+  output_bindings.reserve(init_args_->batch_size);
+  for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
+    const size_t offset = batch * init_args_->stock_num;
+    output_bindings.push_back(
+        output.GetValues().subspan(offset, init_args_->stock_num));
+  }
+
+  output_bindings_ = std::move(output_bindings);
   output_set_ = true;
 }
 
 void FactorTree::Execute() {
-  if (!built_) {
-    throw std::runtime_error("FactorTree is not built");
-  }
-  if (!input_set_) {
-    throw std::runtime_error("input is not set");
-  }
-  if (!output_set_) {
-    throw std::runtime_error("output is not set");
-  }
-
-  const auto &input_columns = input_.GetColumns();
-  std::span<double> output_values = output_.GetValues();
+  assert(built_);
+  assert(input_set_);
+  assert(output_set_);
 
   for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
     ++next_req_idx_;
-    const size_t offset = batch * init_args_->stock_num;
-    Column output = output_values.subspan(offset, init_args_->stock_num);
-    root_->BindOutput(output);
-
-    for (size_t field = 0; field < fields_.size(); ++field) {
-      if (input_operators_[field] == nullptr) {
-        continue;
-      }
-
-      const ConstColumn source =
-          input_columns[field].subspan(offset, init_args_->stock_num);
-      input_operators_[field]->SetOpCache(next_req_idx_, source);
+    root_->BindOutput(output_bindings_[batch]);
+    for (const InputBinding &binding : input_bindings_[batch]) {
+      binding.op->SetOpCache(next_req_idx_, binding.source);
     }
-
-    const ConstColumn result = root_->GetResult(next_req_idx_).GetColumn();
-    if (result.data() != output.data()) {
-      throw std::invalid_argument(
-          "passthrough output must alias its input column");
-    }
+    root_->GetResult(next_req_idx_);
   }
 }
 

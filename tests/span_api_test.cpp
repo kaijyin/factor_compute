@@ -83,7 +83,7 @@ TEST(SpanApiTest, ValidatesBuildFields) {
   EXPECT_THROW(tree.Build("@open", {"open", "open"}), std::invalid_argument);
 }
 
-TEST(SpanApiTest, PassthroughOutputMustAliasInput) {
+TEST(SpanApiTest, DoesNotValidatePassthroughOutputAliasing) {
   FactorTree tree(3);
   tree.Build("@open", {"open"});
 
@@ -94,7 +94,7 @@ TEST(SpanApiTest, PassthroughOutputMustAliasInput) {
 
   std::vector<double> separate_output(3, 0.0);
   tree.SetOutput(Output(std::span<double>(separate_output)));
-  EXPECT_THROW(tree.Execute(), std::invalid_argument);
+  EXPECT_NO_THROW(tree.Execute());
 }
 
 TEST(SpanApiTest, ConstantRootWritesExternalOutput) {

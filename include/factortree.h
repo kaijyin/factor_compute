@@ -95,6 +95,11 @@ public:
   static ParsedExpression ParseExpression(const std::string &expression);
 
 private:
+  struct InputBinding {
+    BaseOperator *op;
+    ConstColumn source;
+  };
+
   size_t next_req_idx_;
   std::string expression_;
   OperatorPtr root_;
@@ -103,8 +108,8 @@ private:
   InitArgsPtr init_args_;
   std::vector<std::string> fields_;
   std::vector<OperatorPtr> input_operators_;
-  Input input_;
-  Output output_;
+  std::vector<std::vector<InputBinding>> input_bindings_;
+  std::vector<Column> output_bindings_;
   bool built_ = false;
   bool input_set_ = false;
   bool output_set_ = false;
