@@ -355,6 +355,9 @@ public:
 
   inline virtual OperatorType GetType() const = 0;
 
+  // Appends the operators this node depends on. The default is a leaf node.
+  virtual void GetChildren(std::vector<OperatorPtr> &children) const {}
+
   //   是否是传输原始输入字段数据的算子,@开头
   inline bool IsInputDataOp() const { return GetType() == OperatorType::Data; }
 
@@ -432,6 +435,10 @@ public:
 
   std::shared_ptr<BaseOperator> GetChild() const { return child_; }
 
+  void GetChildren(std::vector<OperatorPtr> &children) const override {
+    children.push_back(child_);
+  }
+
   //  计算函数，直接返回结果
   OpResult GetResult(RequestIdx idx) override final {
     if (GetOpCacheIdx() == idx) {
@@ -501,6 +508,11 @@ public:
   OperatorPtr GetLeftChild() const { return left_child_; }
 
   OperatorPtr GetRightChild() const { return right_child_; }
+
+  void GetChildren(std::vector<OperatorPtr> &children) const override {
+    children.push_back(left_child_);
+    children.push_back(right_child_);
+  }
 
   OpResult GetResult(RequestIdx idx) override final {
     if (GetOpCacheIdx() == idx) {
@@ -582,6 +594,12 @@ public:
   OperatorPtr GetSecondChild() const { return second_child_; }
 
   OperatorPtr GetThirdChild() const { return third_child_; }
+
+  void GetChildren(std::vector<OperatorPtr> &children) const override {
+    children.push_back(first_child_);
+    children.push_back(second_child_);
+    children.push_back(third_child_);
+  }
 
   OpResult GetResult(RequestIdx idx) override final {
     if (GetOpCacheIdx() == idx) {
@@ -737,6 +755,12 @@ public:
 
   void BindOutput(Column output) override {
     real_operator_->BindOutput(output);
+  }
+
+  void GetChildren(std::vector<OperatorPtr> &children) const override {
+    if (real_operator_) {
+      children.push_back(real_operator_);
+    }
   }
 
   OperatorPtr GetChild(const std::string &&child_name) const {

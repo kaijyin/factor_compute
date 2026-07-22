@@ -63,6 +63,9 @@ public:
   std::string ToString() const { return root_->ToString(); }
 
   const std::vector<std::string> &GetFields() const { return fields_; }
+  const std::vector<OperatorPtr> &GetExecutionNodes() const {
+    return execution_nodes_;
+  }
   size_t GetOutputSize() const {
     return init_args_->batch_size * init_args_->stock_num;
   }
@@ -108,6 +111,7 @@ private:
   InitArgsPtr init_args_;
   std::vector<std::string> fields_;
   std::vector<OperatorPtr> input_operators_;
+  std::vector<OperatorPtr> execution_nodes_;
   std::vector<std::vector<InputBinding>> input_bindings_;
   std::vector<Column> output_bindings_;
   bool built_ = false;

@@ -480,6 +480,21 @@ void FactorTree::Build(const std::string &expression,
     input_operators_.push_back(input_it == expr_map_.end() ? nullptr
                                                            : input_it->second);
   }
+  execution_nodes_.clear();
+  std::unordered_set<const BaseOperator *> visited;
+  std::function<void(const OperatorPtr &)> visit =
+      [&](const OperatorPtr &op) {
+        if (!op || !visited.insert(op.get()).second) {
+          return;
+        }
+        std::vector<OperatorPtr> children;
+        op->GetChildren(children);
+        for (const OperatorPtr &child : children) {
+          visit(child);
+        }
+        execution_nodes_.push_back(op);
+      };
+  visit(root_);
   input_bindings_.clear();
   output_bindings_.clear();
   built_ = true;

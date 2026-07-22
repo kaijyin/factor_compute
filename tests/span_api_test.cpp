@@ -21,6 +21,20 @@ TEST(SpanApiTest, ParseExpressionReturnsNormalizedExpressionAndFields) {
             (std::vector<std::string>{"open", "close", "volume"}));
 }
 
+TEST(SpanApiTest, CollectsUniqueNodesInPostOrder) {
+  FactorTree tree(3);
+  tree.Build("@open + (@close * @open)", {"open", "close"});
+
+  std::vector<std::string> nodes;
+  for (const OperatorPtr &node : tree.GetExecutionNodes()) {
+    nodes.push_back(node->ToString());
+  }
+
+  EXPECT_EQ(nodes, (std::vector<std::string>{
+                       "@open", "@close", "multiply(@close,@open)",
+                       "add(@open,multiply(@close,@open))"}));
+}
+
 TEST(SpanApiTest, UsesBuildFieldOrder) {
   InitArgs args(3, 2, 1);
   FactorTree tree(args);
