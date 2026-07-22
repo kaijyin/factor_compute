@@ -24,13 +24,13 @@
 
 ### 1.1 项目简介
 
-**Factor Tree** 是一个使用 C++17 编写的**高性能金融因子计算引擎**，专门用于量化金融中的时间序列因子计算。项目同时提供 C++ 和 Python 接口。
+**Factor Tree** 是一个使用 C++20 编写的**高性能金融因子计算引擎**，专门用于量化金融中的时间序列因子计算。项目同时提供 C++ 和 Python 接口。
 
 ### 1.2 核心特性
 
 | 特性           | 描述                                   |
 | -------------- | -------------------------------------- |
-| **高性能**     | C++17 + O3优化 + SIMD向量化（xtensor） |
+| **高性能**     | C++20 + O3优化 + SIMD向量化（xtensor） |
 | **表达式DSL**  | 支持中缀表达式语法，自动解析为计算树   |
 | **状态管理**   | 支持增量计算，自动维护滑动窗口状态     |
 | **检查点机制** | 支持状态序列化/反序列化（cereal库）    |
@@ -40,7 +40,7 @@
 ### 1.3 技术栈
 
 ```
-├── C++17                 # 核心语言
+├── C++20                 # 核心语言
 ├── CMake 3.10+           # 构建系统
 ├── xtensor               # 高性能张量库（header-only）
 ├── cereal                # 序列化库（header-only）
@@ -821,7 +821,7 @@ new_tree.load_checkpoint("checkpoint.bin")
 
 - CMake 3.10+
 - Conan 2.x
-- GCC 7+ 或 Clang 5+（支持C++17）
+- 支持 C++20 的 GCC 或 Clang
 - Python 3.7+（可选，用于Python绑定）
 
 ### 8.2 编译命令
@@ -909,7 +909,7 @@ int main() {
 
 ```bash
 # 编译C++程序
-g++ -std=c++17 -o demo demo.cpp -lFactorTree -I/usr/local/include
+g++ -std=c++20 -o demo demo.cpp -lFactorTree -I/usr/local/include
 
 # 或者使用CMake
 find_package(FactorTree REQUIRED)

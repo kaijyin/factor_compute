@@ -89,19 +89,23 @@ PYBIND11_MODULE(factor_tree_py, m) {
   // 定义InitArgs类
   py::class_<InitArgs>(m, "InitArgs")
       .def(py::init<>(), "Default constructor")
-      .def(py::init<size_t>(), py::arg("nstock"),
-           "Constructor with nstock parameter")
-      .def(py::init([](size_t nstock, int batch_per_day) {
-             // 创建InitArgs实例并设置两个参数
-             InitArgs args(nstock);
-             args.batch_per_day = batch_per_day;
-             return args;
-           }),
-           py::arg("nstock"), py::arg("batch_per_day") = 40,
-           "Constructor with nstock and batch_per_day parameters")
-      .def_readwrite("nstock", &InitArgs::nstock, "Number of stocks to process")
+      .def(py::init<size_t>(), py::arg("stock_num"),
+           "Constructor with stock_num parameter")
+      .def(py::init<size_t, size_t, size_t>(), py::arg("stock_num"),
+           py::arg("batch_size"), py::arg("thread_num") = 1,
+           "Constructor with stock_num, batch_size and thread_num")
+      .def_readwrite("stock_num", &InitArgs::stock_num,
+                     "Number of stocks to process")
+      .def_property(
+          "nstock", [](const InitArgs &args) { return args.stock_num; },
+          [](InitArgs &args, size_t value) { args.stock_num = value; },
+          "Deprecated alias for stock_num")
+      .def_readwrite("batch_size", &InitArgs::batch_size,
+                     "Cross-sections processed by one Execute call")
+      .def_readwrite("thread_num", &InitArgs::thread_num,
+                     "Configured worker thread count")
       .def_readwrite("batch_per_day", &InitArgs::batch_per_day,
-                     "Number of batches per day (default: 40)");
+                     "Number of intraday slots used by ad operators");
 
   // 定义FactorTree类
   py::class_<FactorTree>(m, "FactorTree")
@@ -118,6 +122,9 @@ PYBIND11_MODULE(factor_tree_py, m) {
       .def_static(
           "get_input_names", &FactorTree::GetInputNames, py::arg("expression"),
           "Get names of input variables used in an expression without @ prefix")
+      .def("build", &FactorTree::Build, py::arg("expression"),
+           py::arg("fields"),
+           "Build one factor expression with ordered input fields")
       .def("create_tree", &FactorTree::CreateTree, py::arg("expression"),
            "Create a calculation tree from the given expression. "
            "Example: \"ts_mean(@open, 5)\"")

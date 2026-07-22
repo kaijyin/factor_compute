@@ -1,1 +1,0 @@
-. "/home/qying/code/factor_tree/build_arrow/build/Release/generators/deactivate_conanbuildenv-release-x86_64.sh"

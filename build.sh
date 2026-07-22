@@ -76,7 +76,8 @@ echo -e "${YELLOW}安装 Conan 依赖...${NC}"
 conan install . \
     --output-folder="${BUILD_DIR}" \
     --build=missing \
-    -s build_type="${BUILD_TYPE}"
+    -s build_type="${BUILD_TYPE}" \
+    -s compiler.cppstd=20
 
 if [ $? -ne 0 ]; then
     echo -e "${RED}Conan 依赖安装失败！${NC}"
@@ -86,7 +87,8 @@ fi
 echo -e "${YELLOW}编译项目...${NC}"
 conan build . \
     --output-folder="${BUILD_DIR}" \
-    -s build_type="${BUILD_TYPE}"
+    -s build_type="${BUILD_TYPE}" \
+    -s compiler.cppstd=20
 
 # 检查编译是否成功
 if [ $? -ne 0 ]; then

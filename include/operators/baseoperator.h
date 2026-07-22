@@ -218,20 +218,36 @@ private:
 // 通过结构体封装,以后新加参数就不需要改原有Operator接口
 
 struct InitArgs {
-  //   nstock: 标的数量
-  size_t nstock;
-  //   batch_per_day: 每天的批次数量
+  // `nstock` is kept as a source-compatible alias for existing callers.
+  union {
+    size_t stock_num;
+    size_t nstock;
+  };
+
+  // Number of consecutive cross-sections processed by one Execute() call.
+  size_t batch_size;
+
+  // Reserved for the graph executor. FactorTree currently executes serially.
+  size_t thread_num;
+
+  // Used by ad_* operators to identify the same intraday slot across days.
   size_t batch_per_day;
 
-  InitArgs() = default;
+  InitArgs()
+      : stock_num(0), batch_size(1), thread_num(1), batch_per_day(49) {}
   InitArgs(const InitArgs &init_args)
-      : nstock(init_args.nstock), batch_per_day(init_args.batch_per_day) {}
-  InitArgs(size_t nstock) : nstock(nstock), batch_per_day(49) {}
-  InitArgs(size_t nstock, size_t batch_per_day)
-      : nstock(nstock), batch_per_day(batch_per_day) {}
+      : stock_num(init_args.stock_num), batch_size(init_args.batch_size),
+        thread_num(init_args.thread_num),
+        batch_per_day(init_args.batch_per_day) {}
+  explicit InitArgs(size_t stock_num)
+      : stock_num(stock_num), batch_size(1), thread_num(1),
+        batch_per_day(49) {}
+  InitArgs(size_t stock_num, size_t batch_size, size_t thread_num)
+      : stock_num(stock_num), batch_size(batch_size), thread_num(thread_num),
+        batch_per_day(49) {}
 
   template <class Archive> void serialize(Archive &ar) {
-    ar(nstock, batch_per_day);
+    ar(stock_num, batch_size, thread_num, batch_per_day);
   }
 };
 

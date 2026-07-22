@@ -6,12 +6,15 @@
 #include <cereal/archives/binary.hpp>
 #include <cereal/types/string.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
+#include <limits>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace factor_tree {
@@ -379,7 +382,20 @@ std::pair<OperatorPtr, OpExprMap> FromExpression(const std::string &expression,
 
 FactorTree::FactorTree(const InitArgs &init_args)
     : next_req_idx_(0), root_(nullptr), next_op_id_(0),
-      init_args_(std::make_shared<InitArgs>(init_args)) {};
+      init_args_(std::make_shared<InitArgs>(init_args)) {
+  if (init_args_->stock_num == 0) {
+    throw std::invalid_argument("stock_num must be greater than zero");
+  }
+  if (init_args_->batch_size == 0) {
+    throw std::invalid_argument("batch_size must be greater than zero");
+  }
+  if (init_args_->thread_num == 0) {
+    throw std::invalid_argument("thread_num must be greater than zero");
+  }
+  if (init_args_->batch_per_day == 0) {
+    throw std::invalid_argument("batch_per_day must be greater than zero");
+  }
+}
 
 FactorTree::~FactorTree() {
   if (root_) {
@@ -387,15 +403,140 @@ FactorTree::~FactorTree() {
   }
 }
 
-// 解析表达式，构建因子树
-void FactorTree::CreateTree(const std::string &expression) {
+void FactorTree::Build(const std::string &expression,
+                       const std::vector<std::string> &fields) {
+  if (expression.empty()) {
+    throw std::invalid_argument("expression must not be empty");
+  }
+
+  std::unordered_set<std::string> unique_fields;
+  for (const std::string &field : fields) {
+    if (field.empty()) {
+      throw std::invalid_argument("field name must not be empty");
+    }
+    if (!unique_fields.insert(field).second) {
+      throw std::invalid_argument("duplicate field name: " + field);
+    }
+  }
+
   std::string converted_expression = NormalizeExpression(expression);
+  OperatorId next_op_id = 0;
   auto [root, expr_map] = FromExpression(converted_expression, init_args_,
-                                         next_op_id_, OpExprMap());
+                                         next_op_id, OpExprMap());
+
+  for (const auto &[name, op] : expr_map) {
+    if (!op->IsInputDataOp()) {
+      continue;
+    }
+    const std::string field_name = name.substr(1);
+    if (!unique_fields.contains(field_name)) {
+      throw std::invalid_argument("missing field in Build(): " + field_name);
+    }
+  }
+
   expression_ = expression;
   root_ = root;
   expr_map_ = expr_map;
+  next_op_id_ = next_op_id;
+  fields_ = fields;
   next_req_idx_ = 0;
+  input_columns_.clear();
+  input_columns_.reserve(fields_.size());
+  for (size_t i = 0; i < fields_.size(); ++i) {
+    input_columns_.push_back(std::make_shared<Column>(
+        xt::xtensor<double, 1>::from_shape({init_args_->stock_num})));
+  }
+  input_ = Input();
+  output_ = Output();
+  built_ = true;
+  input_set_ = false;
+  output_set_ = false;
+}
+
+void FactorTree::CreateTree(const std::string &expression) {
+  Build(expression, GetInputNames(expression));
+}
+
+void FactorTree::SetInput(Input input) {
+  if (!built_) {
+    throw std::runtime_error("FactorTree is not built");
+  }
+
+  const auto &columns = input.GetColumns();
+  if (columns.size() != fields_.size()) {
+    throw std::invalid_argument("input field count does not match Build()");
+  }
+
+  if (init_args_->stock_num >
+      std::numeric_limits<size_t>::max() / init_args_->batch_size) {
+    throw std::overflow_error("batch_size * stock_num overflows size_t");
+  }
+  const size_t expected_size =
+      init_args_->batch_size * init_args_->stock_num;
+  for (size_t i = 0; i < columns.size(); ++i) {
+    if (columns[i].size() != expected_size) {
+      throw std::invalid_argument("input column size mismatch for field: " +
+                                  fields_[i]);
+    }
+  }
+
+  input_ = std::move(input);
+  input_set_ = true;
+}
+
+void FactorTree::SetOutput(Output output) {
+  if (!built_) {
+    throw std::runtime_error("FactorTree is not built");
+  }
+
+  if (init_args_->stock_num >
+      std::numeric_limits<size_t>::max() / init_args_->batch_size) {
+    throw std::overflow_error("batch_size * stock_num overflows size_t");
+  }
+  const size_t expected_size =
+      init_args_->batch_size * init_args_->stock_num;
+  if (output.GetValues().size() != expected_size) {
+    throw std::invalid_argument("output size must equal batch_size * stock_num");
+  }
+
+  output_ = output;
+  output_set_ = true;
+}
+
+void FactorTree::Execute() {
+  if (!built_) {
+    throw std::runtime_error("FactorTree is not built");
+  }
+  if (!input_set_) {
+    throw std::runtime_error("input is not set");
+  }
+  if (!output_set_) {
+    throw std::runtime_error("output is not set");
+  }
+
+  const auto &input_columns = input_.GetColumns();
+  std::span<double> output_values = output_.GetValues();
+
+  for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
+    ++next_req_idx_;
+    const size_t offset = batch * init_args_->stock_num;
+
+    for (size_t field = 0; field < fields_.size(); ++field) {
+      auto op_it = expr_map_.find("@" + fields_[field]);
+      if (op_it == expr_map_.end()) {
+        continue;
+      }
+
+      const auto source = input_columns[field].subspan(
+          offset, init_args_->stock_num);
+      std::copy(source.begin(), source.end(), input_columns_[field]->begin());
+      op_it->second->SetOpCache(next_req_idx_, input_columns_[field]);
+    }
+
+    const ColumnPtr result = root_->GetResult(next_req_idx_).GetColumnPtr();
+    std::copy(result->begin(), result->end(),
+              output_values.begin() + static_cast<std::ptrdiff_t>(offset));
+  }
 }
 
 Column FactorTree::Update(

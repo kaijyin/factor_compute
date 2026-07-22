@@ -1,7 +1,0 @@
-[
-{
-  "directory": "/home/qying/code/factor_tree/build_arrow/build/Release",
-  "command": "/usr/bin/g++ -DXTENSOR_USE_XSIMD -I/home/qying/code/factor_tree/include -isystem /home/qying/.conan2/p/cereab355e3d4f4ed9/p/include -isystem /home/qying/.conan2/p/xtens471ca64106fe3/p/include -isystem /home/qying/.conan2/p/xtle466bf3b61004/p/include -isystem /home/qying/.conan2/p/nlohm0567ffc90cfc1/p/include -isystem /home/qying/.conan2/p/xsimd3add287c71b71/p/include -m64 -Wno-extra -Wno-maybe-uninitialized -Wno-unused-parameter -Wno-sign-compare -Wno-unused-local-typedefs -Wno-dangling-else -Wno-dev -O3 -DNDEBUG -march=native  -fPIC -std=c++17 -o CMakeFiles/FactorTree.dir/src/factortree.cpp.o -c /home/qying/code/factor_tree/src/factortree.cpp",
-  "file": "/home/qying/code/factor_tree/src/factortree.cpp"
-}
-]

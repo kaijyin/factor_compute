@@ -1,0 +1,15 @@
+# CMake / Conan
+build*
+CMakeUserPresets.json
+compile_commands.json
+
+# IDE / Editor
+.cache
+.vscode
+
+# 运行时文件
+*.cereal
+checkpoint
+logs
+demo/factor_tree_checkpoint*
+demo/demo

@@ -1,18 +1,36 @@
 # factor_tree_py.pyi
-from typing import Dict, List, Optional, Union, Any
+from typing import Dict, List, Optional, Union, overload
 import numpy as np
 from numpy.typing import NDArray
 
 class InitArgs:
     """Initialization arguments for FactorTree."""
 
-    nstock: int
+    stock_num: int
     """Number of stocks to process."""
+
+    nstock: int
+    """Deprecated alias for stock_num."""
+
+    batch_size: int
+    """Cross-sections processed by one execute call."""
+
+    thread_num: int
+    """Configured worker thread count."""
 
     batch_per_day: int
     """Number of batches per day."""
 
-    def __init__(self, nstock: int = 0, batch_per_day: int = 0) -> None: ...
+    @overload
+    def __init__(self) -> None: ...
+
+    @overload
+    def __init__(self, stock_num: int) -> None: ...
+
+    @overload
+    def __init__(
+        self, stock_num: int, batch_size: int, thread_num: int = 1
+    ) -> None: ...
 
 class FactorTree:
     """Factor calculation tree for financial time series data."""
@@ -52,6 +70,9 @@ class FactorTree:
             expression: Factor expression string.
                         Example: "ts_mean(@open, 5)"
         """
+
+    def build(self, expression: str, fields: List[str]) -> None:
+        """Build one factor expression with ordered input fields."""
 
     def update(self, data: Dict[str, NDArray[np.float64]]) -> NDArray[np.float64]:
         """

@@ -18,9 +18,10 @@ endif()
 
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 
-# 设置C++标准为17
-set(CMAKE_CXX_STANDARD 17)
+# std::span is part of the public FactorTree API.
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 # 基于编译器和构建类型设置不同的编译选项
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -193,6 +194,9 @@ if(BUILD_TESTS)
 
     add_executable(serialize_test tests/serialize_test.cpp)
     target_link_libraries(serialize_test FactorTree GTest::gtest_main)
+
+    add_executable(span_api_test tests/span_api_test.cpp)
+    target_link_libraries(span_api_test FactorTree GTest::gtest_main)
 else()
     message(STATUS "Test programs disabled")
 endif()

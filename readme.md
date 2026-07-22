@@ -47,7 +47,7 @@ _更新动态链接器缓存_
 # 进入演示目录
 cd demo
 # 编译 C++ 演示程序
-g++ -std=c++17 -o demo demo.cpp -lFactorTree
+g++ -std=c++20 -o demo demo.cpp -lFactorTree
 # 运行演示
 ./demo
 ```
@@ -59,7 +59,39 @@ cd demo
 python demo.py
 ```
 
-## 4. Benchmark
+## 4. C++ span API
+
+`Input` 按 `Build()` 的字段顺序保存列，每列长度为
+`batch_size * stock_num`。`FactorTree` 当前只计算一个因子，因此 `Output`
+是一个相同长度的 `std::span<double>`。
+
+```cpp
+#include "factor_tree/factortree.h"
+
+#include <span>
+#include <vector>
+
+factor_tree::InitArgs args(3, 2, 1);
+factor_tree::FactorTree tree(args);
+tree.Build("@open + @close", {"open", "close"});
+
+std::vector<double> open = {1, 2, 3, 4, 5, 6};
+std::vector<double> close = {10, 20, 30, 40, 50, 60};
+std::vector<double> result(6);
+
+tree.SetInput(factor_tree::Input({
+    std::span<const double>(open),
+    std::span<const double>(close),
+}));
+tree.SetOutput(factor_tree::Output(std::span<double>(result)));
+tree.Execute();
+```
+
+`batch_size` 个截面按输入内存中的先后顺序执行，因此时序算子状态会连续推进
+`batch_size` 次。`Input` 和 `Output` 不拥有内存，底层数组必须至少存活到
+`Execute()` 返回。
+
+## 5. Benchmark
 
 ```bash
 # 参数依次为元素数量和迭代次数；省略时使用 1048576 和 20
@@ -69,7 +101,7 @@ python demo.py
 该基准比较 xtensor 表达式、直接 xsimd 和相同编译选项下的直接循环，并在
 计时前校验三种实现的计算结果。
 
-## 5. 测试
+## 6. 测试
 
 ```bash
 #运行所有系统测试

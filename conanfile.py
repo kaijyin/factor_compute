@@ -1,5 +1,6 @@
 from conan import ConanFile
 from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
+from conan.tools.build import check_min_cppstd
 
 
 class FactorTreeConan(ConanFile):
@@ -37,7 +38,10 @@ class FactorTreeConan(ConanFile):
         if self.options.with_python:
             self.requires("pybind11/2.10.0")
         if self.options.with_tests:
-            self.requires("gtest/1.12.1")
+            self.requires("gtest/1.17.0")
+
+    def validate(self):
+        check_min_cppstd(self, "20")
 
     def generate(self):
         toolchain = CMakeToolchain(self)
