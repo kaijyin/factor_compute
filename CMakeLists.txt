@@ -37,7 +37,9 @@ find_package(xsimd CONFIG REQUIRED)
 
 # 添加源文件
 set(SOURCES
+    src/factor_graph.cpp
     src/factortree.cpp
+    src/utils/factor_utils.cpp
 )
 
 add_library(FactorTree STATIC ${SOURCES})
@@ -130,6 +132,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libFactorTree_merged.a
 
 # 安装头文件 - 只安装特定的公开API头文件
 install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_graph.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factortree.h"
     DESTINATION include/factor_tree
     COMPONENT dev)
@@ -184,6 +187,9 @@ if(BUILD_TESTS)
 
     add_executable(span_api_test tests/span_api_test.cpp)
     target_link_libraries(span_api_test FactorTree GTest::gtest_main)
+
+    add_executable(factor_graph_test tests/factor_graph_test.cpp)
+    target_link_libraries(factor_graph_test FactorTree GTest::gtest_main)
 else()
     message(STATUS "Test programs disabled")
 endif()

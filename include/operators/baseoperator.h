@@ -295,27 +295,26 @@ public:
   virtual ~BaseOperator() = default;
 
   explicit BaseOperator(const OpInitArgs &init_args)
-      : op_config_(init_args), buffer_(OutputSize()), output_(buffer_.Get()) {}
+      : op_config_(init_args), buffer_(OutputSize()), output_(buffer_.Get()),
+        result_(output_) {}
 
   virtual void Execute() = 0;
 
   inline Column GetOpResultBuffer() { return output_; }
-  virtual ConstColumn GetOpResult() const { return output_; }
-
-  virtual void BindInput(ConstColumn data) {
-    throw std::logic_error("operator does not accept external input");
-  }
+  inline ConstColumn GetOpResult() const { return result_; }
 
   virtual void BindOutput(Column output) {
     if (output.size() != OutputSize()) {
       throw std::invalid_argument("operator output size mismatch");
     }
     output_ = output;
+    result_ = output;
   }
 
   void ResizeOutputBuffer(size_t stock_num) {
     buffer_.Resize(stock_num * BatchSize());
     output_ = buffer_.Get();
+    result_ = output_;
   }
 
   inline size_t Nstock() const { return op_config_.config->nstock; }
@@ -364,10 +363,14 @@ public:
     ResizeOutputBuffer(nstock);
   };
 
+protected:
+  void BindResult(ConstColumn result) { result_ = result; }
+
 private:
   OpInitArgs op_config_;
   Buffer buffer_;
   Column output_;
+  ConstColumn result_;
 };
 
 struct BaseState {
@@ -714,10 +717,12 @@ public:
       child.second->ExpandStockNumber(nstock);
     }
     real_operator_->ExpandStockNumber(nstock);
+    BindResult(real_operator_->GetOpResult());
   }
 
   void BindOutput(Column output) override {
     real_operator_->BindOutput(output);
+    BindResult(real_operator_->GetOpResult());
   }
 
   void GetChildren(std::vector<OperatorPtr> &children) const override {
@@ -727,10 +732,6 @@ public:
   }
 
   void Execute() override final {}
-
-  ConstColumn GetOpResult() const override {
-    return real_operator_->GetOpResult();
-  }
 
   OperatorPtr GetChild(const std::string &&child_name) const {
     auto it = child_.find(child_name);
@@ -763,6 +764,7 @@ public:
     auto [root, expr_map] =
         build(expression_, GetInitArgs(), next_op_id, child_);
     real_operator_ = root;
+    BindResult(real_operator_->GetOpResult());
   }
 
 private:

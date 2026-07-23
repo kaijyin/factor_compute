@@ -2,12 +2,15 @@
 #include "operators/baseoperator.h"
 
 #include <cstddef>
+#include <memory>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace factor_tree {
+
+class DataOp;
 
 struct ParsedExpression {
   std::string normalized_expression;
@@ -16,10 +19,10 @@ struct ParsedExpression {
 
 // Non-owning column-major input. Column order must match the fields passed to
 // FactorTree::Build(). Each column contains batch_size * stock_num values.
-class Input {
+class FactorTreeInput {
 public:
-  Input() = default;
-  explicit Input(std::vector<std::span<const double>> columns)
+  FactorTreeInput() = default;
+  explicit FactorTreeInput(std::vector<std::span<const double>> columns)
       : columns_(std::move(columns)) {}
 
   const std::vector<std::span<const double>> &GetColumns() const {
@@ -30,11 +33,11 @@ private:
   std::vector<std::span<const double>> columns_;
 };
 
-// Non-owning output for one factor. Values use batch-major order.
-class Output {
+// Non-owning output for one factor in batch-major order.
+class FactorTreeOutput {
 public:
-  Output() = default;
-  explicit Output(std::span<double> values) : values_(values) {}
+  FactorTreeOutput() = default;
+  explicit FactorTreeOutput(std::span<double> values) : values_(values) {}
 
   std::span<double> GetValues() const { return values_; }
 
@@ -56,8 +59,8 @@ public:
   void Build(const std::string &expression,
              const std::vector<std::string> &fields);
 
-  void SetInput(Input input);
-  void SetOutput(Output output);
+  void SetInput(FactorTreeInput input);
+  void SetOutput(FactorTreeOutput output);
   void Execute();
 
   std::string ToString() const { return root_->ToString(); }
@@ -103,7 +106,7 @@ private:
   OpExprMap expr_map_;
   InitArgsPtr init_args_;
   std::vector<std::string> fields_;
-  std::vector<OperatorPtr> input_operators_;
+  std::vector<std::shared_ptr<DataOp>> input_operators_;
   std::vector<OperatorPtr> execution_nodes_;
   bool built_ = false;
   bool input_set_ = false;

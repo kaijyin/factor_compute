@@ -81,8 +81,8 @@ PYBIND11_MODULE(factor_tree_py, m) {
             py::array_t<double> output(
                 static_cast<py::ssize_t>(self.GetOutputSize()));
             py::buffer_info output_info = output.request();
-            self.SetInput(Input(std::move(columns)));
-            self.SetOutput(Output(
+            self.SetInput(FactorTreeInput(std::move(columns)));
+            self.SetOutput(FactorTreeOutput(
                 std::span<double>(static_cast<double *>(output_info.ptr),
                                   static_cast<size_t>(output_info.size))));
             self.Execute();

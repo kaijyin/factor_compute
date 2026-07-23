@@ -53,8 +53,9 @@ int main() {
         open_prices[i] = dis(gen);
       }
 
-      factor_tree.SetInput(Input({std::span<const double>(open_prices)}));
-      factor_tree.SetOutput(Output(std::span<double>(result)));
+      factor_tree.SetInput(
+          FactorTreeInput({std::span<const double>(open_prices)}));
+      factor_tree.SetOutput(FactorTreeOutput(std::span<double>(result)));
       factor_tree.Execute();
 
       // 显示输入和输出

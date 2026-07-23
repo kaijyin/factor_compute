@@ -23,7 +23,7 @@ inline void BuildTree(factor_tree::FactorTree &tree,
 
 template <typename InputMap>
 xt::xtensor<double, 1> ExecuteTree(factor_tree::FactorTree &tree,
-                                  const InputMap &data) {
+                                   const InputMap &data) {
   std::vector<std::span<const double>> columns;
   columns.reserve(tree.GetFields().size());
   for (const std::string &field : tree.GetFields()) {
@@ -35,8 +35,8 @@ xt::xtensor<double, 1> ExecuteTree(factor_tree::FactorTree &tree,
   }
 
   std::vector<double> output(tree.GetOutputSize());
-  tree.SetInput(factor_tree::Input(std::move(columns)));
-  tree.SetOutput(factor_tree::Output(std::span<double>(output)));
+  tree.SetInput(factor_tree::FactorTreeInput(std::move(columns)));
+  tree.SetOutput(factor_tree::FactorTreeOutput(std::span<double>(output)));
   tree.Execute();
 
   xt::xtensor<double, 1> result =

@@ -79,11 +79,11 @@ std::vector<double> open = {1, 2, 3, 4, 5, 6};
 std::vector<double> close = {10, 20, 30, 40, 50, 60};
 std::vector<double> result(6);
 
-tree.SetInput(factor_tree::Input({
+tree.SetInput(factor_tree::FactorTreeInput({
     std::span<const double>(open),
     std::span<const double>(close),
 }));
-tree.SetOutput(factor_tree::Output(std::span<double>(result)));
+tree.SetOutput(factor_tree::FactorTreeOutput(std::span<double>(result)));
 tree.Execute();
 ```
 
@@ -91,7 +91,28 @@ tree.Execute();
 `batch_size` 次。`Input` 和 `Output` 不拥有内存，底层数组必须至少存活到
 `Execute()` 返回。
 
-## 5. Benchmark
+## 5. FactorGraph
+
+`FactorGraph` 可以一次构建并执行多个因子，相同的中间表达式只会创建和执行
+一次。nickname 中既可以使用 `@amount`，也可以直接使用字段名 `amount`。
+
+```cpp
+#include "factor_tree/factor_graph.h"
+
+factor_tree::FactorGraph graph(args);
+graph.Build(
+    {"amount", "volume"},
+    {"ts_mean(vwap,5)", "ts_std(vwap,10)"},
+    {{"vwap", "amount / volume"}});
+```
+
+`FactorGraphInput` 和 `FactorGraphOutput` 都按列接收 span 数组。输入列按照
+`fields` 排列，输出列按照 `factor_expressions` 排列；每列包含
+`batch_size * stock_num` 个值。`SetOutput()` 会将每个根算子的输出缓存直接
+绑定到对应输出列，`Execute()` 不会再统一复制因子结果。规范化后完全相同的
+重复因子表达式会在 `Build()` 时被拒绝。
+
+## 6. Benchmark
 
 ```bash
 # 参数依次为元素数量和迭代次数；省略时使用 1048576 和 20

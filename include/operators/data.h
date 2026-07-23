@@ -15,11 +15,9 @@ class DataOp : public BaseOperator {
 private:
   void Execute() override final {}
 
-  void BindInput(ConstColumn input) override { input_ = input; }
-
-  ConstColumn GetOpResult() const override { return input_; }
-
 public:
+  void SetInput(ConstColumn input) { BindResult(input); }
+
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
     std::string data_id = args[0].GetString();
@@ -40,7 +38,6 @@ private:
 
 private:
   std::string data_name_;
-  ConstColumn input_;
 };
 
 class ConstantOp : public BaseOperator {

@@ -18,11 +18,11 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 using factor_tree::FactorTree;
+using factor_tree::FactorTreeInput;
+using factor_tree::FactorTreeOutput;
 using factor_tree::InitArgs;
-using factor_tree::Input;
 using factor_tree::OperatorPtr;
 using factor_tree::OperatorType;
-using factor_tree::Output;
 
 constexpr size_t kColumnGuardElements = 64;
 
@@ -226,9 +226,9 @@ Measurement MeasureFixedMatrix(const TreeCase &tree_case,
                field, 0);
   }
   std::vector<double> output(config.stock_num);
-  tree.SetInput(Input(
+  tree.SetInput(FactorTreeInput(
       MakeMatrixSpans(matrix, tree_case.fields.size(), config.stock_num)));
-  tree.SetOutput(Output(std::span<double>(output)));
+  tree.SetOutput(FactorTreeOutput(std::span<double>(output)));
 
   for (size_t i = 0; i < config.warmup_iterations; ++i) {
     tree.Execute();
@@ -269,8 +269,8 @@ Measurement MeasureFixedColumns(const TreeCase &tree_case,
                0);
   }
   std::vector<double> output(config.stock_num);
-  tree.SetInput(Input(MakeColumnSpans(columns, config.stock_num)));
-  tree.SetOutput(Output(std::span<double>(output)));
+  tree.SetInput(FactorTreeInput(MakeColumnSpans(columns, config.stock_num)));
+  tree.SetOutput(FactorTreeOutput(std::span<double>(output)));
 
   for (size_t i = 0; i < config.warmup_iterations; ++i) {
     tree.Execute();
@@ -317,8 +317,9 @@ Measurement MeasureReallocatedColumns(const TreeCase &tree_case,
                    field, iteration);
       }
       std::vector<double> output(config.stock_num);
-      tree.SetInput(Input(MakeColumnSpans(columns, config.stock_num)));
-      tree.SetOutput(Output(std::span<double>(output)));
+      tree.SetInput(
+          FactorTreeInput(MakeColumnSpans(columns, config.stock_num)));
+      tree.SetOutput(FactorTreeOutput(std::span<double>(output)));
       const auto setup_end = Clock::now();
       *setup_seconds +=
           std::chrono::duration<double>(setup_end - setup_start).count();
