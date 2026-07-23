@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <regex>
 #include <span>
 #include <string>
@@ -190,43 +189,39 @@ private:
 
 class OpInput {
 public:
-  OpInput() = default;
-  explicit OpInput(ConstColumn input) {
-    input_columns_[0].emplace(
-        xt::adapt(input.data(), input.size(), xt::no_ownership()));
-  }
-  OpInput(ConstColumn first, ConstColumn second) {
-    input_columns_[0].emplace(
-        xt::adapt(first.data(), first.size(), xt::no_ownership()));
-    input_columns_[1].emplace(
-        xt::adapt(second.data(), second.size(), xt::no_ownership()));
-  }
-  OpInput(ConstColumn first, ConstColumn second, ConstColumn third) {
-    input_columns_[0].emplace(
-        xt::adapt(first.data(), first.size(), xt::no_ownership()));
-    input_columns_[1].emplace(
-        xt::adapt(second.data(), second.size(), xt::no_ownership()));
-    input_columns_[2].emplace(
-        xt::adapt(third.data(), third.size(), xt::no_ownership()));
-  }
+  OpInput()
+      : input_columns_{MakeView(ConstColumn{}), MakeView(ConstColumn{}),
+                       MakeView(ConstColumn{})} {}
+  explicit OpInput(ConstColumn input)
+      : input_columns_{MakeView(input), MakeView(ConstColumn{}),
+                       MakeView(ConstColumn{})} {}
+  OpInput(ConstColumn first, ConstColumn second)
+      : input_columns_{MakeView(first), MakeView(second),
+                       MakeView(ConstColumn{})} {}
+  OpInput(ConstColumn first, ConstColumn second, ConstColumn third)
+      : input_columns_{MakeView(first), MakeView(second), MakeView(third)} {}
 
   inline const ConstColumnView *GetColumnData() {
-    return &input_columns_[0].value();
+    return &input_columns_[0];
   }
 
   inline const ConstColumnView *GetColumnData(int col_idx) {
-    return &input_columns_[col_idx].value();
+    return &input_columns_[col_idx];
   }
 
   inline const ConstColumnView *GetLeftColumnData() {
-    return &input_columns_[0].value();
+    return &input_columns_[0];
   }
   inline const ConstColumnView *GetRightColumnData() {
-    return &input_columns_[1].value();
+    return &input_columns_[1];
   }
 
 private:
-  std::array<std::optional<ConstColumnView>, 3> input_columns_;
+  static ConstColumnView MakeView(ConstColumn input) {
+    return xt::adapt(input.data(), input.size(), xt::no_ownership());
+  }
+
+  std::array<ConstColumnView, 3> input_columns_;
 };
 
 class Arg {
