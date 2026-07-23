@@ -30,7 +30,8 @@ size_t CheckedMultiply(size_t left, size_t right,
 } // namespace
 
 FactorGraph::FactorGraph(const InitArgs &init_args)
-    : init_args_(std::make_shared<InitArgs>(init_args)) {
+    : init_args_(std::make_shared<InitArgs>(init_args)),
+      thread_pool_(init_args.thread_num) {
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 
@@ -152,9 +153,7 @@ void FactorGraph::Execute() {
   assert(input_set_);
   assert(output_set_);
 
-  for (const OperatorPtr &node : execution_nodes_) {
-    node->Execute();
-  }
+  FactorUtils::ExecuteNodes(execution_nodes_, thread_pool_);
 }
 
 void FactorGraph::OnDayBegin() {

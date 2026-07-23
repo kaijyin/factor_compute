@@ -71,7 +71,7 @@ python demo.py
 #include <span>
 #include <vector>
 
-factor_compute::InitArgs args(3, 2, 1);
+factor_compute::InitArgs args(3, 2, 4);
 factor_compute::FactorTree tree(args);
 tree.Build("@open + @close", {"open", "close"});
 
@@ -90,6 +90,11 @@ tree.Execute();
 `batch_size` 个截面按输入内存中的先后顺序执行，因此时序算子状态会连续推进
 `batch_size` 次。`Input` 和 `Output` 不拥有内存，底层数组必须至少存活到
 `Execute()` 返回。
+
+第三个参数 `thread_num` 是同时执行的算子节点上限。执行器会在子节点完成后
+立即调度依赖它的节点，因此互不依赖的分支可以并行执行；单个算子内部的
+`batch_size` 个截面仍保持顺序，以保证时序状态正确。将 `thread_num` 设为
+可用 CPU 核心数附近通常是合适的起点，但并行度最终受计算图宽度限制。
 
 ## 5. FactorGraph
 
@@ -133,7 +138,20 @@ FactorTree 执行性能基准：
 该基准比较连续矩阵、固定独立列和每次重新分配独立列三种输入内存模式，
 覆盖 1 个和 5 个同类算子节点，以及 15 个混合算子节点的表达式。输出纯
 `Execute()` 耗时、单股票平均耗时、动态内存准备耗时和执行吞吐量。固定矩阵
-和固定列模式的内存准备耗时记为 0。
+ 和固定列模式的内存准备耗时记为 0。
+
+多线程执行基准：
+
+```bash
+# 参数依次为迭代次数、采样次数、预热次数、线程列表、batch 列表和股票数列表
+./build_release/build/Release/parallel_execution_bench \
+  20 3 5 1,2,4,8 1,8,32 256,2048 > parallel_results.csv
+```
+
+该基准覆盖串行链、四分支平衡树和八分支截面树。输出包含平均 `Execute()`
+延迟、每秒执行次数、每秒百万条 `batch_size * stock_num` 观测吞吐量、节点值
+吞吐量，以及相同树和数据规模下相对单线程的加速比。构树、分配和输入绑定不
+计入执行时间；以 `#` 开头的行为运行元数据。
 
 ## 6. 测试
 

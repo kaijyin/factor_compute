@@ -1,14 +1,77 @@
 #include "factor_graph.h"
+#include "utils/factor_utils.h"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <functional>
+#include <memory>
 #include <span>
+#include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 namespace factor_compute {
 namespace {
+
+class SchedulerTestOp final : public BaseOperator {
+public:
+  SchedulerTestOp(const InitArgsPtr &config, std::string name,
+                  std::vector<OperatorPtr> children,
+                  std::function<void()> execute)
+      : BaseOperator(OpInitArgs{config}), name_(std::move(name)),
+        children_(std::move(children)), execute_(std::move(execute)) {}
+
+  void Execute() override { execute_(); }
+  void GetChildren(std::vector<OperatorPtr> &children) const override {
+    children.insert(children.end(), children_.begin(), children_.end());
+  }
+  std::string ToString() const override { return name_; }
+
+private:
+  std::string name_;
+  std::vector<OperatorPtr> children_;
+  std::function<void()> execute_;
+};
+
+TEST(FactorGraphTest, RunsReadyNodesConcurrentlyBeforeTheirDependent) {
+  const auto config = std::make_shared<InitArgs>(1, 1, 2);
+  std::atomic<int> running{0};
+  std::atomic<int> max_running{0};
+  std::atomic<int> completed_children{0};
+
+  const auto run_child = [&]() {
+    const int current = running.fetch_add(1, std::memory_order_relaxed) + 1;
+    int previous = max_running.load(std::memory_order_relaxed);
+    while (current > previous &&
+           !max_running.compare_exchange_weak(previous, current)) {
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    running.fetch_sub(1, std::memory_order_relaxed);
+    completed_children.fetch_add(1, std::memory_order_release);
+  };
+
+  OperatorPtr left = std::make_shared<SchedulerTestOp>(
+      config, "left", std::vector<OperatorPtr>{}, run_child);
+  OperatorPtr right = std::make_shared<SchedulerTestOp>(
+      config, "right", std::vector<OperatorPtr>{}, run_child);
+  bool parent_saw_completed_children = false;
+  OperatorPtr parent = std::make_shared<SchedulerTestOp>(
+      config, "parent", std::vector<OperatorPtr>{left, right}, [&]() {
+        parent_saw_completed_children =
+            completed_children.load(std::memory_order_acquire) == 2;
+      });
+
+  ThreadPool thread_pool(2);
+  FactorUtils::ExecuteNodes({left, right, parent}, thread_pool);
+
+  EXPECT_GT(max_running.load(std::memory_order_relaxed), 1);
+  EXPECT_TRUE(parent_saw_completed_children);
+}
 
 TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
   FactorGraph graph(InitArgs(2, 2, 1));

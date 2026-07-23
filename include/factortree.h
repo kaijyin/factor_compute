@@ -1,5 +1,6 @@
 #pragma once
 #include "operators/baseoperator.h"
+#include "utils/thread_pool.h"
 
 #include <cstddef>
 #include <memory>
@@ -84,6 +85,7 @@ private:
   OperatorPtr root_;
   OpExprMap expr_map_;
   InitArgsPtr init_args_;
+  ThreadPool thread_pool_;
   std::vector<std::string> fields_;
   std::vector<OperatorPtr> input_operators_;
   std::vector<OperatorPtr> execution_nodes_;

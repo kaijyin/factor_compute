@@ -1,6 +1,7 @@
 #pragma once
 
 #include "operators/baseoperator.h"
+#include "utils/thread_pool.h"
 
 #include <cstddef>
 #include <map>
@@ -73,6 +74,7 @@ public:
 
 private:
   InitArgsPtr init_args_;
+  ThreadPool thread_pool_;
   OpExprMap expression_map_;
   std::vector<std::string> fields_;
   std::vector<std::string> factor_expressions_;

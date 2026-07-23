@@ -44,6 +44,7 @@ set(SOURCES
     src/factor_graph.cpp
     src/factortree.cpp
     src/utils/factor_utils.cpp
+    src/utils/thread_pool.cpp
 )
 
 add_library(FactorTree STATIC ${SOURCES})
@@ -193,6 +194,9 @@ if(BUILD_TESTS)
 
     add_executable(factor_graph_test tests/factor_graph_test.cpp)
     target_link_libraries(factor_graph_test FactorTree GTest::gtest_main)
+
+    add_executable(thread_pool_test tests/thread_pool_test.cpp)
+    target_link_libraries(thread_pool_test FactorTree GTest::gtest_main)
 else()
     message(STATUS "Test programs disabled")
 endif()
@@ -204,6 +208,10 @@ if(BUILD_BENCHMARKS)
 
     add_executable(performance_bench benchmark/performance_bench.cpp)
     target_link_libraries(performance_bench PRIVATE FactorTree)
+
+    add_executable(parallel_execution_bench
+                   benchmark/parallel_execution_bench.cpp)
+    target_link_libraries(parallel_execution_bench PRIVATE FactorTree)
 else()
     message(STATUS "Benchmark programs disabled")
 endif()

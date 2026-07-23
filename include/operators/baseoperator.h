@@ -265,7 +265,7 @@ struct InitArgs {
   // Number of consecutive cross-sections processed by one Execute() call.
   size_t batch_size;
 
-  // Reserved for the graph executor. FactorTree currently executes serially.
+  // Maximum number of operators executed concurrently.
   size_t thread_num;
 
   // Used by ad_* operators to identify the same intraday slot across days.
