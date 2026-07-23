@@ -16,6 +16,7 @@
 #include <functional>
 #include <xtensor/xbuilder.hpp>
 #include <xtensor/xmath.hpp>
+#include <xtensor/xnoalias.hpp>
 #include <xtensor/xpad.hpp>
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xtensor_forward.hpp>
@@ -142,7 +143,7 @@ public:
       result.fill(std::numeric_limits<double>::quiet_NaN());
     } else {
       auto first_index = buffer.first_index();
-      result = buffer.data(first_index);
+      xt::noalias(result) = buffer.data(first_index);
     }
     buffer.push(child_output);
   }
@@ -171,7 +172,7 @@ public:
       result.fill(std::numeric_limits<double>::quiet_NaN());
     } else {
       auto first_index = buffer.first_index();
-      result = child_output - buffer.data(first_index);
+      xt::noalias(result) = child_output - buffer.data(first_index);
     }
     buffer.push(child_output);
   }
@@ -202,7 +203,8 @@ public:
     } else {
       auto first_index = buffer.first_index();
       xt::xtensor<double, 1> first_value = buffer.data(first_index);
-      result = MathUtils::safe_divide(child_output, first_value) - 1.0;
+      xt::noalias(result) =
+          MathUtils::safe_divide(child_output, first_value) - 1.0;
     }
     buffer.push(child_output);
   }
@@ -958,7 +960,7 @@ public:
       }
     }
 
-    result = MathUtils::safe_divide(mean_value, std_value);
+    xt::noalias(result) = MathUtils::safe_divide(mean_value, std_value);
   }
 
 public:
@@ -1026,7 +1028,7 @@ public:
         mean_value(i) = std::numeric_limits<double>::quiet_NaN();
       }
     }
-    result = MathUtils::safe_divide(child_output, mean_value);
+    xt::noalias(result) = MathUtils::safe_divide(child_output, mean_value);
   }
 
 public:
@@ -1470,7 +1472,7 @@ public:
     }
 
     xt::xtensor<double, 1> diff = child_output - mean;
-    result = MathUtils::safe_divide(diff, stddev);
+    xt::noalias(result) = MathUtils::safe_divide(diff, stddev);
   }
 
 public:
@@ -3098,7 +3100,7 @@ public:
       }
     }
 
-    result = MathUtils::safe_divide(twap, ywap);
+    xt::noalias(result) = MathUtils::safe_divide(twap, ywap);
   }
 
 public:

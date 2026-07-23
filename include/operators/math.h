@@ -135,7 +135,7 @@ public:
     auto &result = output.GetColumn();
     xt::xtensor<double, 1> ones = xt::ones_like(child_output);
 
-    result = MathUtils::safe_divide(ones, child_output);
+    xt::noalias(result) = MathUtils::safe_divide(ones, child_output);
   }
   using StatelessUnaryOp::StatelessUnaryOp;
 
@@ -257,7 +257,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = xt::abs(child_output);
+    xt::noalias(result) = xt::abs(child_output);
   }
 
 public:
@@ -273,7 +273,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = xt::log1p(child_output);
+    xt::noalias(result) = xt::log1p(child_output);
   }
 
 public:
@@ -290,7 +290,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = xt::pow<2>(child_output);
+    xt::noalias(result) = xt::pow<2>(child_output);
   }
 
 public:
@@ -307,7 +307,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = xt::pow<3>(child_output);
+    xt::noalias(result) = xt::pow<3>(child_output);
   }
 
 public:
@@ -324,7 +324,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = xt::pow<4>(child_output);
+    xt::noalias(result) = xt::pow<4>(child_output);
   }
 
 public:
@@ -341,7 +341,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = xt::sqrt(child_output);
+    xt::noalias(result) = xt::sqrt(child_output);
   }
 
 public:
@@ -357,7 +357,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = xt::expm1(child_output);
+    xt::noalias(result) = xt::expm1(child_output);
   }
 
 public:
@@ -374,7 +374,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = -child_output;
+    xt::noalias(result) = -child_output;
   }
 
 public:
@@ -391,7 +391,7 @@ public:
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     double exp = 1.0;
-    result = child_output;
+    xt::noalias(result) = child_output;
     MathUtils::power_in_place(result, exp);
   }
 
@@ -408,7 +408,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = child_output;
+    xt::noalias(result) = child_output;
     MathUtils::normalize_in_place(result, true);
   }
 
@@ -441,7 +441,7 @@ public:
     // Calculate mean, default to 0 if no valid values
     double mean = (count > 0) ? sum / count : 0.0;
 
-    result = child_output;
+    xt::noalias(result) = child_output;
     for (size_t i = 0; i < result.size(); ++i) {
       if (!std::isnan(result[i])) {
         result[i] -= mean;
@@ -478,7 +478,7 @@ public:
     double mean = (count > 0) ? sum / count : 0.0;
 
     // Create result tensor
-    result = child_output;
+    xt::noalias(result) = child_output;
 
     // Replace all non-NaN values with the mean
     for (size_t i = 0; i < result.size(); ++i) {
@@ -529,7 +529,7 @@ public:
     double stddev = (count > 0) ? std::sqrt(sum_squared_diff / count) : 0.0;
 
     // Create result tensor
-    result = child_output;
+    xt::noalias(result) = child_output;
 
     // Replace all non-NaN values with the standard deviation
     for (size_t i = 0; i < result.size(); ++i) {
@@ -565,7 +565,7 @@ public:
     }
 
     // Create result tensor
-    result = child_output;
+    xt::noalias(result) = child_output;
 
     // Replace all non-NaN values with the sum
     for (size_t i = 0; i < result.size(); ++i) {
@@ -590,7 +590,7 @@ public:
     auto &result = output.GetColumn();
 
     // Initialize result with original values (will keep NaNs as NaNs)
-    result = child_output;
+    xt::noalias(result) = child_output;
 
     // Collect non-NaN values and their indices
     std::vector<std::pair<double, size_t>> values_with_indices;
@@ -640,7 +640,7 @@ public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
-    result = MathUtils::winsorize(child_output, GetParam());
+    xt::noalias(result) = MathUtils::winsorize(child_output, GetParam());
   }
 
 public:
@@ -659,7 +659,7 @@ public:
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
-    result = xt::greater(left_output, right_output);
+    xt::noalias(result) = xt::greater(left_output, right_output);
   }
 
 public:
@@ -678,7 +678,7 @@ public:
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
-    result = xt::less(left_output, right_output);
+    xt::noalias(result) = xt::less(left_output, right_output);
   }
 
 public:
@@ -697,7 +697,7 @@ public:
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
-    result = left_output + right_output;
+    xt::noalias(result) = left_output + right_output;
   }
 
 public:
@@ -716,7 +716,7 @@ public:
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
-    result = left_output - right_output;
+    xt::noalias(result) = left_output - right_output;
   }
 
 public:
@@ -735,7 +735,7 @@ public:
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
-    result = left_output * right_output;
+    xt::noalias(result) = left_output * right_output;
   }
 
 public:
@@ -754,7 +754,7 @@ public:
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
-    result = MathUtils::safe_divide(left_output, right_output);
+    xt::noalias(result) = MathUtils::safe_divide(left_output, right_output);
   }
 
 public:
@@ -775,7 +775,7 @@ public:
     const auto &right_output = *input.GetRightColumnData();
     xt::xtensor<double, 1> diff = left_output - right_output;
     xt::xtensor<double, 1> sum = xt::abs(left_output) + xt::abs(right_output);
-    result = MathUtils::safe_divide(diff, sum);
+    xt::noalias(result) = MathUtils::safe_divide(diff, sum);
   }
 
 public:
@@ -870,7 +870,7 @@ public:
     const auto &group_output = *input.GetRightColumnData();
 
     // Create output tensor
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -926,7 +926,7 @@ public:
     const auto &group_output = *input.GetRightColumnData();
 
     // Create output tensor
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -988,7 +988,7 @@ public:
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
     // Create output tensor
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1061,7 +1061,7 @@ public:
     const auto &group_output = *input.GetRightColumnData();
 
     // Create output tensor
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1137,7 +1137,7 @@ public:
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
 
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1195,7 +1195,7 @@ public:
     const auto &group_output = *input.GetRightColumnData();
 
     // Create output tensor
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1252,7 +1252,7 @@ public:
     const auto &group_output = *input.GetRightColumnData();
 
     // Create output tensor
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1322,7 +1322,7 @@ public:
     const auto &mask_output = *input.GetRightColumnData();
 
     // Create output tensor
-    result = x_output;
+    xt::noalias(result) = x_output;
 
     // Apply mask: if mask_value <= 0 or is NaN, set result to NaN
     for (size_t i = 0; i < mask_output.size(); ++i) {

@@ -3,6 +3,7 @@
 #include "utils/ringbuffer.h"
 
 #include <xtensor/xmath.hpp>
+#include <xtensor/xnoalias.hpp>
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xtensor_forward.hpp>
 #include <xtensor/xview.hpp>
@@ -168,7 +169,7 @@ public:
         batch_sum(i) += child_output(i);
       }
     }
-    result = batch_sum;
+    xt::noalias(result) = batch_sum;
   }
 
 public:
