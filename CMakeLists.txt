@@ -30,6 +30,9 @@ set(CMAKE_CXX_FLAGS_DEBUG "-Og -g")
 # Release 模式选项 启动O3+native优化
 set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -march=native ")
 
+option(FACTOR_OPERATOR_ALWAYS_INLINE
+       "Force operator Update methods to inline into Execute" ON)
+
 # Conan 提供所有第三方依赖及其传递依赖（例如 xtensor 所需的 xtl）。
 find_package(cereal CONFIG REQUIRED)
 find_package(xtensor CONFIG REQUIRED)
@@ -46,6 +49,8 @@ add_library(FactorTree STATIC ${SOURCES})
 target_include_directories(FactorTree PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include/factor_tree>)
+target_compile_definitions(FactorTree PUBLIC
+    FACTOR_OPERATOR_ALWAYS_INLINE=$<BOOL:${FACTOR_OPERATOR_ALWAYS_INLINE}>)
 target_link_libraries(FactorTree PUBLIC cereal::cereal xtensor)
 
 # 设置位置无关代码，这样静态库可以被链接到共享库中

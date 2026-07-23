@@ -133,7 +133,7 @@ struct TsDelayOpState : public TsUnaryState {
 
 class TsDelayOp : public TsUnaryOp<TsDelayOp, TsDelayOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -162,7 +162,7 @@ struct TsDiffOpState : public TsUnaryState {
 
 class TsDiffOp : public TsUnaryOp<TsDiffOp, TsDiffOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -192,7 +192,7 @@ struct TsRetOpState : public TsUnaryState {
 
 class TsRetOp : public TsUnaryOp<TsRetOp, TsRetOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -234,7 +234,7 @@ struct TsSumOpState : public TsUnaryState {
 
 class TsSumOp : public TsUnaryOp<TsSumOp, TsSumOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -290,7 +290,7 @@ struct TsMeanState : public TsUnaryState {
 };
 class TsMeanOp : public TsUnaryOp<TsMeanOp, TsMeanState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -354,7 +354,7 @@ struct TsDemeanOpState : public TsUnaryState {
 
 class TsDemeanOp : public TsUnaryOp<TsDemeanOp, TsDemeanOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -423,7 +423,7 @@ struct TsStdOpState : public TsUnaryState {
 
 class TsStdOp : public TsUnaryOp<TsStdOp, TsStdOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -504,7 +504,7 @@ struct TsSkewOpState : public TsUnaryState {
 
 class TsSkewOp : public TsUnaryOp<TsSkewOp, TsSkewOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &input_data = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -602,7 +602,7 @@ struct TsNeoSkewOpState : public TsUnaryState {
 
 class TsNeoSkewOp : public TsUnaryOp<TsNeoSkewOp, TsNeoSkewOpState> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &input_data = *input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -719,7 +719,7 @@ struct TsKurtOpState : public TsUnaryState {
 
 class TsKurtOp : public TsUnaryOp<TsKurtOp, TsKurtOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &input = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -820,7 +820,7 @@ struct TsConcentOpState : public TsUnaryState {
 
 class TsConcentOp : public TsUnaryOp<TsConcentOp, TsConcentOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -915,7 +915,7 @@ struct TsMeanstdOpState : public TsUnaryState {
 
 class TsMeanstdOp : public TsUnaryOp<TsMeanstdOp, TsMeanstdOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -993,7 +993,7 @@ struct TsMomOpState : public TsUnaryState {
 
 class TsMomOp : public TsUnaryOp<TsMomOp, TsMomOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1061,7 +1061,7 @@ struct TsEmaOpState : public BaseState {
 
 class TsEmaOp : public TsUnaryOp<TsEmaOp, TsEmaOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
 
@@ -1157,7 +1157,7 @@ struct TsRankOpState : public TsUnaryState {
 
 class TsRankOp : public TsUnaryOp<TsRankOp, TsRankOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1230,7 +1230,7 @@ struct TsAccelerateOpState : public TsUnaryState {
 };
 class TsAccelerateOp : public TsUnaryOp<TsAccelerateOp, TsAccelerateOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1306,7 +1306,7 @@ struct TsMaxOpState : public BaseState {
 
 class TsMaxOp : public TsUnaryOp<TsMaxOp, TsMaxOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
 
@@ -1365,7 +1365,7 @@ struct TsMinOpState : public BaseState {
 };
 class TsMinOp : public TsUnaryOp<TsMinOp, TsMinOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
 
@@ -1427,7 +1427,7 @@ struct TsZscoreOpState : public TsUnaryState {
 };
 class TsZscoreOp : public TsUnaryOp<TsZscoreOp, TsZscoreOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1488,7 +1488,7 @@ struct TsTcorrOpState : public TsUnaryState {
 
 class TsTcorrOp : public TsUnaryOp<TsTcorrOp, TsTcorrOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1607,7 +1607,7 @@ struct TsCorrOpState : public TsBinaryState {
 
 class TsCorrOp : public TsBinaryOp<TsCorrOp, TsCorrOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -1713,7 +1713,7 @@ struct TsRankCorrOpState : public TsBinaryState {
 
 class TsRankCorrOp : public TsBinaryOp<TsRankCorrOp, TsRankCorrOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -1902,7 +1902,7 @@ struct TsCovOpState : public TsBinaryState {
 
 class TsCovOp : public TsBinaryOp<TsCovOp, TsCovOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -1998,7 +1998,7 @@ struct TsOLSBetaOpState : public TsBinaryState {
 
 class TsOLSBetaOp : public TsBinaryOp<TsOLSBetaOp, TsOLSBetaOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2107,7 +2107,7 @@ struct TsOLSAlphaOpState : public TsBinaryState {
 
 class TsOLSAlphaOp : public TsBinaryOp<TsOLSAlphaOp, TsOLSAlphaOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2220,7 +2220,7 @@ struct TsOlsResStdOpState : public TsBinaryState {
 
 class TsOlsResStdOp : public TsBinaryOp<TsOlsResStdOp, TsOlsResStdOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2339,7 +2339,7 @@ struct TsOlsYhatStdOpState : public TsBinaryState {
 
 class TsOlsYhatStdOp : public TsBinaryOp<TsOlsYhatStdOp, TsOlsYhatStdOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2446,7 +2446,7 @@ struct TsWmeanOpState : public TsBinaryState {
 
 class TsWmeanOp : public TsBinaryOp<TsWmeanOp, TsWmeanOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2519,7 +2519,7 @@ struct TsWstdOpState : public TsBinaryState {
 
 class TsWstdOp : public TsBinaryOp<TsWstdOp, TsWstdOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2614,7 +2614,7 @@ struct TsWskewOpState : public TsBinaryState {
 
 class TsWskewOp : public TsBinaryOp<TsWskewOp, TsWskewOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2730,7 +2730,7 @@ struct TsCoskewnessOpState : public TsBinaryState {
 
 class TsCoskewnessOp : public TsBinaryOp<TsCoskewnessOp, TsCoskewnessOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x = *inputs.GetLeftColumnData();
     const auto &y = *inputs.GetRightColumnData();
@@ -2853,7 +2853,7 @@ struct TsConvOpState : public TsBinaryState {
 
 class TsConvOp : public TsBinaryOp<TsConvOp, TsConvOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -2934,7 +2934,7 @@ struct TsYwapOpState : public TsBinaryState {
 };
 class TsYwapOp : public TsBinaryOp<TsYwapOp, TsYwapOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -3034,7 +3034,7 @@ struct TsTwapywapOpState : public TsBinaryState {
 
 class TsTwapywapOp : public TsBinaryOp<TsTwapywapOp, TsTwapywapOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -3144,7 +3144,7 @@ struct InTsEmaOpState : public BaseState {
 
 class InTsEmaOp : public TsUnaryOp<InTsEmaOp, InTsEmaOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
 
@@ -3234,7 +3234,7 @@ struct InTsMeanState : public TsUnaryState {
 
 class InTsMeanOp : public TsUnaryOp<InTsMeanOp, InTsMeanState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -3307,7 +3307,7 @@ struct InTsStdState : public TsUnaryState {
 
 class InTsStdOp : public TsUnaryOp<InTsStdOp, InTsStdState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *inputs.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -3485,7 +3485,7 @@ public:
                                           std::move(state), window, ratio,
                                           init_args) {}
 
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
@@ -3685,7 +3685,7 @@ public:
                                           std::move(state), window, ratio,
                                           init_args) {}
 
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
@@ -4230,7 +4230,7 @@ struct TsFilterTopRatioOpState : public TsBinaryState {
 class TsFilterTopRatioOp
     : public TsBinaryTwoParamOp<TsFilterTopRatioOp, TsFilterTopRatioOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -4333,7 +4333,7 @@ struct TsFilterBotRatioOpState : public TsBinaryState {
 class TsFilterBotRatioOp
     : public TsBinaryTwoParamOp<TsFilterBotRatioOp, TsFilterBotRatioOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -4406,7 +4406,7 @@ struct TsFilterUpOpState : public TsBinaryState {
 // TsFilterUpOp: Filter X values if Y is bigger than previous window value
 class TsFilterUpOp : public TsBinaryOp<TsFilterUpOp, TsFilterUpOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();
@@ -4466,7 +4466,7 @@ struct TsFilterDownOpState : public TsBinaryState {
 // TsFilterDownOp: Filter X values if Y is smaller than previous window value
 class TsFilterDownOp : public TsBinaryOp<TsFilterDownOp, TsFilterDownOpState> {
 public:
-  inline void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *inputs.GetLeftColumnData();
     const auto &right_output = *inputs.GetRightColumnData();

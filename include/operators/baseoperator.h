@@ -20,6 +20,16 @@
 #include <utility>
 #include <vector>
 
+#ifndef FACTOR_OPERATOR_ALWAYS_INLINE
+#define FACTOR_OPERATOR_ALWAYS_INLINE 0
+#endif
+
+#if FACTOR_OPERATOR_ALWAYS_INLINE && (defined(__GNUC__) || defined(__clang__))
+#define FACTOR_INLINE inline __attribute__((always_inline))
+#else
+#define FACTOR_INLINE inline
+#endif
+
 namespace factor_compute {
 
 // 支持算子类型

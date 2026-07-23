@@ -14,9 +14,9 @@
 
 namespace factor_compute {
 
-template <typename RealOp> class MathUnaryOp : public UnaryOp<RealOp> {
+template <typename RealOp> class StatelessUnaryOp : public UnaryOp<RealOp> {
 public:
-  MathUnaryOp(OperatorPtr child, const OpInitArgs &init_args)
+  StatelessUnaryOp(OperatorPtr child, const OpInitArgs &init_args)
       : UnaryOp<RealOp>(child, init_args) {}
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(std::vector<Arg> args,
@@ -33,10 +33,10 @@ public:
   static std::vector<ArgType> ArgTypes() { return {ArgType::Operator}; }
 };
 
-template <typename RealOp> class MathBinaryOp : public BinaryOp<RealOp> {
+template <typename RealOp> class StatelessBinaryOp : public BinaryOp<RealOp> {
 public:
-  MathBinaryOp(OperatorPtr &left_child, OperatorPtr &right_child,
-               const OpInitArgs &init_args)
+  StatelessBinaryOp(OperatorPtr &left_child, OperatorPtr &right_child,
+                    const OpInitArgs &init_args)
       : BinaryOp<RealOp>(left_child, right_child, init_args) {}
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(std::vector<Arg> args,
@@ -57,10 +57,10 @@ public:
   }
 };
 
-template <typename RealOp> class MathTernaryOp : public TernaryOp<RealOp> {
+template <typename RealOp> class StatelessTernaryOp : public TernaryOp<RealOp> {
 public:
-  MathTernaryOp(OperatorPtr &first_child, OperatorPtr &second_child,
-                OperatorPtr &third_child, const OpInitArgs &init_args)
+  StatelessTernaryOp(OperatorPtr &first_child, OperatorPtr &second_child,
+                     OperatorPtr &third_child, const OpInitArgs &init_args)
       : TernaryOp<RealOp>(first_child, second_child, third_child, init_args) {}
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(std::vector<Arg> args,
@@ -84,11 +84,12 @@ public:
   }
 };
 
-// MathUnaryOneParamOp: MathUnaryOp with one double parameter
-template <typename RealOp> class MathUnaryOneParamOp : public UnaryOp<RealOp> {
+// Stateless unary operator with one double parameter.
+template <typename RealOp>
+class StatelessUnaryDoubleParamOp : public UnaryOp<RealOp> {
 public:
-  MathUnaryOneParamOp(OperatorPtr &child, double param,
-                      const OpInitArgs &init_args)
+  StatelessUnaryDoubleParamOp(OperatorPtr &child, double param,
+                              const OpInitArgs &init_args)
       : UnaryOp<RealOp>(child, init_args), param_(param) {}
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
@@ -112,14 +113,14 @@ private:
   double param_;
 };
 
-class NullOp : public MathUnaryOp<NullOp> {
+class NullOp : public StatelessUnaryOp<NullOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto child_output = input.GetColumnData();
     auto &result = output.GetColumn();
     std::copy(child_output->begin(), child_output->end(), result.begin());
   }
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 
   std::string ToString() const override final {
     return "null(" + GetChild()->ToString() + ")";
@@ -127,16 +128,16 @@ public:
 
 };
 
-class InverseOp : public MathUnaryOp<InverseOp> {
+class InverseOp : public StatelessUnaryOp<InverseOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     xt::xtensor<double, 1> ones = xt::ones_like(child_output);
 
     result = MathUtils::safe_divide(ones, child_output);
   }
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 
   std::string ToString() const override final {
     return "inverse(" + GetChild()->ToString() + ")";
@@ -144,9 +145,9 @@ public:
 
 };
 
-class PositiveOp : public MathUnaryOp<PositiveOp> {
+class PositiveOp : public StatelessUnaryOp<PositiveOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
 
@@ -162,7 +163,7 @@ public:
   }
 
 public:
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 
   std::string ToString() const override final {
     return "positive(" + GetChild()->ToString() + ")";
@@ -170,9 +171,9 @@ public:
 
 };
 
-class NegativeOp : public MathUnaryOp<NegativeOp> {
+class NegativeOp : public StatelessUnaryOp<NegativeOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
 
@@ -193,12 +194,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class ReluOp : public MathUnaryOp<ReluOp> {
+class ReluOp : public StatelessUnaryOp<ReluOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     for (size_t i = 0; i < child_output.size(); ++i) {
@@ -218,12 +219,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class IfOp : public MathTernaryOp<IfOp> {
+class IfOp : public StatelessTernaryOp<IfOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &first_output = *input.GetColumnData(0);
     const auto &second_output = *input.GetColumnData(1);
     const auto &third_output = *input.GetColumnData(2);
@@ -248,12 +249,12 @@ public:
   }
 
 
-  using MathTernaryOp::MathTernaryOp;
+  using StatelessTernaryOp::StatelessTernaryOp;
 };
 
-class AbsOp : public MathUnaryOp<AbsOp> {
+class AbsOp : public StatelessUnaryOp<AbsOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = xt::abs(child_output);
@@ -264,12 +265,12 @@ public:
     return "abs(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class Log1pOp : public MathUnaryOp<Log1pOp> {
+class Log1pOp : public StatelessUnaryOp<Log1pOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = xt::log1p(child_output);
@@ -281,12 +282,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class Power2Op : public MathUnaryOp<Power2Op> {
+class Power2Op : public StatelessUnaryOp<Power2Op> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = xt::pow<2>(child_output);
@@ -298,12 +299,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class Power3Op : public MathUnaryOp<Power3Op> {
+class Power3Op : public StatelessUnaryOp<Power3Op> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = xt::pow<3>(child_output);
@@ -315,12 +316,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class Power4Op : public MathUnaryOp<Power4Op> {
+class Power4Op : public StatelessUnaryOp<Power4Op> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = xt::pow<4>(child_output);
@@ -332,12 +333,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class SqrtOp : public MathUnaryOp<SqrtOp> {
+class SqrtOp : public StatelessUnaryOp<SqrtOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = xt::sqrt(child_output);
@@ -348,12 +349,12 @@ public:
     return "sqrt(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class Expm1Op : public MathUnaryOp<Expm1Op> {
+class Expm1Op : public StatelessUnaryOp<Expm1Op> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = xt::expm1(child_output);
@@ -365,12 +366,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class MinusOp : public MathUnaryOp<MinusOp> {
+class MinusOp : public StatelessUnaryOp<MinusOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = -child_output;
@@ -381,12 +382,12 @@ public:
     return "minus(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsRankOp : public MathUnaryOp<CsRankOp> {
+class CsRankOp : public StatelessUnaryOp<CsRankOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     double exp = 1.0;
@@ -399,12 +400,12 @@ public:
     return "cs_rank(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsZscoreOp : public MathUnaryOp<CsZscoreOp> {
+class CsZscoreOp : public StatelessUnaryOp<CsZscoreOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = child_output;
@@ -416,12 +417,12 @@ public:
     return "cs_zscore(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsDemeanOp : public MathUnaryOp<CsDemeanOp> {
+class CsDemeanOp : public StatelessUnaryOp<CsDemeanOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
 
@@ -453,12 +454,12 @@ public:
     return "cs_demean(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsMeanOp : public MathUnaryOp<CsMeanOp> {
+class CsMeanOp : public StatelessUnaryOp<CsMeanOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     // Calculate mean manually without using xt::nanmean
@@ -492,12 +493,12 @@ public:
     return "cs_mean(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsStdOp : public MathUnaryOp<CsStdOp> {
+class CsStdOp : public StatelessUnaryOp<CsStdOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
 
@@ -544,12 +545,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsSumOp : public MathUnaryOp<CsSumOp> {
+class CsSumOp : public StatelessUnaryOp<CsSumOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
 
@@ -579,12 +580,12 @@ public:
     return "cs_sum(" + GetChild()->ToString() + ")";
   }
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsMinMaxOp : public MathUnaryOp<CsMinMaxOp> {
+class CsMinMaxOp : public StatelessUnaryOp<CsMinMaxOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
 
@@ -631,12 +632,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsWinsorizeOp : public MathUnaryOneParamOp<CsWinsorizeOp> {
+class CsWinsorizeOp : public StatelessUnaryDoubleParamOp<CsWinsorizeOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto &child_output = *input.GetColumnData();
     auto &result = output.GetColumn();
     result = MathUtils::winsorize(child_output, GetParam());
@@ -649,12 +650,12 @@ public:
   }
 
 
-  using MathUnaryOneParamOp::MathUnaryOneParamOp;
+  using StatelessUnaryDoubleParamOp::StatelessUnaryDoubleParamOp;
 };
 
-class GreaterOp : public MathBinaryOp<GreaterOp> {
+class GreaterOp : public StatelessBinaryOp<GreaterOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
@@ -668,12 +669,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class LessOp : public MathBinaryOp<LessOp> {
+class LessOp : public StatelessBinaryOp<LessOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
@@ -687,12 +688,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class AddOp : public MathBinaryOp<AddOp> {
+class AddOp : public StatelessBinaryOp<AddOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
@@ -706,12 +707,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class SubtractOp : public MathBinaryOp<SubtractOp> {
+class SubtractOp : public StatelessBinaryOp<SubtractOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
@@ -725,12 +726,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class MultiplyOp : public MathBinaryOp<MultiplyOp> {
+class MultiplyOp : public StatelessBinaryOp<MultiplyOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
@@ -744,12 +745,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class DivideOp : public MathBinaryOp<DivideOp> {
+class DivideOp : public StatelessBinaryOp<DivideOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
@@ -763,12 +764,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class ImbalanceOp : public MathBinaryOp<ImbalanceOp> {
+class ImbalanceOp : public StatelessBinaryOp<ImbalanceOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &left_output = *input.GetLeftColumnData();
     const auto &right_output = *input.GetRightColumnData();
@@ -784,12 +785,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsOLSResOp : public MathBinaryOp<CsOLSResOp> {
+class CsOLSResOp : public StatelessBinaryOp<CsOLSResOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x = *input.GetLeftColumnData();
     const auto &y = *input.GetRightColumnData();
@@ -858,12 +859,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsGroupDemeanOp : public MathBinaryOp<CsGroupDemeanOp> {
+class CsGroupDemeanOp : public StatelessBinaryOp<CsGroupDemeanOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
@@ -914,12 +915,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsGroupRankOp : public MathBinaryOp<CsGroupRankOp> {
+class CsGroupRankOp : public StatelessBinaryOp<CsGroupRankOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
@@ -977,12 +978,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsGroupMinMaxOp : public MathBinaryOp<CsGroupMinMaxOp> {
+class CsGroupMinMaxOp : public StatelessBinaryOp<CsGroupMinMaxOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
@@ -1049,12 +1050,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsGroupZscoreOp : public MathBinaryOp<CsGroupZscoreOp> {
+class CsGroupZscoreOp : public StatelessBinaryOp<CsGroupZscoreOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
@@ -1126,12 +1127,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsGroupMeanOp : public MathBinaryOp<CsGroupMeanOp> {
+class CsGroupMeanOp : public StatelessBinaryOp<CsGroupMeanOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
@@ -1183,12 +1184,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsGroupSumOp : public MathBinaryOp<CsGroupSumOp> {
+class CsGroupSumOp : public StatelessBinaryOp<CsGroupSumOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
@@ -1240,12 +1241,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsGroupStdOp : public MathBinaryOp<CsGroupStdOp> {
+class CsGroupStdOp : public StatelessBinaryOp<CsGroupStdOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &group_output = *input.GetRightColumnData();
@@ -1310,12 +1311,12 @@ public:
   }
 
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class CsMaskOp : public MathBinaryOp<CsMaskOp> {
+class CsMaskOp : public StatelessBinaryOp<CsMaskOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &x_output = *input.GetLeftColumnData();
     const auto &mask_output = *input.GetRightColumnData();
@@ -1340,12 +1341,12 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  using MathBinaryOp::MathBinaryOp;
+  using StatelessBinaryOp::StatelessBinaryOp;
 };
 
-class Symlog1pOp : public MathUnaryOp<Symlog1pOp> {
+class Symlog1pOp : public StatelessUnaryOp<Symlog1pOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
 
@@ -1373,12 +1374,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class SignOp : public MathUnaryOp<SignOp> {
+class SignOp : public StatelessUnaryOp<SignOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
 
@@ -1401,12 +1402,12 @@ public:
   }
 
 
-  using MathUnaryOp::MathUnaryOp;
+  using StatelessUnaryOp::StatelessUnaryOp;
 };
 
-class CsQuantilizeOp : public MathUnaryOneParamOp<CsQuantilizeOp> {
+class CsQuantilizeOp : public StatelessUnaryDoubleParamOp<CsQuantilizeOp> {
 public:
-  inline void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     auto &result = output.GetColumn();
     const auto &child_output = *input.GetColumnData();
 
@@ -1455,7 +1456,7 @@ public:
   }
 
 
-  using MathUnaryOneParamOp::MathUnaryOneParamOp;
+  using StatelessUnaryDoubleParamOp::StatelessUnaryDoubleParamOp;
 };
 
 // combined operator
