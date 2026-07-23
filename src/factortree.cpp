@@ -491,8 +491,6 @@ void FactorTree::Build(const std::string &expression,
     execution_nodes_.push_back(op);
   };
   visit(root_);
-  input_bindings_.clear();
-  output_bindings_.clear();
   built_ = true;
   input_set_ = false;
   output_set_ = false;
@@ -520,24 +518,10 @@ void FactorTree::SetInput(Input input) {
     }
   }
 
-  std::vector<std::vector<InputBinding>> input_bindings(init_args_->batch_size);
-  for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
-    const size_t offset = batch * init_args_->stock_num;
-    auto &bindings = input_bindings[batch];
-    bindings.reserve(fields_.size());
-    for (size_t field = 0; field < fields_.size(); ++field) {
-      if (input_operators_[field] == nullptr) {
-        continue;
-      }
-      bindings.push_back(
-          {input_operators_[field].get(),
-           columns[field].subspan(offset, init_args_->stock_num)});
+  for (size_t field = 0; field < fields_.size(); ++field) {
+    if (input_operators_[field] != nullptr) {
+      input_operators_[field]->BindInput(columns[field]);
     }
-  }
-
-  input_bindings_ = std::move(input_bindings);
-  for (const InputBinding &binding : input_bindings_.front()) {
-    binding.op->BindInput(binding.source);
   }
   input_set_ = true;
 }
@@ -557,16 +541,7 @@ void FactorTree::SetOutput(Output output) {
         "output size must equal batch_size * stock_num");
   }
 
-  std::vector<Column> output_bindings;
-  output_bindings.reserve(init_args_->batch_size);
-  for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
-    const size_t offset = batch * init_args_->stock_num;
-    output_bindings.push_back(
-        output.GetValues().subspan(offset, init_args_->stock_num));
-  }
-
-  output_bindings_ = std::move(output_bindings);
-  root_->BindOutput(output_bindings_.front());
+  root_->BindOutput(output.GetValues());
   output_set_ = true;
 }
 
@@ -577,20 +552,6 @@ void FactorTree::Execute() {
 
   for (const OperatorPtr &node : execution_nodes_) {
     node->Execute();
-  }
-}
-
-void FactorTree::BatchExecute() {
-  assert(built_);
-  assert(input_set_);
-  assert(output_set_);
-
-  for (size_t batch = 0; batch < init_args_->batch_size; ++batch) {
-    root_->BindOutput(output_bindings_[batch]);
-    for (const InputBinding &binding : input_bindings_[batch]) {
-      binding.op->BindInput(binding.source);
-    }
-    Execute();
   }
 }
 

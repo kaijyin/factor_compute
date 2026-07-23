@@ -37,7 +37,7 @@ xt::xtensor<double, 1> ExecuteTree(factor_tree::FactorTree &tree,
   std::vector<double> output(tree.GetOutputSize());
   tree.SetInput(factor_tree::Input(std::move(columns)));
   tree.SetOutput(factor_tree::Output(std::span<double>(output)));
-  tree.BatchExecute();
+  tree.Execute();
 
   xt::xtensor<double, 1> result =
       xt::xtensor<double, 1>::from_shape({output.size()});

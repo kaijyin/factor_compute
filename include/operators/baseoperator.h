@@ -295,7 +295,7 @@ public:
   virtual ~BaseOperator() = default;
 
   explicit BaseOperator(const OpInitArgs &init_args)
-      : op_config_(init_args), buffer_(Nstock()), output_(buffer_.Get()) {}
+      : op_config_(init_args), buffer_(OutputSize()), output_(buffer_.Get()) {}
 
   virtual void Execute() = 0;
 
@@ -307,18 +307,20 @@ public:
   }
 
   virtual void BindOutput(Column output) {
-    if (output.size() != Nstock()) {
+    if (output.size() != OutputSize()) {
       throw std::invalid_argument("operator output size mismatch");
     }
     output_ = output;
   }
 
   void ResizeOutputBuffer(size_t stock_num) {
-    buffer_.Resize(stock_num);
+    buffer_.Resize(stock_num * BatchSize());
     output_ = buffer_.Get();
   }
 
   inline size_t Nstock() const { return op_config_.config->nstock; }
+  inline size_t BatchSize() const { return op_config_.config->batch_size; }
+  inline size_t OutputSize() const { return Nstock() * BatchSize(); }
   inline size_t BatchPerDay() const { return op_config_.config->batch_per_day; }
 
   inline const OpInitArgs &GetOpInitArgs() const { return op_config_; }
@@ -415,10 +417,14 @@ public:
   }
 
   void Execute() override final {
-    OpInput input(child_->GetOpResult());
-    OpOutput output(GetOpResultBuffer());
-
-    static_cast<RealOp *>(this)->Update(input, output);
+    const ConstColumn child_result = child_->GetOpResult();
+    const Column result = GetOpResultBuffer();
+    for (size_t batch = 0; batch < BatchSize(); ++batch) {
+      const size_t offset = batch * Nstock();
+      OpInput input(child_result.subspan(offset, Nstock()));
+      OpOutput output(result.subspan(offset, Nstock()));
+      static_cast<RealOp *>(this)->Update(input, output);
+    }
   };
 
 private:
@@ -482,12 +488,16 @@ public:
   }
 
   void Execute() override final {
-    OpInput input(left_child_->GetOpResult(), right_child_->GetOpResult());
-    OpOutput output(GetOpResultBuffer());
-    //   有输入的Op需要实现这个接口
-    //   即除data,constant,combined op外的所有算子都需要实现这个接口
-
-    static_cast<RealOp *>(this)->Update(input, output);
+    const ConstColumn left_result = left_child_->GetOpResult();
+    const ConstColumn right_result = right_child_->GetOpResult();
+    const Column result = GetOpResultBuffer();
+    for (size_t batch = 0; batch < BatchSize(); ++batch) {
+      const size_t offset = batch * Nstock();
+      OpInput input(left_result.subspan(offset, Nstock()),
+                    right_result.subspan(offset, Nstock()));
+      OpOutput output(result.subspan(offset, Nstock()));
+      static_cast<RealOp *>(this)->Update(input, output);
+    }
   };
 
 private:
@@ -560,13 +570,18 @@ public:
   }
 
   void Execute() override final {
-    OpInput input(first_child_->GetOpResult(), second_child_->GetOpResult(),
-                  third_child_->GetOpResult());
-    OpOutput output(GetOpResultBuffer());
-    //   有输入的Op需要实现这个接口
-    //   即除data,constant,combined op外的所有算子都需要实现这个接口
-
-    static_cast<RealOp *>(this)->Update(input, output);
+    const ConstColumn first_result = first_child_->GetOpResult();
+    const ConstColumn second_result = second_child_->GetOpResult();
+    const ConstColumn third_result = third_child_->GetOpResult();
+    const Column result = GetOpResultBuffer();
+    for (size_t batch = 0; batch < BatchSize(); ++batch) {
+      const size_t offset = batch * Nstock();
+      OpInput input(first_result.subspan(offset, Nstock()),
+                    second_result.subspan(offset, Nstock()),
+                    third_result.subspan(offset, Nstock()));
+      OpOutput output(result.subspan(offset, Nstock()));
+      static_cast<RealOp *>(this)->Update(input, output);
+    }
   };
 
 private:

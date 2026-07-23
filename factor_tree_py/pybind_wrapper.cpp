@@ -85,7 +85,7 @@ PYBIND11_MODULE(factor_tree_py, m) {
             self.SetOutput(Output(
                 std::span<double>(static_cast<double *>(output_info.ptr),
                                   static_cast<size_t>(output_info.size))));
-            self.BatchExecute();
+            self.Execute();
             return output;
           },
           py::arg("input_columns"),

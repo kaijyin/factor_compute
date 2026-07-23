@@ -47,12 +47,12 @@ TEST(SpanApiTest, UsesBuildFieldOrder) {
   tree.SetInput(
       Input({std::span<const double>(close), std::span<const double>(open)}));
   tree.SetOutput(Output(std::span<double>(result)));
-  tree.BatchExecute();
+  tree.Execute();
 
   EXPECT_EQ(result, (std::vector<double>{11.0, 22.0, 33.0, 44.0, 55.0, 66.0}));
 }
 
-TEST(SpanApiTest, ExecuteProcessesOnlyOneBatch) {
+TEST(SpanApiTest, ExecuteProcessesAllBatches) {
   InitArgs args(2, 2, 1);
   FactorTree tree(args);
   tree.Build("@open + 1", {"open"});
@@ -64,7 +64,7 @@ TEST(SpanApiTest, ExecuteProcessesOnlyOneBatch) {
   tree.SetOutput(Output(std::span<double>(result)));
   tree.Execute();
 
-  EXPECT_EQ(result, (std::vector<double>{2.0, 3.0, -1.0, -1.0}));
+  EXPECT_EQ(result, (std::vector<double>{2.0, 3.0, 11.0, 21.0}));
 }
 
 TEST(SpanApiTest, AdvancesStateForEachBatch) {
@@ -79,7 +79,7 @@ TEST(SpanApiTest, AdvancesStateForEachBatch) {
 
   tree.SetInput(Input({std::span<const double>(open)}));
   tree.SetOutput(Output(std::span<double>(result)));
-  tree.BatchExecute();
+  tree.Execute();
 
   EXPECT_TRUE(std::isnan(result[0]));
   EXPECT_TRUE(std::isnan(result[1]));
@@ -87,6 +87,57 @@ TEST(SpanApiTest, AdvancesStateForEachBatch) {
   EXPECT_DOUBLE_EQ(result[3], 3.0);
   EXPECT_DOUBLE_EQ(result[4], 5.0);
   EXPECT_DOUBLE_EQ(result[5], 7.0);
+}
+
+TEST(SpanApiTest, KeepsCrossSectionsSeparatedAcrossBatches) {
+  InitArgs args(2, 2, 1);
+  FactorTree tree(args);
+  tree.Build("cs_demean(@open)", {"open"});
+
+  std::vector<double> open = {1.0, 3.0, 10.0, 14.0};
+  std::vector<double> result(4, 0.0);
+
+  tree.SetInput(Input({std::span<const double>(open)}));
+  tree.SetOutput(Output(std::span<double>(result)));
+  tree.Execute();
+
+  EXPECT_EQ(result, (std::vector<double>{-1.0, 1.0, -2.0, 2.0}));
+}
+
+TEST(SpanApiTest, ExecutesTernaryOperatorForEveryBatch) {
+  InitArgs args(2, 2, 1);
+  FactorTree tree(args);
+  tree.Build("if(@condition,@left,@right)", {"condition", "left", "right"});
+
+  std::vector<double> condition = {1.0, -1.0, -1.0, 1.0};
+  std::vector<double> left = {10.0, 20.0, 30.0, 40.0};
+  std::vector<double> right = {100.0, 200.0, 300.0, 400.0};
+  std::vector<double> result(4, 0.0);
+
+  tree.SetInput(
+      Input({std::span<const double>(condition), std::span<const double>(left),
+             std::span<const double>(right)}));
+  tree.SetOutput(Output(std::span<double>(result)));
+  tree.Execute();
+
+  EXPECT_EQ(result, (std::vector<double>{10.0, 200.0, 300.0, 40.0}));
+}
+
+TEST(SpanApiTest, PreservesNestedStatefulOperatorOrder) {
+  InitArgs args(1, 3, 1);
+  FactorTree tree(args);
+  tree.Build("ts_diff(ts_diff(@open,1),1)", {"open"});
+
+  std::vector<double> open = {1.0, 3.0, 8.0};
+  std::vector<double> result(3, 0.0);
+
+  tree.SetInput(Input({std::span<const double>(open)}));
+  tree.SetOutput(Output(std::span<double>(result)));
+  tree.Execute();
+
+  EXPECT_TRUE(std::isnan(result[0]));
+  EXPECT_TRUE(std::isnan(result[1]));
+  EXPECT_DOUBLE_EQ(result[2], 3.0);
 }
 
 TEST(SpanApiTest, ValidatesInputAndOutputSizes) {

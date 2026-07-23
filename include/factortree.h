@@ -59,7 +59,6 @@ public:
   void SetInput(Input input);
   void SetOutput(Output output);
   void Execute();
-  void BatchExecute();
 
   std::string ToString() const { return root_->ToString(); }
 
@@ -99,11 +98,6 @@ public:
   static ParsedExpression ParseExpression(const std::string &expression);
 
 private:
-  struct InputBinding {
-    BaseOperator *op;
-    ConstColumn source;
-  };
-
   std::string expression_;
   OperatorPtr root_;
   OpExprMap expr_map_;
@@ -111,8 +105,6 @@ private:
   std::vector<std::string> fields_;
   std::vector<OperatorPtr> input_operators_;
   std::vector<OperatorPtr> execution_nodes_;
-  std::vector<std::vector<InputBinding>> input_bindings_;
-  std::vector<Column> output_bindings_;
   bool built_ = false;
   bool input_set_ = false;
   bool output_set_ = false;
