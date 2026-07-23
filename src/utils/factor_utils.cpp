@@ -373,13 +373,12 @@ ExpandExpression(const std::string &expression,
 
 std::pair<OperatorPtr, OpExprMap>
 FromExpression(const std::string &expression, InitArgsPtr config,
-               OperatorId &next_op_id, const OpExprMap &reusable_op_map) {
+               const OpExprMap &reusable_op_map) {
   OpExprMap expression_map = reusable_op_map;
   try {
     const std::vector<std::string> tokens = SplitExpression(expression);
     std::function<OperatorPtr(const std::vector<std::string> &, int &)>
         recursive = [&recursive, config = std::move(config), &expression_map,
-                     &next_op_id,
                      &reusable_op_map](const std::vector<std::string> &values,
                                        int &index) -> OperatorPtr {
       if (index < 0 || static_cast<size_t>(index) >= values.size()) {
@@ -413,12 +412,12 @@ FromExpression(const std::string &expression, InitArgsPtr config,
         }
       }
 
-      OpInitArgs init_args{.op_id = next_op_id++, .config = config};
+      OpInitArgs init_args{.config = config};
       OperatorPtr op =
           OperatorHelper::Create(arguments, init_args, operator_type);
       const std::string normalized_expression = op->ToString();
       if (op->IsCombinedOp()) {
-        op->BuildFromExpression(FromExpression, next_op_id);
+        op->BuildFromExpression(FromExpression);
       }
 
       const auto existing = expression_map.find(normalized_expression);

@@ -37,9 +37,8 @@ void FactorTree::Build(const std::string &expression,
 
   const std::string converted_expression =
       FactorUtils::NormalizeExpression(expression);
-  OperatorId next_op_id = 0;
   auto [root, expression_map] = FactorUtils::FromExpression(
-      converted_expression, init_args_, next_op_id, OpExprMap());
+      converted_expression, init_args_, OpExprMap());
 
   const std::unordered_set<std::string> field_names(fields.begin(),
                                                     fields.end());
@@ -146,12 +145,10 @@ void FactorTree::LoadCheckpoint(const std::string &filename) {
 }
 
 ParsedExpression FactorTree::ParseExpression(const std::string &expression) {
-  OperatorId next_op_id = 0;
   const std::string normalized_expression =
       FactorUtils::NormalizeExpression(expression);
   auto [root, expression_map] = FactorUtils::FromExpression(
-      normalized_expression, std::make_shared<InitArgs>(1), next_op_id,
-      OpExprMap());
+      normalized_expression, std::make_shared<InitArgs>(1), OpExprMap());
   return ParsedExpression{
       .normalized_expression = root->ToString(),
       .fields = FactorUtils::ExtractInputFields(root->ToString()),

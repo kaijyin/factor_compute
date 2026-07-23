@@ -154,7 +154,6 @@ enum class ArgType : int {
 };
 
 class BaseOperator;
-using OperatorId = size_t;
 
 using Column = std::span<double>;
 using ConstColumn = std::span<const double>;
@@ -167,7 +166,6 @@ using ConstColumnView = decltype(xt::adapt(std::declval<const double *>(),
 using OperatorPtr = std::shared_ptr<BaseOperator>;
 
 using OpExprMap = std::unordered_map<std::string, OperatorPtr>;
-using OpIdMap = std::unordered_map<OperatorId, OperatorPtr>;
 
 class OpOutput {
 public:
@@ -284,7 +282,6 @@ struct InitArgs {
 using InitArgsPtr = std::shared_ptr<InitArgs>;
 
 struct OpInitArgs {
-  OperatorId op_id;
   InitArgsPtr config;
 };
 
@@ -326,11 +323,6 @@ public:
 
   inline const InitArgsPtr &GetInitArgs() const { return op_config_.config; }
 
-  inline const OperatorId &GetOperatorId() const { return op_config_.op_id; }
-
-  //   change op_id, for combined op
-  inline void SetOperatorId(OperatorId op_id) { op_config_.op_id = op_id; }
-
   inline virtual OperatorType GetType() const = 0;
 
   // Appends the operators this node depends on. The default is a leaf node.
@@ -344,9 +336,7 @@ public:
   //   ExpOp需要实现这个接口
   inline virtual void BuildFromExpression(
       const std::function<std::pair<OperatorPtr, OpExprMap>(
-          const std::string &, InitArgsPtr, OperatorId &, const OpExprMap &)>
-          &build,
-      OperatorId &next_op_id) {}
+          const std::string &, InitArgsPtr, const OpExprMap &)> &build) {}
 
   inline virtual std::string ToString() const = 0;
 
@@ -757,12 +747,10 @@ public:
 
   virtual void BuildFromExpression(
       const std::function<std::pair<OperatorPtr, OpExprMap>(
-          const std::string &, InitArgsPtr, OperatorId &, const OpExprMap &)>
-          &build,
-      OperatorId &next_op_id) override final {
+          const std::string &, InitArgsPtr, const OpExprMap &)> &build)
+      override final {
     CombOpInit();
-    auto [root, expr_map] =
-        build(expression_, GetInitArgs(), next_op_id, child_);
+    auto [root, expr_map] = build(expression_, GetInitArgs(), child_);
     real_operator_ = root;
     BindResult(real_operator_->GetOpResult());
   }

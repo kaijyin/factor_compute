@@ -28,7 +28,7 @@ ExpandExpression(const std::string &expression,
 // operators.
 std::pair<OperatorPtr, OpExprMap>
 FromExpression(const std::string &expression, InitArgsPtr config,
-               OperatorId &next_op_id, const OpExprMap &reusable_op_map);
+               const OpExprMap &reusable_op_map);
 
 std::vector<OperatorPtr>
 CollectExecutionNodes(const std::vector<OperatorPtr> &roots);

@@ -49,7 +49,6 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
   roots.reserve(factor_expressions.size());
   normalized_expressions.reserve(factor_expressions.size());
 
-  OperatorId next_op_id = 0;
   for (const std::string &factor_expression : factor_expressions) {
     if (factor_expression.empty()) {
       throw std::invalid_argument("factor expression must not be empty");
@@ -58,7 +57,7 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
         FactorUtils::ExpandExpression(factor_expression, fields, nicknames);
     const std::string normalized = FactorUtils::NormalizeExpression(expanded);
     auto [root, updated_expression_map] = FactorUtils::FromExpression(
-        normalized, init_args_, next_op_id, expression_map);
+        normalized, init_args_, expression_map);
     const std::string root_expression = root->ToString();
     if (!unique_factor_expressions.insert(root_expression).second) {
       throw std::invalid_argument("duplicate factor expression: " +
