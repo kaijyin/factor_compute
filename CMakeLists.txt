@@ -28,7 +28,8 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-extra -Wno-maybe-uninitialized -Wno
 # Debug 模式选项
 set(CMAKE_CXX_FLAGS_DEBUG "-Og -g")
 # Release 模式选项 启动O3+native优化
-set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -march=native ")
+set(CMAKE_CXX_FLAGS_RELEASE
+    "-O3 -DNDEBUG -march=native -mprefer-vector-width=256")
 
 option(FACTOR_OPERATOR_ALWAYS_INLINE
        "Force operator Update methods to inline into Execute" ON)
