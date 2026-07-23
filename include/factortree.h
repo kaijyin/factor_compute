@@ -10,8 +10,6 @@
 
 namespace factor_tree {
 
-class DataOp;
-
 struct ParsedExpression {
   std::string normalized_expression;
   std::vector<std::string> fields;
@@ -79,25 +77,6 @@ public:
   void SaveCheckpoint(const std::string &filename);
   void LoadCheckpoint(const std::string &filename);
 
-  template <class Archive> void serialize(Archive &ar) {
-    if (!root_) {
-      throw std::runtime_error("FactorTree is not initialized.");
-    }
-    // 必须先按照之前的顺序建树，再expand
-    if constexpr (typename Archive::is_loading()) {
-      size_t checkpoint_nstock = 0;
-      ar(checkpoint_nstock);
-      root_->LoadCheckpoint(ar);
-      //   如果是load操作，则需要检查是否需要扩展股票数量
-      if (checkpoint_nstock < init_args_->stock_num) {
-        root_->ExpandStockNumber(init_args_->stock_num);
-      }
-    } else {
-      ar(init_args_->stock_num);
-      root_->SaveCheckpoint(ar);
-    }
-  }
-
   static ParsedExpression ParseExpression(const std::string &expression);
 
 private:
@@ -106,7 +85,7 @@ private:
   OpExprMap expr_map_;
   InitArgsPtr init_args_;
   std::vector<std::string> fields_;
-  std::vector<std::shared_ptr<DataOp>> input_operators_;
+  std::vector<OperatorPtr> input_operators_;
   std::vector<OperatorPtr> execution_nodes_;
   bool built_ = false;
   bool input_set_ = false;

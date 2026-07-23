@@ -36,7 +36,7 @@ TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
 
   EXPECT_EQ(vwap_output, (std::vector<double>{5.0, 10.0, 10.0, 10.0}));
   EXPECT_EQ(shifted_output, (std::vector<double>{6.0, 11.0, 11.0, 11.0}));
-  EXPECT_EQ(graph.GetExecutionNodes().size(), 5);
+  EXPECT_EQ(graph.GetExecutionNodes().size(), 3);
 }
 
 TEST(FactorGraphTest, RejectsDuplicateFactorExpressions) {
@@ -64,7 +64,7 @@ TEST(FactorGraphTest, ReusesStatefulNicknameAcrossFactors) {
   EXPECT_TRUE(std::isnan(shifted_output[0]));
   EXPECT_DOUBLE_EQ(shifted_output[1], 3.0);
   EXPECT_DOUBLE_EQ(shifted_output[2], 6.0);
-  EXPECT_EQ(graph.GetExecutionNodes().size(), 4);
+  EXPECT_EQ(graph.GetExecutionNodes().size(), 3);
 }
 
 TEST(FactorGraphTest, SupportsNicknamesDependingOnNicknames) {

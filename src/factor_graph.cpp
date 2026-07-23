@@ -78,14 +78,12 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
     }
   }
 
-  std::vector<std::shared_ptr<DataOp>> input_operators;
+  std::vector<OperatorPtr> input_operators;
   input_operators.reserve(fields.size());
   for (const std::string &field : fields) {
     const auto input = expression_map.find("@" + field);
-    input_operators.push_back(
-        input == expression_map.end()
-            ? nullptr
-            : std::static_pointer_cast<DataOp>(input->second));
+    input_operators.push_back(input == expression_map.end() ? nullptr
+                                                            : input->second);
   }
 
   expression_map_ = std::move(expression_map);
@@ -120,7 +118,8 @@ void FactorGraph::SetInput(FactorGraphInput input) {
 
   for (size_t field = 0; field < fields_.size(); ++field) {
     if (input_operators_[field] != nullptr) {
-      input_operators_[field]->SetInput(columns[field]);
+      std::static_pointer_cast<DataOp>(input_operators_[field])
+          ->SetInput(columns[field]);
     }
   }
   input_set_ = true;

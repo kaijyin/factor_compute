@@ -30,9 +30,9 @@ TEST(SpanApiTest, CollectsUniqueNodesInPostOrder) {
     nodes.push_back(node->ToString());
   }
 
-  EXPECT_EQ(nodes, (std::vector<std::string>{
-                       "@open", "@close", "multiply(@close,@open)",
-                       "add(@open,multiply(@close,@open))"}));
+  EXPECT_EQ(nodes,
+            (std::vector<std::string>{"multiply(@close,@open)",
+                                      "add(@open,multiply(@close,@open))"}));
 }
 
 TEST(SpanApiTest, UsesBuildFieldOrder) {

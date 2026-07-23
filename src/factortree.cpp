@@ -58,10 +58,8 @@ void FactorTree::Build(const std::string &expression,
   input_operators_.reserve(fields_.size());
   for (const std::string &field : fields_) {
     const auto input = expr_map_.find("@" + field);
-    input_operators_.push_back(
-        input == expr_map_.end()
-            ? nullptr
-            : std::static_pointer_cast<DataOp>(input->second));
+    input_operators_.push_back(input == expr_map_.end() ? nullptr
+                                                       : input->second);
   }
   execution_nodes_ = FactorUtils::CollectExecutionNodes({root_});
   built_ = true;
@@ -93,7 +91,8 @@ void FactorTree::SetInput(FactorTreeInput input) {
 
   for (size_t field = 0; field < fields_.size(); ++field) {
     if (input_operators_[field] != nullptr) {
-      input_operators_[field]->SetInput(columns[field]);
+      std::static_pointer_cast<DataOp>(input_operators_[field])
+          ->SetInput(columns[field]);
     }
   }
   input_set_ = true;
@@ -123,15 +122,27 @@ void FactorTree::Execute() {
 }
 
 void FactorTree::SaveCheckpoint(const std::string &filename) {
+  if (!root_) {
+    throw std::runtime_error("FactorTree is not initialized.");
+  }
   std::ofstream output(filename, std::ios::binary);
   ::cereal::BinaryOutputArchive archive(output);
-  serialize(archive);
+  archive(init_args_->stock_num);
+  root_->SaveCheckpoint(archive);
 }
 
 void FactorTree::LoadCheckpoint(const std::string &filename) {
+  if (!root_) {
+    throw std::runtime_error("FactorTree is not initialized.");
+  }
   std::ifstream input(filename, std::ios::binary);
   ::cereal::BinaryInputArchive archive(input);
-  serialize(archive);
+  size_t checkpoint_stock_num = 0;
+  archive(checkpoint_stock_num);
+  root_->LoadCheckpoint(archive);
+  if (checkpoint_stock_num < init_args_->stock_num) {
+    root_->ExpandStockNumber(init_args_->stock_num);
+  }
 }
 
 ParsedExpression FactorTree::ParseExpression(const std::string &expression) {

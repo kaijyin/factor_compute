@@ -464,7 +464,9 @@ CollectExecutionNodes(const std::vector<OperatorPtr> &roots) {
     for (const OperatorPtr &child : children) {
       visit(child);
     }
-    execution_nodes.push_back(op);
+    if (!op->IsInputDataOp()) {
+      execution_nodes.push_back(op);
+    }
   };
   for (const OperatorPtr &root : roots) {
     visit(root);

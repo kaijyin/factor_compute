@@ -1,6 +1,6 @@
 #pragma once
 
-#include "factortree.h"
+#include "operators/baseoperator.h"
 
 #include <cstddef>
 #include <map>
@@ -78,7 +78,7 @@ private:
   std::vector<std::string> factor_expressions_;
   std::vector<std::string> normalized_expressions_;
   std::vector<OperatorPtr> roots_;
-  std::vector<std::shared_ptr<DataOp>> input_operators_;
+  std::vector<OperatorPtr> input_operators_;
   std::vector<OperatorPtr> execution_nodes_;
   bool built_ = false;
   bool input_set_ = false;
