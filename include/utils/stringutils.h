@@ -3,7 +3,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
-namespace factor_tree {
+namespace factor_compute {
 namespace StringUtils {
 
 template <typename T, typename = typename std::enable_if<
@@ -16,4 +16,4 @@ std::string ToString(T value) {
 
 } // namespace StringUtils
 
-} // namespace factor_tree
+} // namespace factor_compute

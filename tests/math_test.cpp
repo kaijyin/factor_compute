@@ -6,7 +6,7 @@
 #include <xtensor/xmath.hpp>
 #include <xtensor/xtensor.hpp>
 
-using namespace factor_tree;
+using namespace factor_compute;
 size_t nstock = 20;
 size_t timestamp = 10000;
 size_t num_nan = 1000;

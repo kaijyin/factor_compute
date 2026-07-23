@@ -6,7 +6,7 @@
 
 #include <gtest/gtest.h>
 #include <stdexcept>
-using namespace factor_tree;
+using namespace factor_compute;
 TEST(Basic, BasicAssertions) {
   // Expect two strings not to be equal.
   EXPECT_STRNE("hello", "world");
@@ -466,7 +466,7 @@ TEST(Basic, UnaryOperatorsWithFunction) {
 
   std::vector<std::string> expected = {"close"};
   EXPECT_TRUE(CompareVectors(input_names, expected));
-  std::cout << factor_tree::FactorTree::ParseExpression(expression)
+  std::cout << factor_compute::FactorTree::ParseExpression(expression)
                    .normalized_expression
             << std::endl;
   FactorTree tree(5);

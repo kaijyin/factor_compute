@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace factor_tree::FactorUtils {
+namespace factor_compute::FactorUtils {
 
 void ValidateInitArgs(const InitArgs &init_args);
 void ValidateFields(const std::vector<std::string> &fields);
@@ -33,4 +33,4 @@ FromExpression(const std::string &expression, InitArgsPtr config,
 std::vector<OperatorPtr>
 CollectExecutionNodes(const std::vector<OperatorPtr> &roots);
 
-} // namespace factor_tree::FactorUtils
+} // namespace factor_compute::FactorUtils

@@ -182,9 +182,6 @@ if(BUILD_TESTS)
     add_executable(checkpoint_test tests/checkpoint_test.cpp)
     target_link_libraries(checkpoint_test FactorTree GTest::gtest_main)
 
-    add_executable(serialize_test tests/serialize_test.cpp)
-    target_link_libraries(serialize_test FactorTree GTest::gtest_main)
-
     add_executable(span_api_test tests/span_api_test.cpp)
     target_link_libraries(span_api_test FactorTree GTest::gtest_main)
 

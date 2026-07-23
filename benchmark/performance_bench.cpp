@@ -17,12 +17,12 @@
 namespace {
 
 using Clock = std::chrono::steady_clock;
-using factor_tree::FactorTree;
-using factor_tree::FactorTreeInput;
-using factor_tree::FactorTreeOutput;
-using factor_tree::InitArgs;
-using factor_tree::OperatorPtr;
-using factor_tree::OperatorType;
+using factor_compute::FactorTree;
+using factor_compute::FactorTreeInput;
+using factor_compute::FactorTreeOutput;
+using factor_compute::InitArgs;
+using factor_compute::OperatorPtr;
+using factor_compute::OperatorType;
 
 constexpr size_t kColumnGuardElements = 64;
 
@@ -108,7 +108,7 @@ std::string AppendAdds(size_t count, std::string expression) {
 
 TreeCase MakeTreeCase(std::string name, std::string expression,
                       size_t operator_count) {
-  const factor_tree::ParsedExpression parsed =
+  const factor_compute::ParsedExpression parsed =
       FactorTree::ParseExpression(expression);
   return {std::move(name), std::move(expression), parsed.fields,
           operator_count};

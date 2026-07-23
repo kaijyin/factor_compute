@@ -16,7 +16,7 @@
 
 #include <gtest/gtest.h>
 
-using namespace factor_tree;
+using namespace factor_compute;
 // 基本功能测试 - 空树
 TEST(RankRedBlackTreeTest, EmptyTree) {
   RankRedBlackTree tree;

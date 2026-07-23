@@ -106,7 +106,7 @@ inline void expand_tensor(xt::xtensor<T, N> &tensor, size_t new_size,
   }
 }
 
-namespace factor_tree {
+namespace factor_compute {
 
 class RingBuffer {
 public:
@@ -186,4 +186,4 @@ private:
   size_t buffer_size_;
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

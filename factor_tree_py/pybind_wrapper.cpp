@@ -9,7 +9,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
-namespace factor_tree {
+namespace factor_compute {
 namespace py = pybind11;
 
 PYBIND11_MODULE(factor_tree_py, m) {
@@ -101,4 +101,4 @@ PYBIND11_MODULE(factor_tree_py, m) {
       .def("load_checkpoint", &FactorTree::LoadCheckpoint, py::arg("filename"),
            "Load state from a checkpoint file");
 }
-} // namespace factor_tree
+} // namespace factor_compute

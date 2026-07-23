@@ -5,7 +5,7 @@
 #include <span>
 #include <utility>
 
-namespace factor_tree {
+namespace factor_compute {
 
 class Buffer {
 public:
@@ -61,4 +61,4 @@ private:
   size_t size_ = 0;
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

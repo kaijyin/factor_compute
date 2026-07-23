@@ -14,7 +14,7 @@
 
 #include <gtest/gtest.h>
 
-using namespace factor_tree;
+using namespace factor_compute;
 size_t nstock = 5;
 size_t timestamp = 1000;
 size_t window = 30;

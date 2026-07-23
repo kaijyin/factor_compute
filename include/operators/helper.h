@@ -7,7 +7,7 @@
 #include "ts_op.h"
 #include <cctype>
 
-namespace factor_tree {
+namespace factor_compute {
 
 namespace {
 bool IsNumber(const std::string &str) {
@@ -207,4 +207,4 @@ public:
     return it->second;
   }
 };
-} // namespace factor_tree
+} // namespace factor_compute

@@ -71,19 +71,19 @@ python demo.py
 #include <span>
 #include <vector>
 
-factor_tree::InitArgs args(3, 2, 1);
-factor_tree::FactorTree tree(args);
+factor_compute::InitArgs args(3, 2, 1);
+factor_compute::FactorTree tree(args);
 tree.Build("@open + @close", {"open", "close"});
 
 std::vector<double> open = {1, 2, 3, 4, 5, 6};
 std::vector<double> close = {10, 20, 30, 40, 50, 60};
 std::vector<double> result(6);
 
-tree.SetInput(factor_tree::FactorTreeInput({
+tree.SetInput(factor_compute::FactorTreeInput({
     std::span<const double>(open),
     std::span<const double>(close),
 }));
-tree.SetOutput(factor_tree::FactorTreeOutput(std::span<double>(result)));
+tree.SetOutput(factor_compute::FactorTreeOutput(std::span<double>(result)));
 tree.Execute();
 ```
 
@@ -99,7 +99,7 @@ tree.Execute();
 ```cpp
 #include "factor_tree/factor_graph.h"
 
-factor_tree::FactorGraph graph(args);
+factor_compute::FactorGraph graph(args);
 graph.Build(
     {"amount", "volume"},
     {"ts_mean(vwap,5)", "ts_std(vwap,10)"},

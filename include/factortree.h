@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 
 struct ParsedExpression {
   std::string normalized_expression;
@@ -92,4 +92,4 @@ private:
   bool output_set_ = false;
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

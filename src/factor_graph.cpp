@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 namespace {
 
 size_t CheckedMultiply(size_t left, size_t right,
@@ -230,4 +230,4 @@ size_t FactorGraph::GetOutputColumnSize() const {
                          "batch_size * stock_num");
 }
 
-} // namespace factor_tree
+} // namespace factor_compute

@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <utility>
 
-namespace factor_tree {
+namespace factor_compute {
 /**
  * @brief 实现一个用于计算排名的红黑树
  *
@@ -520,4 +520,4 @@ public:
   bool empty() const { return root_ == nil_; }
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

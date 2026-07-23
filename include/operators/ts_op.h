@@ -31,7 +31,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 struct TsUnaryState : public BaseState {
   RingBuffer buffer;
   TsUnaryState(int window, size_t nstock) : buffer(window, nstock) {}
@@ -5197,4 +5197,4 @@ public:
   OperatorType GetType() const override { return OperatorType::TsBotkRawSkew; }
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

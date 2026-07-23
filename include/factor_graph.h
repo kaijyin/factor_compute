@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 
 // Non-owning field columns. Column order must match the fields passed to
 // FactorGraph::Build().
@@ -85,4 +85,4 @@ private:
   bool output_set_ = false;
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 
 struct AdOpState : public BaseState {
   RingBuffer buffer;
@@ -182,4 +182,4 @@ public:
   OperatorType GetType() const override final { return OperatorType::AdSum; }
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

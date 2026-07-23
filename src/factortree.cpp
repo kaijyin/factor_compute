@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 
 FactorTree::FactorTree(const InitArgs &init_args)
     : root_(nullptr), init_args_(std::make_shared<InitArgs>(init_args)) {
@@ -158,4 +158,4 @@ ParsedExpression FactorTree::ParseExpression(const std::string &expression) {
   };
 }
 
-} // namespace factor_tree
+} // namespace factor_compute

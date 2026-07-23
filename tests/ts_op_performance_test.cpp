@@ -12,7 +12,7 @@
 
 #include <gtest/gtest.h>
 
-using namespace factor_tree;
+using namespace factor_compute;
 
 size_t nstock = 3000;
 size_t timestamp = 3000;

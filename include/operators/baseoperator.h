@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 
 // 支持算子类型
 enum class OperatorType : int {
@@ -916,4 +916,4 @@ private:
   int param_;
 };
 
-} // namespace factor_tree
+} // namespace factor_compute

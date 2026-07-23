@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace factor_tree::FactorUtils {
+namespace factor_compute::FactorUtils {
 namespace {
 
 bool IsIdentifierStart(char value) {
@@ -474,4 +474,4 @@ CollectExecutionNodes(const std::vector<OperatorPtr> &roots) {
   return execution_nodes;
 }
 
-} // namespace factor_tree::FactorUtils
+} // namespace factor_compute::FactorUtils

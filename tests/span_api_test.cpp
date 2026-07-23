@@ -8,7 +8,7 @@
 
 #include <gtest/gtest.h>
 
-namespace factor_tree {
+namespace factor_compute {
 namespace {
 
 TEST(SpanApiTest, ParseExpressionReturnsNormalizedExpressionAndFields) {
@@ -192,4 +192,4 @@ TEST(SpanApiTest, ConstantRootWritesExternalOutput) {
 }
 
 } // namespace
-} // namespace factor_tree
+} // namespace factor_compute

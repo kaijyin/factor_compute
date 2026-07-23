@@ -14,15 +14,15 @@
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xview.hpp>
 
-inline void BuildTree(factor_tree::FactorTree &tree,
+inline void BuildTree(factor_compute::FactorTree &tree,
                       const std::string &expression) {
-  const factor_tree::ParsedExpression parsed =
-      factor_tree::FactorTree::ParseExpression(expression);
+  const factor_compute::ParsedExpression parsed =
+      factor_compute::FactorTree::ParseExpression(expression);
   tree.Build(expression, parsed.fields);
 }
 
 template <typename InputMap>
-xt::xtensor<double, 1> ExecuteTree(factor_tree::FactorTree &tree,
+xt::xtensor<double, 1> ExecuteTree(factor_compute::FactorTree &tree,
                                    const InputMap &data) {
   std::vector<std::span<const double>> columns;
   columns.reserve(tree.GetFields().size());
@@ -35,8 +35,8 @@ xt::xtensor<double, 1> ExecuteTree(factor_tree::FactorTree &tree,
   }
 
   std::vector<double> output(tree.GetOutputSize());
-  tree.SetInput(factor_tree::FactorTreeInput(std::move(columns)));
-  tree.SetOutput(factor_tree::FactorTreeOutput(std::span<double>(output)));
+  tree.SetInput(factor_compute::FactorTreeInput(std::move(columns)));
+  tree.SetOutput(factor_compute::FactorTreeOutput(std::span<double>(output)));
   tree.Execute();
 
   xt::xtensor<double, 1> result =

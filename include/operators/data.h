@@ -10,7 +10,7 @@
 
 #include <string>
 
-namespace factor_tree {
+namespace factor_compute {
 class DataOp : public BaseOperator {
 private:
   void Execute() override final {}
@@ -86,4 +86,4 @@ private:
 private:
   double constant_value_;
 };
-} // namespace factor_tree
+} // namespace factor_compute

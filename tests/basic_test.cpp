@@ -5,7 +5,7 @@
 #include <cassert>
 #include <iostream>
 
-using namespace factor_tree;
+using namespace factor_compute;
 
 int main() {
   FactorTree tree(5);

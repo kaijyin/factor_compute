@@ -11,7 +11,7 @@
 
 #include <gtest/gtest.h>
 
-using namespace factor_tree;
+using namespace factor_compute;
 
 size_t nstock = 5;
 size_t batch_per_day = 10;

@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace factor_tree {
+namespace factor_compute {
 
 template <typename RealOp> class MathUnaryOp : public UnaryOp<RealOp> {
 public:
@@ -1568,4 +1568,4 @@ ADD_BINARY_COMB_OP(Divide2Op, MathDivide2,
                    "subtract(symlog1p(@child_data1),symlog1p(@child_data2))",
                    "divide2")
 
-} // namespace factor_tree
+} // namespace factor_compute

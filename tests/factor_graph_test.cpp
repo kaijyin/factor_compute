@@ -7,7 +7,7 @@
 
 #include <gtest/gtest.h>
 
-namespace factor_tree {
+namespace factor_compute {
 namespace {
 
 TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
@@ -149,4 +149,4 @@ TEST(FactorGraphTest, RejectsInvalidBuildAndBufferSizes) {
 }
 
 } // namespace
-} // namespace factor_tree
+} // namespace factor_compute

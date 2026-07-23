@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-using namespace factor_tree;
+using namespace factor_compute;
 int main() {
   std::cout << "FactorTree C++ Demo" << std::endl;
   std::cout << "===================" << std::endl;
