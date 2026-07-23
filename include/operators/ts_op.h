@@ -135,8 +135,8 @@ struct TsDelayOpState : public TsUnaryState {
 class TsDelayOp : public TsUnaryOp<TsDelayOp, TsDelayOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     if (!buffer.is_full()) {
@@ -164,8 +164,8 @@ struct TsDiffOpState : public TsUnaryState {
 class TsDiffOp : public TsUnaryOp<TsDiffOp, TsDiffOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     if (!buffer.is_full()) {
@@ -194,8 +194,8 @@ struct TsRetOpState : public TsUnaryState {
 class TsRetOp : public TsUnaryOp<TsRetOp, TsRetOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     if (!buffer.is_full()) {
@@ -237,8 +237,8 @@ struct TsSumOpState : public TsUnaryState {
 class TsSumOp : public TsUnaryOp<TsSumOp, TsSumOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -293,8 +293,8 @@ struct TsMeanState : public TsUnaryState {
 class TsMeanOp : public TsUnaryOp<TsMeanOp, TsMeanState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &count = GetState().count;
@@ -357,8 +357,8 @@ struct TsDemeanOpState : public TsUnaryState {
 class TsDemeanOp : public TsUnaryOp<TsDemeanOp, TsDemeanOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -426,8 +426,8 @@ struct TsStdOpState : public TsUnaryState {
 class TsStdOp : public TsUnaryOp<TsStdOp, TsStdOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &sum_of_squares = GetState().sum_of_squares;
@@ -507,8 +507,8 @@ struct TsSkewOpState : public TsUnaryState {
 class TsSkewOp : public TsUnaryOp<TsSkewOp, TsSkewOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &input_data = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto input_data = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &state = GetState();
@@ -605,8 +605,8 @@ struct TsNeoSkewOpState : public TsUnaryState {
 class TsNeoSkewOp : public TsUnaryOp<TsNeoSkewOp, TsNeoSkewOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &input_data = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto input_data = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &state = GetState();
@@ -722,8 +722,8 @@ struct TsKurtOpState : public TsUnaryState {
 class TsKurtOp : public TsUnaryOp<TsKurtOp, TsKurtOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &input = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto input = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &state = GetState();
@@ -823,8 +823,8 @@ struct TsConcentOpState : public TsUnaryState {
 class TsConcentOp : public TsUnaryOp<TsConcentOp, TsConcentOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum_abs = GetState().sum_abs;
@@ -918,8 +918,8 @@ struct TsMeanstdOpState : public TsUnaryState {
 class TsMeanstdOp : public TsUnaryOp<TsMeanstdOp, TsMeanstdOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -996,8 +996,8 @@ struct TsMomOpState : public TsUnaryState {
 class TsMomOp : public TsUnaryOp<TsMomOp, TsMomOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &count = GetState().count;
@@ -1064,8 +1064,8 @@ struct TsEmaOpState : public BaseState {
 class TsEmaOp : public TsUnaryOp<TsEmaOp, TsEmaOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
 
     auto &nan_counts = GetState().nan_counts;
     auto &has_value = GetState().has_value;
@@ -1160,8 +1160,8 @@ struct TsRankOpState : public TsUnaryState {
 class TsRankOp : public TsUnaryOp<TsRankOp, TsRankOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &rank_trees = GetState().rank_trees;
 
@@ -1233,8 +1233,8 @@ struct TsAccelerateOpState : public TsUnaryState {
 class TsAccelerateOp : public TsUnaryOp<TsAccelerateOp, TsAccelerateOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     // 初始化结果向量，用NaN填充
@@ -1309,8 +1309,8 @@ struct TsMaxOpState : public BaseState {
 class TsMaxOp : public TsUnaryOp<TsMaxOp, TsMaxOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
 
     auto &deques = GetState().deques;
     auto &current_index = GetState().current_index;
@@ -1368,8 +1368,8 @@ struct TsMinOpState : public BaseState {
 class TsMinOp : public TsUnaryOp<TsMinOp, TsMinOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
 
     auto &deques = GetState().deques;
     auto &current_index = GetState().current_index;
@@ -1430,8 +1430,8 @@ struct TsZscoreOpState : public TsUnaryState {
 class TsZscoreOp : public TsUnaryOp<TsZscoreOp, TsZscoreOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -1491,8 +1491,8 @@ struct TsTcorrOpState : public TsUnaryState {
 class TsTcorrOp : public TsUnaryOp<TsTcorrOp, TsTcorrOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     // Add new values to buffer
@@ -1610,9 +1610,9 @@ struct TsCorrOpState : public TsBinaryState {
 class TsCorrOp : public TsBinaryOp<TsCorrOp, TsCorrOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -1716,9 +1716,9 @@ struct TsRankCorrOpState : public TsBinaryState {
 class TsRankCorrOp : public TsBinaryOp<TsRankCorrOp, TsRankCorrOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -1905,9 +1905,9 @@ struct TsCovOpState : public TsBinaryState {
 class TsCovOp : public TsBinaryOp<TsCovOp, TsCovOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &sum_x = GetState().sum_x;
@@ -2001,9 +2001,9 @@ struct TsOLSBetaOpState : public TsBinaryState {
 class TsOLSBetaOp : public TsBinaryOp<TsOLSBetaOp, TsOLSBetaOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2110,9 +2110,9 @@ struct TsOLSAlphaOpState : public TsBinaryState {
 class TsOLSAlphaOp : public TsBinaryOp<TsOLSAlphaOp, TsOLSAlphaOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2223,9 +2223,9 @@ struct TsOlsResStdOpState : public TsBinaryState {
 class TsOlsResStdOp : public TsBinaryOp<TsOlsResStdOp, TsOlsResStdOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2342,9 +2342,9 @@ struct TsOlsYhatStdOpState : public TsBinaryState {
 class TsOlsYhatStdOp : public TsBinaryOp<TsOlsYhatStdOp, TsOlsYhatStdOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2449,9 +2449,9 @@ struct TsWmeanOpState : public TsBinaryState {
 class TsWmeanOp : public TsBinaryOp<TsWmeanOp, TsWmeanOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &sum_y = GetState().sum_y;
@@ -2522,9 +2522,9 @@ struct TsWstdOpState : public TsBinaryState {
 class TsWstdOp : public TsBinaryOp<TsWstdOp, TsWstdOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2617,9 +2617,9 @@ struct TsWskewOpState : public TsBinaryState {
 class TsWskewOp : public TsBinaryOp<TsWskewOp, TsWskewOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2733,9 +2733,9 @@ struct TsCoskewnessOpState : public TsBinaryState {
 class TsCoskewnessOp : public TsBinaryOp<TsCoskewnessOp, TsCoskewnessOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x = *inputs.GetLeftColumnData();
-    const auto &y = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x = inputs.GetLeftColumnData();
+    const auto y = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2856,9 +2856,9 @@ struct TsConvOpState : public TsBinaryState {
 class TsConvOp : public TsBinaryOp<TsConvOp, TsConvOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -2937,9 +2937,9 @@ struct TsYwapOpState : public TsBinaryState {
 class TsYwapOp : public TsBinaryOp<TsYwapOp, TsYwapOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -3037,9 +3037,9 @@ struct TsTwapywapOpState : public TsBinaryState {
 class TsTwapywapOp : public TsBinaryOp<TsTwapywapOp, TsTwapywapOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -3147,8 +3147,8 @@ struct InTsEmaOpState : public BaseState {
 class InTsEmaOp : public TsUnaryOp<InTsEmaOp, InTsEmaOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
 
     auto &nan_counts = GetState().nan_counts;
     auto &has_value = GetState().has_value;
@@ -3237,8 +3237,8 @@ struct InTsMeanState : public TsUnaryState {
 class InTsMeanOp : public TsUnaryOp<InTsMeanOp, InTsMeanState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &count = GetState().count;
@@ -3310,8 +3310,8 @@ struct InTsStdState : public TsUnaryState {
 class InTsStdOp : public TsUnaryOp<InTsStdOp, InTsStdState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &sum_of_squares = GetState().sum_of_squares;
@@ -3488,8 +3488,8 @@ public:
                                           init_args) {}
 
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
     auto &right_buffer = this->GetState().right_buffer;
     auto &value_map = this->GetState().value_map;
@@ -3688,8 +3688,8 @@ public:
                                           init_args) {}
 
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
     auto &right_buffer = this->GetState().right_buffer;
     auto &value_map = this->GetState().value_map;
@@ -3845,7 +3845,7 @@ public:
     GetState().topk_counts[index]--;
   }
   void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &topk_sums = GetState().topk_sums;
     auto &topk_counts = GetState().topk_counts;
 
@@ -3900,7 +3900,7 @@ public:
     GetState().botk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &botk_sums = GetState().botk_sums;
     auto &botk_counts = GetState().botk_counts;
 
@@ -3969,7 +3969,7 @@ public:
     topk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &topk_sums = GetState().topk_sums;
     auto &topk_sum_of_squares = GetState().topk_sum_of_squares;
     auto &topk_counts = GetState().topk_counts;
@@ -4042,7 +4042,7 @@ public:
     botk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &botk_sums = GetState().botk_sums;
     auto &botk_sum_of_squares = GetState().botk_sum_of_squares;
     auto &botk_counts = GetState().botk_counts;
@@ -4109,7 +4109,7 @@ public:
     topk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &sum_of_squares = GetState().sum_of_squares;
     auto &counts = GetState().counts;
     // 计算结果
@@ -4172,7 +4172,7 @@ public:
     botk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &sum_of_squares = GetState().sum_of_squares;
     auto &counts = GetState().counts;
 
@@ -4233,9 +4233,9 @@ class TsFilterTopRatioOp
     : public TsBinaryTwoParamOp<TsFilterTopRatioOp, TsFilterTopRatioOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &rank_trees = GetState().rank_trees;
@@ -4336,9 +4336,9 @@ class TsFilterBotRatioOp
     : public TsBinaryTwoParamOp<TsFilterBotRatioOp, TsFilterBotRatioOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &rank_trees = GetState().rank_trees;
@@ -4409,9 +4409,9 @@ struct TsFilterUpOpState : public TsBinaryState {
 class TsFilterUpOp : public TsBinaryOp<TsFilterUpOp, TsFilterUpOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -4469,9 +4469,9 @@ struct TsFilterDownOpState : public TsBinaryState {
 class TsFilterDownOp : public TsBinaryOp<TsFilterDownOp, TsFilterDownOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *inputs.GetLeftColumnData();
-    const auto &right_output = *inputs.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = inputs.GetLeftColumnData();
+    const auto right_output = inputs.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -4687,7 +4687,7 @@ public:
     GetState().topk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &topk_sum_of_squares = GetState().topk_sum_of_squares;
     auto &topk_counts = GetState().topk_counts;
 
@@ -4745,7 +4745,7 @@ public:
     GetState().botk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &botk_sum_of_squares = GetState().botk_sum_of_squares;
     auto &botk_counts = GetState().botk_counts;
     // 计算结果
@@ -4819,7 +4819,7 @@ public:
     topk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
     auto &topk_sum_x3 = GetState().topk_sum_x3;
@@ -4911,7 +4911,7 @@ public:
     botk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
     auto &botk_sum_x3 = GetState().botk_sum_x3;
@@ -5005,7 +5005,7 @@ public:
     topk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
     auto &topk_sum_x3 = GetState().topk_sum_x3;
@@ -5096,7 +5096,7 @@ public:
     botk_counts[index]--;
   }
   inline void CalculateResult(OpOutput &output) {
-    auto &result = output.GetColumn();
+    auto result = output.GetColumn();
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
     auto &botk_sum_x3 = GetState().botk_sum_x3;

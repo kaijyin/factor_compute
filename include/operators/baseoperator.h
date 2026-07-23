@@ -168,9 +168,9 @@ using Column = std::span<double>;
 using ConstColumn = std::span<const double>;
 
 using MutableColumnView =
-    decltype(xt::adapt(std::declval<double *>(), size_t{}, xt::no_ownership()));
-using ConstColumnView = decltype(xt::adapt(std::declval<const double *>(),
-                                           size_t{}, xt::no_ownership()));
+    decltype(xt::adapt(std::declval<double *>(), std::array<size_t, 1>{}));
+using ConstColumnView = decltype(
+    xt::adapt(std::declval<const double *>(), std::array<size_t, 1>{}));
 
 using OperatorPtr = std::shared_ptr<BaseOperator>;
 
@@ -178,50 +178,53 @@ using OpExprMap = std::unordered_map<std::string, OperatorPtr>;
 
 class OpOutput {
 public:
-  explicit OpOutput(Column data)
-      : data_(xt::adapt(data.data(), data.size(), xt::no_ownership())) {}
+  void Set(Column data) { data_ = data; }
 
-  MutableColumnView &GetColumn() { return data_; }
+  MutableColumnView GetColumn() {
+    return xt::adapt(data_.data(), std::array<size_t, 1>{data_.size()});
+  }
 
 private:
-  MutableColumnView data_;
+  Column data_;
 };
 
 class OpInput {
 public:
-  OpInput()
-      : input_columns_{MakeView(ConstColumn{}), MakeView(ConstColumn{}),
-                       MakeView(ConstColumn{})} {}
-  explicit OpInput(ConstColumn input)
-      : input_columns_{MakeView(input), MakeView(ConstColumn{}),
-                       MakeView(ConstColumn{})} {}
-  OpInput(ConstColumn first, ConstColumn second)
-      : input_columns_{MakeView(first), MakeView(second),
-                       MakeView(ConstColumn{})} {}
-  OpInput(ConstColumn first, ConstColumn second, ConstColumn third)
-      : input_columns_{MakeView(first), MakeView(second), MakeView(third)} {}
+  void Set(ConstColumn input) { input_columns_[0] = input; }
 
-  inline const ConstColumnView *GetColumnData() {
-    return &input_columns_[0];
+  void Set(ConstColumn first, ConstColumn second) {
+    input_columns_[0] = first;
+    input_columns_[1] = second;
   }
 
-  inline const ConstColumnView *GetColumnData(int col_idx) {
-    return &input_columns_[col_idx];
+  void Set(ConstColumn first, ConstColumn second, ConstColumn third) {
+    input_columns_[0] = first;
+    input_columns_[1] = second;
+    input_columns_[2] = third;
   }
 
-  inline const ConstColumnView *GetLeftColumnData() {
-    return &input_columns_[0];
+  inline ConstColumnView GetColumnData() const {
+    return MakeView(input_columns_[0]);
   }
-  inline const ConstColumnView *GetRightColumnData() {
-    return &input_columns_[1];
+
+  inline ConstColumnView GetColumnData(int col_idx) const {
+    return MakeView(input_columns_[col_idx]);
+  }
+
+  inline ConstColumnView GetLeftColumnData() const {
+    return MakeView(input_columns_[0]);
+  }
+
+  inline ConstColumnView GetRightColumnData() const {
+    return MakeView(input_columns_[1]);
   }
 
 private:
   static ConstColumnView MakeView(ConstColumn input) {
-    return xt::adapt(input.data(), input.size(), xt::no_ownership());
+    return xt::adapt(input.data(), std::array<size_t, 1>{input.size()});
   }
 
-  std::array<ConstColumnView, 3> input_columns_;
+  std::array<ConstColumn, 3> input_columns_;
 };
 
 class Arg {
@@ -415,10 +418,12 @@ public:
   void Execute() override final {
     const ConstColumn child_result = child_->GetOpResult();
     const Column result = GetOpResultBuffer();
+    OpInput input;
+    OpOutput output;
     for (size_t batch = 0; batch < BatchSize(); ++batch) {
       const size_t offset = batch * Nstock();
-      OpInput input(child_result.subspan(offset, Nstock()));
-      OpOutput output(result.subspan(offset, Nstock()));
+      input.Set(child_result.subspan(offset, Nstock()));
+      output.Set(result.subspan(offset, Nstock()));
       static_cast<RealOp *>(this)->Update(input, output);
     }
   };
@@ -487,11 +492,13 @@ public:
     const ConstColumn left_result = left_child_->GetOpResult();
     const ConstColumn right_result = right_child_->GetOpResult();
     const Column result = GetOpResultBuffer();
+    OpInput input;
+    OpOutput output;
     for (size_t batch = 0; batch < BatchSize(); ++batch) {
       const size_t offset = batch * Nstock();
-      OpInput input(left_result.subspan(offset, Nstock()),
-                    right_result.subspan(offset, Nstock()));
-      OpOutput output(result.subspan(offset, Nstock()));
+      input.Set(left_result.subspan(offset, Nstock()),
+                right_result.subspan(offset, Nstock()));
+      output.Set(result.subspan(offset, Nstock()));
       static_cast<RealOp *>(this)->Update(input, output);
     }
   };
@@ -570,12 +577,14 @@ public:
     const ConstColumn second_result = second_child_->GetOpResult();
     const ConstColumn third_result = third_child_->GetOpResult();
     const Column result = GetOpResultBuffer();
+    OpInput input;
+    OpOutput output;
     for (size_t batch = 0; batch < BatchSize(); ++batch) {
       const size_t offset = batch * Nstock();
-      OpInput input(first_result.subspan(offset, Nstock()),
-                    second_result.subspan(offset, Nstock()),
-                    third_result.subspan(offset, Nstock()));
-      OpOutput output(result.subspan(offset, Nstock()));
+      input.Set(first_result.subspan(offset, Nstock()),
+                second_result.subspan(offset, Nstock()),
+                third_result.subspan(offset, Nstock()));
+      output.Set(result.subspan(offset, Nstock()));
       static_cast<RealOp *>(this)->Update(input, output);
     }
   };

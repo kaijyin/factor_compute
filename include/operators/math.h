@@ -117,8 +117,8 @@ class NullOp : public StatelessUnaryOp<NullOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
     const auto child_output = input.GetColumnData();
-    auto &result = output.GetColumn();
-    std::copy(child_output->begin(), child_output->end(), result.begin());
+    auto result = output.GetColumn();
+    std::copy(child_output.begin(), child_output.end(), result.begin());
   }
   using StatelessUnaryOp::StatelessUnaryOp;
 
@@ -131,8 +131,8 @@ public:
 class InverseOp : public StatelessUnaryOp<InverseOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::xtensor<double, 1> ones = xt::ones_like(child_output);
 
     xt::noalias(result) = MathUtils::safe_divide(ones, child_output);
@@ -148,8 +148,8 @@ public:
 class PositiveOp : public StatelessUnaryOp<PositiveOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
 
     // Use standard C++ approach with FloatUtils
     for (size_t i = 0; i < child_output.size(); ++i) {
@@ -174,8 +174,8 @@ public:
 class NegativeOp : public StatelessUnaryOp<NegativeOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
 
     // Use standard C++ approach with FloatUtils
     for (size_t i = 0; i < child_output.size(); ++i) {
@@ -200,8 +200,8 @@ public:
 class ReluOp : public StatelessUnaryOp<ReluOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     for (size_t i = 0; i < child_output.size(); ++i) {
       if (std::isnan(child_output[i])) {
         result[i] = std::numeric_limits<double>::quiet_NaN();
@@ -225,10 +225,10 @@ public:
 class IfOp : public StatelessTernaryOp<IfOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &first_output = *input.GetColumnData(0);
-    const auto &second_output = *input.GetColumnData(1);
-    const auto &third_output = *input.GetColumnData(2);
-    auto &result = output.GetColumn();
+    const auto first_output = input.GetColumnData(0);
+    const auto second_output = input.GetColumnData(1);
+    const auto third_output = input.GetColumnData(2);
+    auto result = output.GetColumn();
     int nstock = Nstock();
     for (int i = 0; i < nstock; ++i) {
       if (std::isnan(first_output[i])) {
@@ -255,8 +255,8 @@ public:
 class AbsOp : public StatelessUnaryOp<AbsOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = xt::abs(child_output);
   }
 
@@ -271,8 +271,8 @@ public:
 class Log1pOp : public StatelessUnaryOp<Log1pOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = xt::log1p(child_output);
   }
 
@@ -288,8 +288,8 @@ public:
 class Power2Op : public StatelessUnaryOp<Power2Op> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<2>(child_output);
   }
 
@@ -305,8 +305,8 @@ public:
 class Power3Op : public StatelessUnaryOp<Power3Op> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<3>(child_output);
   }
 
@@ -322,8 +322,8 @@ public:
 class Power4Op : public StatelessUnaryOp<Power4Op> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<4>(child_output);
   }
 
@@ -339,8 +339,8 @@ public:
 class SqrtOp : public StatelessUnaryOp<SqrtOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = xt::sqrt(child_output);
   }
 
@@ -355,8 +355,8 @@ public:
 class Expm1Op : public StatelessUnaryOp<Expm1Op> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = xt::expm1(child_output);
   }
 
@@ -372,8 +372,8 @@ public:
 class MinusOp : public StatelessUnaryOp<MinusOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = -child_output;
   }
 
@@ -388,8 +388,8 @@ public:
 class CsRankOp : public StatelessUnaryOp<CsRankOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     double exp = 1.0;
     xt::noalias(result) = child_output;
     MathUtils::power_in_place(result, exp);
@@ -406,8 +406,8 @@ public:
 class CsZscoreOp : public StatelessUnaryOp<CsZscoreOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = child_output;
     MathUtils::normalize_in_place(result, true);
   }
@@ -423,8 +423,8 @@ public:
 class CsDemeanOp : public StatelessUnaryOp<CsDemeanOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
 
     // Calculate mean manually without using xt::nanmean
     double sum = 0.0;
@@ -460,8 +460,8 @@ public:
 class CsMeanOp : public StatelessUnaryOp<CsMeanOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     // Calculate mean manually without using xt::nanmean
     double sum = 0.0;
     size_t count = 0;
@@ -499,8 +499,8 @@ public:
 class CsStdOp : public StatelessUnaryOp<CsStdOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
 
     // Calculate mean and standard deviation manually
     double sum = 0.0;
@@ -551,8 +551,8 @@ public:
 class CsSumOp : public StatelessUnaryOp<CsSumOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
 
     // Calculate sum of non-NaN values
     double sum = 0.0;
@@ -586,8 +586,8 @@ public:
 class CsMinMaxOp : public StatelessUnaryOp<CsMinMaxOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
 
     // Initialize result with original values (will keep NaNs as NaNs)
     xt::noalias(result) = child_output;
@@ -638,8 +638,8 @@ public:
 class CsWinsorizeOp : public StatelessUnaryDoubleParamOp<CsWinsorizeOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    const auto &child_output = *input.GetColumnData();
-    auto &result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
+    auto result = output.GetColumn();
     xt::noalias(result) = MathUtils::winsorize(child_output, GetParam());
   }
 
@@ -656,9 +656,9 @@ public:
 class GreaterOp : public StatelessBinaryOp<GreaterOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *input.GetLeftColumnData();
-    const auto &right_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     xt::noalias(result) = xt::greater(left_output, right_output);
   }
 
@@ -675,9 +675,9 @@ public:
 class LessOp : public StatelessBinaryOp<LessOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *input.GetLeftColumnData();
-    const auto &right_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     xt::noalias(result) = xt::less(left_output, right_output);
   }
 
@@ -694,9 +694,9 @@ public:
 class AddOp : public StatelessBinaryOp<AddOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *input.GetLeftColumnData();
-    const auto &right_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     xt::noalias(result) = left_output + right_output;
   }
 
@@ -713,9 +713,9 @@ public:
 class SubtractOp : public StatelessBinaryOp<SubtractOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *input.GetLeftColumnData();
-    const auto &right_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     xt::noalias(result) = left_output - right_output;
   }
 
@@ -732,9 +732,9 @@ public:
 class MultiplyOp : public StatelessBinaryOp<MultiplyOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *input.GetLeftColumnData();
-    const auto &right_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     xt::noalias(result) = left_output * right_output;
   }
 
@@ -751,9 +751,9 @@ public:
 class DivideOp : public StatelessBinaryOp<DivideOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *input.GetLeftColumnData();
-    const auto &right_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     xt::noalias(result) = MathUtils::safe_divide(left_output, right_output);
   }
 
@@ -770,9 +770,9 @@ public:
 class ImbalanceOp : public StatelessBinaryOp<ImbalanceOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &left_output = *input.GetLeftColumnData();
-    const auto &right_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     xt::xtensor<double, 1> diff = left_output - right_output;
     xt::xtensor<double, 1> sum = xt::abs(left_output) + xt::abs(right_output);
     xt::noalias(result) = MathUtils::safe_divide(diff, sum);
@@ -791,9 +791,9 @@ public:
 class CsOLSResOp : public StatelessBinaryOp<CsOLSResOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x = *input.GetLeftColumnData();
-    const auto &y = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x = input.GetLeftColumnData();
+    const auto y = input.GetRightColumnData();
 
     // Check dimensions early
     if (x.size() != y.size() || x.size() == 0) {
@@ -865,9 +865,9 @@ public:
 class CsGroupDemeanOp : public StatelessBinaryOp<CsGroupDemeanOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &group_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
     xt::noalias(result) = x_output;
@@ -921,9 +921,9 @@ public:
 class CsGroupRankOp : public StatelessBinaryOp<CsGroupRankOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &group_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
     xt::noalias(result) = x_output;
@@ -984,9 +984,9 @@ public:
 class CsGroupMinMaxOp : public StatelessBinaryOp<CsGroupMinMaxOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &group_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto group_output = input.GetRightColumnData();
     // Create output tensor
     xt::noalias(result) = x_output;
 
@@ -1056,9 +1056,9 @@ public:
 class CsGroupZscoreOp : public StatelessBinaryOp<CsGroupZscoreOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &group_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
     xt::noalias(result) = x_output;
@@ -1133,9 +1133,9 @@ public:
 class CsGroupMeanOp : public StatelessBinaryOp<CsGroupMeanOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &group_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto group_output = input.GetRightColumnData();
 
     xt::noalias(result) = x_output;
 
@@ -1190,9 +1190,9 @@ public:
 class CsGroupSumOp : public StatelessBinaryOp<CsGroupSumOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &group_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
     xt::noalias(result) = x_output;
@@ -1247,9 +1247,9 @@ public:
 class CsGroupStdOp : public StatelessBinaryOp<CsGroupStdOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &group_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
     xt::noalias(result) = x_output;
@@ -1317,9 +1317,9 @@ public:
 class CsMaskOp : public StatelessBinaryOp<CsMaskOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &x_output = *input.GetLeftColumnData();
-    const auto &mask_output = *input.GetRightColumnData();
+    auto result = output.GetColumn();
+    const auto x_output = input.GetLeftColumnData();
+    const auto mask_output = input.GetRightColumnData();
 
     // Create output tensor
     xt::noalias(result) = x_output;
@@ -1347,8 +1347,8 @@ public:
 class Symlog1pOp : public StatelessUnaryOp<Symlog1pOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
 
     result.fill(std::numeric_limits<double>::quiet_NaN());
 
@@ -1380,8 +1380,8 @@ public:
 class SignOp : public StatelessUnaryOp<SignOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
 
     result.fill(std::numeric_limits<double>::quiet_NaN());
     // Calculate sign(x): 1 if x > 0, -1 if x < 0, 0 if x == 0
@@ -1408,8 +1408,8 @@ public:
 class CsQuantilizeOp : public StatelessUnaryDoubleParamOp<CsQuantilizeOp> {
 public:
   FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *input.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = input.GetColumnData();
 
     // Convert the bins parameter to an integer
     int bins = static_cast<int>(GetParam());

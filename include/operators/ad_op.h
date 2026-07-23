@@ -80,8 +80,8 @@ struct AdMeanOpState : public AdOpState {
 class AdMeanOp : public AdUnaryOp<AdMeanOp, AdMeanOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     size_t nstock = Nstock();
@@ -145,8 +145,8 @@ struct AdSumOpState : public AdOpState {
 class AdSumOp : public AdUnaryOp<AdSumOp, AdSumOpState> {
 public:
   FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    auto &result = output.GetColumn();
-    const auto &child_output = *inputs.GetColumnData();
+    auto result = output.GetColumn();
+    const auto child_output = inputs.GetColumnData();
     auto &buffer = GetState().buffer;
 
     size_t nstock = Nstock();

@@ -55,7 +55,8 @@ private:
   }
 
   void FillOutput() {
-    OpOutput output(GetOpResultBuffer());
+    OpOutput output;
+    output.Set(GetOpResultBuffer());
     output.GetColumn().fill(constant_value_);
   }
 
