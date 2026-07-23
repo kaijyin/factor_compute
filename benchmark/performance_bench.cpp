@@ -21,8 +21,6 @@ using factor_compute::FactorTree;
 using factor_compute::FactorTreeInput;
 using factor_compute::FactorTreeOutput;
 using factor_compute::InitArgs;
-using factor_compute::OperatorPtr;
-using factor_compute::OperatorType;
 
 constexpr size_t kColumnGuardElements = 64;
 
@@ -159,13 +157,7 @@ double Median(std::vector<double> samples) {
 }
 
 size_t CountComputeNodes(const FactorTree &tree) {
-  size_t count = 0;
-  for (const OperatorPtr &node : tree.GetExecutionNodes()) {
-    if (node->GetType() != OperatorType::Data) {
-      ++count;
-    }
-  }
-  return count;
+  return tree.GetExecutionNodes().size();
 }
 
 std::vector<std::span<const double>>

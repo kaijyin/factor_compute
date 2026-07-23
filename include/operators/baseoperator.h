@@ -323,13 +323,11 @@ public:
 
   inline const InitArgsPtr &GetInitArgs() const { return op_config_.config; }
 
-  inline virtual OperatorType GetType() const = 0;
-
   // Appends the operators this node depends on. The default is a leaf node.
   virtual void GetChildren(std::vector<OperatorPtr> &children) const {}
 
   //   是否是传输原始输入字段数据的算子,@开头
-  inline bool IsInputDataOp() const { return GetType() == OperatorType::Data; }
+  virtual bool IsInputDataOp() const { return false; }
 
   inline virtual bool IsCombinedOp() const { return false; }
 

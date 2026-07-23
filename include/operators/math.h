@@ -125,7 +125,6 @@ public:
     return "null(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::MathNull; }
 };
 
 class InverseOp : public MathUnaryOp<InverseOp> {
@@ -143,9 +142,6 @@ public:
     return "inverse(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathInverse;
-  }
 };
 
 class PositiveOp : public MathUnaryOp<PositiveOp> {
@@ -172,9 +168,6 @@ public:
     return "positive(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathPositive;
-  }
 };
 
 class NegativeOp : public MathUnaryOp<NegativeOp> {
@@ -199,9 +192,6 @@ public:
     return "negative(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathNegative;
-  }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -227,7 +217,6 @@ public:
     return "relu(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::MathRelu; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -258,7 +247,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::MathIf; }
 
   using MathTernaryOp::MathTernaryOp;
 };
@@ -275,7 +263,6 @@ public:
   std::string ToString() const override final {
     return "abs(" + GetChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::MathAbs; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -293,9 +280,6 @@ public:
     return "log1p(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathLog1p;
-  }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -313,9 +297,6 @@ public:
     return "power2(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathPower2;
-  }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -333,9 +314,6 @@ public:
     return "power3(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathPower3;
-  }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -353,9 +331,6 @@ public:
     return "power4(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathPower4;
-  }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -372,7 +347,6 @@ public:
   std::string ToString() const override final {
     return "sqrt(" + GetChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::MathSqrt; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -390,9 +364,6 @@ public:
     return "expm1(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathExpm1;
-  }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -408,9 +379,6 @@ public:
 public:
   std::string ToString() const override final {
     return "minus(" + GetChild()->ToString() + ")";
-  }
-  OperatorType GetType() const override final {
-    return OperatorType::MathMinus;
   }
 
   using MathUnaryOp::MathUnaryOp;
@@ -430,7 +398,6 @@ public:
   std::string ToString() const override final {
     return "cs_rank(" + GetChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::CsRank; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -448,7 +415,6 @@ public:
   std::string ToString() const override final {
     return "cs_zscore(" + GetChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::CsZscore; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -486,7 +452,6 @@ public:
   std::string ToString() const override final {
     return "cs_demean(" + GetChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::CsDemean; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -526,7 +491,6 @@ public:
   std::string ToString() const override final {
     return "cs_mean(" + GetChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::CsMean; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -579,7 +543,6 @@ public:
     return "cs_std(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::CsStd; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -615,7 +578,6 @@ public:
   std::string ToString() const override final {
     return "cs_sum(" + GetChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::CsSum; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -668,7 +630,6 @@ public:
     return "cs_minmax(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::CsMinMax; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -687,9 +648,6 @@ public:
            std::to_string(GetParam()) + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsWinsorize;
-  }
 
   using MathUnaryOneParamOp::MathUnaryOneParamOp;
 };
@@ -709,9 +667,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathGreater;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -731,7 +686,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::MathLess; }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -751,7 +705,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::MathAdd; }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -771,9 +724,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathSubtract;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -793,9 +743,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathMultiply;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -815,9 +762,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathDivide;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -839,9 +783,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathImbalance;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -916,7 +857,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::CsOLSRes; }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -973,9 +913,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsGroupDemean;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1039,9 +976,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsGroupRank;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1114,9 +1048,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsGroupMinMax;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1194,9 +1125,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsGroupZscore;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1254,9 +1182,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsGroupMean;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1314,9 +1239,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsGroupSum;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1387,9 +1309,6 @@ public:
            GetRightChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsGroupStd;
-  }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1420,7 +1339,6 @@ public:
     return "mask(" + GetLeftChild()->ToString() + "," +
            GetRightChild()->ToString() + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::CsMask; }
 
   using MathBinaryOp::MathBinaryOp;
 };
@@ -1454,9 +1372,6 @@ public:
     return "symlog1p(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::MathSymlog1p;
-  }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -1485,7 +1400,6 @@ public:
     return "sign(" + GetChild()->ToString() + ")";
   }
 
-  OperatorType GetType() const override final { return OperatorType::MathSign; }
 
   using MathUnaryOp::MathUnaryOp;
 };
@@ -1540,9 +1454,6 @@ public:
            std::to_string(static_cast<int>(GetParam())) + ")";
   }
 
-  OperatorType GetType() const override final {
-    return OperatorType::CsQuantilize;
-  }
 
   using MathUnaryOneParamOp::MathUnaryOneParamOp;
 };
@@ -1556,9 +1467,6 @@ public:
     std::string ToString() const override final {                              \
       return UsageName "(" + GetLeftChild()->ToString() + "," +                \
              GetRightChild()->ToString() + ")";                                \
-    }                                                                          \
-    OperatorType GetType() const override final {                              \
-      return OperatorType::OpType;                                             \
     }                                                                          \
     std::string GetOpExpression() const override final { return Expression; }  \
   };

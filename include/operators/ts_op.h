@@ -152,7 +152,6 @@ public:
     return "ts_delay(" + GetChild()->ToString() + "," +
            std::to_string(GetWindow()) + ")";
   }
-  OperatorType GetType() const override { return OperatorType::TsDelay; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -183,7 +182,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsDiff; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -215,7 +213,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsRet; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -269,7 +266,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsSum; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -332,7 +328,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsMean; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -400,7 +395,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsDemean; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -479,7 +473,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsStd; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -580,7 +573,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsSkew; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -693,7 +685,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsNeoSkew; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -803,7 +794,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsKurt; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -896,7 +886,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsConcent; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -978,7 +967,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsMeanstd; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1047,7 +1035,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsMom; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1129,7 +1116,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsEma; }
 
   using TsUnaryOp::TsUnaryOp;
   // Forgetting window length - if we see this many consecutive NaNs, forget
@@ -1234,7 +1220,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsRank; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1298,7 +1283,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsAccelerate; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1359,7 +1343,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsMax; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1419,7 +1402,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsMin; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1497,7 +1479,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsZscore; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1590,7 +1571,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsTcorr; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -1710,7 +1690,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsCorr; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -1892,7 +1871,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsRankCorr; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -1987,7 +1965,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsCov; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2098,7 +2075,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsOLSBeta; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2209,7 +2185,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsOLSAlpha; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2332,7 +2307,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsOlsResStd; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2447,7 +2421,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsOlsYhatStd; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2518,7 +2491,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsWmean; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2611,7 +2583,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsWstd; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2721,7 +2692,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsWskew; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2857,7 +2827,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsCoskewness; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -2930,7 +2899,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsConv; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -3031,7 +2999,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsYwap; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -3141,7 +3108,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsTwapywap; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -3233,7 +3199,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::InTsEma; }
 
   using TsUnaryOp::TsUnaryOp;
   // Forgetting window length - if we see this many consecutive NaNs, forget
@@ -3307,7 +3272,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::InTsMean; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -3393,7 +3357,6 @@ public:
            std::to_string(GetWindow()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::InTsStd; }
 
   using TsUnaryOp::TsUnaryOp;
 };
@@ -3900,7 +3863,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsTopkMean; }
 };
 
 struct TsBotkMeanOpState : public TsBotkState {
@@ -3957,7 +3919,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsBotkMean; }
 };
 
 struct TsTopkStdOpState : public TsTopkState {
@@ -4031,7 +3992,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsTopkStd; }
 };
 
 struct TsBotkStdOpState : public TsBotkState {
@@ -4105,7 +4065,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsBotkStd; }
 };
 
 struct TsTopkRmsOpState : public TsTopkState {
@@ -4169,7 +4128,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsTopkRms; }
 };
 
 struct TsBotkRmsOpState : public TsBotkState {
@@ -4234,7 +4192,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsBotkRms; }
 };
 
 struct TsFilterTopRatioOpState : public TsBinaryState {
@@ -4335,9 +4292,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override {
-    return OperatorType::TsFilterTopRatio;
-  }
 
   using TsBinaryTwoParamOp::TsBinaryTwoParamOp;
 };
@@ -4440,9 +4394,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override {
-    return OperatorType::TsFilterBotRatio;
-  }
 
   using TsBinaryTwoParamOp::TsBinaryTwoParamOp;
 };
@@ -4504,7 +4455,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsFilterUp; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -4565,7 +4515,6 @@ public:
            ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsFilterDown; }
 
   using TsBinaryOp::TsBinaryOp;
 };
@@ -4579,8 +4528,6 @@ public:
     return "ts_min_max_cps(" + GetChildOp()->ToString() + "," +
            std::to_string(GetParam()) + ")";
   }
-
-  OperatorType GetType() const override { return OperatorType::TsMinMaxCps; }
 
   std::string GetOpExpression() const override {
     return "divide(subtract(ts_max(@child_data, {param}), "
@@ -4598,7 +4545,6 @@ public:
              std::to_string(GetParam()) + ")";                                 \
     }                                                                          \
                                                                                \
-    OperatorType GetType() const override { return OperatorType::OpType; }     \
     std::string GetOpExpression() const override { return Expression; }        \
   };
 
@@ -4613,7 +4559,6 @@ public:
              ")";                                                              \
     }                                                                          \
                                                                                \
-    OperatorType GetType() const override { return OperatorType::OpType; }     \
     std::string GetOpExpression() const override { return Expression; }        \
   };
 
@@ -4760,9 +4705,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override {
-    return OperatorType::TsTopkSquareMean;
-  }
 };
 
 struct TsBotkSquareMeanOpState : public TsBotkState {
@@ -4820,9 +4762,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override {
-    return OperatorType::TsBotkSquareMean;
-  }
 };
 
 struct TsTopkSkewOpState : public TsTopkState {
@@ -4916,7 +4855,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsTopkSkew; }
 };
 
 struct TsBotkSkewOpState : public TsBotkState {
@@ -5010,7 +4948,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsBotkSkew; }
 };
 
 struct TsTopkRawSkewOpState : public TsTopkState {
@@ -5102,7 +5039,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsTopkRawSkew; }
 };
 
 struct TsBotkRawSkewOpState : public TsBotkState {
@@ -5194,7 +5130,6 @@ public:
            "," + StringUtils::ToString(GetRatio()) + ")";
   }
 
-  OperatorType GetType() const override { return OperatorType::TsBotkRawSkew; }
 };
 
 } // namespace factor_compute

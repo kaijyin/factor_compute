@@ -27,7 +27,7 @@ public:
 
   std::string ToString() const override final { return "@" + data_name_; }
 
-  OperatorType GetType() const override final { return OperatorType::Data; }
+  bool IsInputDataOp() const override final { return true; }
 
   //   Data不需要缓存，数据只有data_id,是创建时传入的，不需要保存
   //   也不需要做日终处理
@@ -71,8 +71,6 @@ public:
   std::string ToString() const override final {
     return StringUtils::ToString(constant_value_);
   }
-
-  OperatorType GetType() const override final { return OperatorType::Constant; }
 
   //   Data不需要缓存，数据只有data_id,是创建时传入的，不需要保存
   //   也不需要做日终处理

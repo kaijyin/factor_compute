@@ -122,7 +122,6 @@ public:
     return "ad_mean(" + GetChild()->ToString() + "," +
            std::to_string(GetWindow()) + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::AdMean; }
 };
 
 struct AdSumOpState : public AdOpState {
@@ -179,7 +178,6 @@ public:
     return "ad_sum(" + GetChild()->ToString() + "," +
            std::to_string(GetWindow()) + ")";
   }
-  OperatorType GetType() const override final { return OperatorType::AdSum; }
 };
 
 } // namespace factor_compute
