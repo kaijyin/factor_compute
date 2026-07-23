@@ -515,45 +515,45 @@ public:
       : BaseOperator(init_args), first_child_(first_child),
         second_child_(second_child), third_child_(third_child) {}
   void LoadCheckpoint(cereal::BinaryInputArchive &ar) override {
-    BinaryChildLoadCheckpoint(ar);
+    TernaryChildLoadCheckpoint(ar);
   }
 
   void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override {
-    BinaryChildSaveCheckpoint(ar);
+    TernaryChildSaveCheckpoint(ar);
   }
 
-  void OnDayBegin() override { BinaryChildOnDayBegin(); }
+  void OnDayBegin() override { TernaryChildOnDayBegin(); }
 
-  void OnDayEnd() override { BinaryChildOnDayEnd(); }
+  void OnDayEnd() override { TernaryChildOnDayEnd(); }
 
   void ExpandStockNumber(size_t nstock) override {
     ResizeOutputBuffer(nstock);
-    BinaryChildExpandStockNumber(nstock);
+    TernaryChildExpandStockNumber(nstock);
   }
 
-  void BinaryChildLoadCheckpoint(cereal::BinaryInputArchive &ar) {
+  void TernaryChildLoadCheckpoint(cereal::BinaryInputArchive &ar) {
     first_child_->LoadCheckpoint(ar);
     second_child_->LoadCheckpoint(ar);
     third_child_->LoadCheckpoint(ar);
   }
 
-  void BinaryChildSaveCheckpoint(cereal::BinaryOutputArchive &ar) const {
+  void TernaryChildSaveCheckpoint(cereal::BinaryOutputArchive &ar) const {
     first_child_->SaveCheckpoint(ar);
     second_child_->SaveCheckpoint(ar);
     third_child_->SaveCheckpoint(ar);
   }
 
-  void BinaryChildOnDayBegin() {
+  void TernaryChildOnDayBegin() {
     first_child_->OnDayBegin();
     second_child_->OnDayBegin();
     third_child_->OnDayBegin();
   }
-  void BinaryChildOnDayEnd() {
+  void TernaryChildOnDayEnd() {
     first_child_->OnDayEnd();
     second_child_->OnDayEnd();
     third_child_->OnDayEnd();
   }
-  void BinaryChildExpandStockNumber(size_t nstock) {
+  void TernaryChildExpandStockNumber(size_t nstock) {
     first_child_->ExpandStockNumber(nstock);
     second_child_->ExpandStockNumber(nstock);
     third_child_->ExpandStockNumber(nstock);
