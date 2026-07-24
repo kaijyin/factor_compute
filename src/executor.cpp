@@ -3,10 +3,10 @@
 #include "utils/thread_pool.h"
 
 #include <atomic>
+#include <cassert>
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -34,9 +34,7 @@ void SequentialExecutor::Build(
 }
 
 void SequentialExecutor::Execute() {
-  if (!built_) {
-    throw std::runtime_error("executor is not built");
-  }
+  assert(built_);
   for (const OperatorPtr &node : execution_nodes_) {
     node->Execute();
   }
@@ -89,12 +87,7 @@ void ThreadPoolExecutor::Build(
 }
 
 void ThreadPoolExecutor::Execute() {
-  if (!impl_->built) {
-    throw std::runtime_error("executor is not built");
-  }
-  if (impl_->execution_nodes.empty()) {
-    return;
-  }
+  assert(impl_->built);
 
   for (size_t index = 0; index < impl_->execution_nodes.size(); ++index) {
     impl_->remaining_dependencies[index].store(

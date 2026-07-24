@@ -112,14 +112,6 @@ TEST(FactorGraphTest, DefaultExecutorMatchesRuntimeMode) {
             nullptr);
 }
 
-TEST(FactorGraphTest, ExecutorMustBeBuiltBeforeExecute) {
-  SequentialExecutor sequential_executor;
-  ThreadPoolExecutor thread_pool_executor(2);
-
-  EXPECT_THROW(sequential_executor.Execute(), std::runtime_error);
-  EXPECT_THROW(thread_pool_executor.Execute(), std::runtime_error);
-}
-
 TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
   FactorGraph graph(InitArgs(2, 2, 1));
   graph.Build({"amount", "volume"}, {"vwap", "vwap + 1"},
