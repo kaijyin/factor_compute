@@ -174,9 +174,8 @@ public:
     }
   }
 
-  static std::shared_ptr<BaseOperator> Create(std::vector<Arg> args,
-                                              const OpInitArgs &init_args,
-                                              OperatorType type) {
+  static OperatorPtr Create(std::vector<Arg> args,
+                            const OpInitArgs &init_args, OperatorType type) {
     switch (type) {
 #define OP_CREATE_CASE(op_type, op_class, str_name)                            \
   case OperatorType::op_type:                                                  \

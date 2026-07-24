@@ -378,7 +378,7 @@ struct BaseState {
 
 template <typename RealOp> class UnaryOp : public BaseOperator {
 public:
-  UnaryOp(std::shared_ptr<BaseOperator> &child, const OpInitArgs &init_args)
+  UnaryOp(OperatorPtr &child, const OpInitArgs &init_args)
       : BaseOperator(init_args), child_(child) {}
   void LoadCheckpoint(cereal::BinaryInputArchive &ar) override {
     UnaryChildLoadCheckpoint(ar);
@@ -410,7 +410,7 @@ public:
     child_->ExpandStockNumber(nstock);
   }
 
-  std::shared_ptr<BaseOperator> GetChild() const { return child_; }
+  OperatorPtr GetChild() const { return child_; }
 
   void GetChildren(std::vector<OperatorPtr> &children) const override {
     children.push_back(child_);
@@ -430,7 +430,7 @@ public:
   };
 
 private:
-  std::shared_ptr<BaseOperator> child_;
+  OperatorPtr child_;
 };
 
 template <typename RealOp> class BinaryOp : public BaseOperator {
