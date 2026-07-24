@@ -40,6 +40,19 @@ TEST(SpanApiTest, CollectsUniqueNodesInPostOrder) {
                                       "add(@open,multiply(@close,@open))"}));
 }
 
+TEST(SpanApiTest, ExcludesPrecomputedNodesFromExecutionOrder) {
+  auto [root, expression_map] = FactorUtils::FromExpression(
+      FactorUtils::NormalizeExpression("1 + @open"),
+      std::make_shared<InitArgs>(3), OpExprMap());
+  static_cast<void>(expression_map);
+
+  const std::vector<OperatorPtr> nodes =
+      FactorUtils::CollectExecutionNodes({root});
+
+  ASSERT_EQ(nodes.size(), 1);
+  EXPECT_EQ(nodes.front()->ToString(), "add(1,@open)");
+}
+
 TEST(SpanApiTest, UsesBuildFieldOrder) {
   InitArgs args(3, 2, 1);
   FactorTree tree(args);

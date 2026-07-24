@@ -61,6 +61,8 @@ private:
   }
 
 public:
+  bool IsConstantOp() const override final { return true; }
+
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
     double constant_value = args[0].GetDouble();

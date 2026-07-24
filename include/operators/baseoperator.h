@@ -338,6 +338,8 @@ public:
   //   是否是传输原始输入字段数据的算子,@开头
   virtual bool IsInputDataOp() const { return false; }
 
+  virtual bool IsConstantOp() const { return false; }
+
   inline virtual bool IsCombinedOp() const { return false; }
 
   //   ExpOp需要实现这个接口

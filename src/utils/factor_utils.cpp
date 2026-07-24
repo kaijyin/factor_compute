@@ -463,7 +463,7 @@ CollectExecutionNodes(const std::vector<OperatorPtr> &roots) {
     for (const OperatorPtr &child : children) {
       visit(child);
     }
-    if (!op->IsInputDataOp()) {
+    if (!op->IsInputDataOp() && !op->IsConstantOp()) {
       execution_nodes.push_back(op);
     }
   };
