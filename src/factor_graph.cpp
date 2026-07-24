@@ -7,9 +7,7 @@
 
 #include <cassert>
 #include <cstddef>
-#include <cstdint>
 #include <fstream>
-#include <limits>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
@@ -17,17 +15,6 @@
 #include <vector>
 
 namespace factor_compute {
-namespace {
-
-size_t CheckedMultiply(size_t left, size_t right,
-                       const std::string &description) {
-  if (right != 0 && left > std::numeric_limits<size_t>::max() / right) {
-    throw std::overflow_error(description + " overflows size_t");
-  }
-  return left * right;
-}
-
-} // namespace
 
 FactorGraph::FactorGraph(const InitArgs &init_args)
     : init_args_(std::make_shared<InitArgs>(init_args)),
@@ -103,8 +90,8 @@ void FactorGraph::SetInput(FactorGraphInput input) {
     throw std::invalid_argument("input field count does not match Build()");
   }
 
-  const size_t factor_size = CheckedMultiply(
-      init_args_->batch_size, init_args_->stock_num, "batch_size * stock_num");
+  const size_t factor_size =
+      init_args_->batch_size * init_args_->stock_num;
   for (size_t index = 0; index < columns.size(); ++index) {
     if (columns[index].size() != factor_size) {
       throw std::invalid_argument("input column size mismatch for field: " +
@@ -211,13 +198,11 @@ void FactorGraph::LoadCheckpoint(const std::string &filepath) {
 }
 
 size_t FactorGraph::GetOutputSize() const {
-  return CheckedMultiply(roots_.size(), GetOutputColumnSize(),
-                         "factor_count * batch_size * stock_num");
+  return roots_.size() * GetOutputColumnSize();
 }
 
 size_t FactorGraph::GetOutputColumnSize() const {
-  return CheckedMultiply(init_args_->batch_size, init_args_->stock_num,
-                         "batch_size * stock_num");
+  return init_args_->batch_size * init_args_->stock_num;
 }
 
 } // namespace factor_compute
