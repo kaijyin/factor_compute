@@ -17,6 +17,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #ifndef FACTOR_OPERATOR_ALWAYS_INLINE
@@ -229,27 +230,27 @@ private:
 
 class Arg {
 public:
-  Arg(OperatorPtr op) : ptr_data_(op), type_(ArgType::Operator) {}
-  Arg(int integer) : int_data_(integer), type_(ArgType::Integer) {}
-  Arg(std::string str) : str_data_(str), type_(ArgType::String) {}
-  Arg(double arg) : double_data_(arg), type_(ArgType::Double) {}
+  Arg(OperatorPtr op) : data_(std::move(op)) {}
+  Arg(int integer) : data_(integer) {}
+  Arg(std::string str) : data_(std::move(str)) {}
+  Arg(double arg) : data_(arg) {}
 
-  OperatorPtr GetOperator() const { return ptr_data_; }
+  OperatorPtr GetOperator() const { return std::get<OperatorPtr>(data_); }
 
-  int GetInteger() const { return int_data_; }
+  int GetInteger() const { return std::get<int>(data_); }
 
-  double GetDouble() const { return double_data_; }
+  double GetDouble() const { return std::get<double>(data_); }
 
-  std::string GetString() const { return str_data_; }
+  std::string GetString() const { return std::get<std::string>(data_); }
 
-  ArgType GetType() const { return type_; }
+  ArgType GetType() const {
+    static constexpr std::array<ArgType, 4> kArgTypes = {
+        ArgType::Operator, ArgType::Integer, ArgType::Double, ArgType::String};
+    return kArgTypes[data_.index()];
+  }
 
 private:
-  OperatorPtr ptr_data_;
-  int int_data_;
-  double double_data_;
-  std::string str_data_;
-  ArgType type_;
+  std::variant<OperatorPtr, int, double, std::string> data_;
 };
 
 // 初始化参数。
