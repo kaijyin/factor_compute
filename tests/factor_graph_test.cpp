@@ -1,5 +1,5 @@
+#include "executor.h"
 #include "factor_graph.h"
-#include "utils/factor_utils.h"
 
 #include <atomic>
 #include <chrono>
@@ -28,14 +28,17 @@ public:
 
   void Execute() override { execute_(); }
   void GetChildren(std::vector<OperatorPtr> &children) const override {
+    ++get_children_call_count_;
     children.insert(children.end(), children_.begin(), children_.end());
   }
   std::string ToString() const override { return name_; }
+  size_t GetChildrenCallCount() const { return get_children_call_count_; }
 
 private:
   std::string name_;
   std::vector<OperatorPtr> children_;
   std::function<void()> execute_;
+  mutable size_t get_children_call_count_ = 0;
 };
 
 TEST(FactorGraphTest, RunsReadyNodesConcurrentlyBeforeTheirDependent) {
@@ -55,22 +58,66 @@ TEST(FactorGraphTest, RunsReadyNodesConcurrentlyBeforeTheirDependent) {
     completed_children.fetch_add(1, std::memory_order_release);
   };
 
-  OperatorPtr left = std::make_shared<SchedulerTestOp>(
+  auto left = std::make_shared<SchedulerTestOp>(
       config, "left", std::vector<OperatorPtr>{}, run_child);
-  OperatorPtr right = std::make_shared<SchedulerTestOp>(
+  auto right = std::make_shared<SchedulerTestOp>(
       config, "right", std::vector<OperatorPtr>{}, run_child);
   bool parent_saw_completed_children = false;
-  OperatorPtr parent = std::make_shared<SchedulerTestOp>(
+  auto parent = std::make_shared<SchedulerTestOp>(
       config, "parent", std::vector<OperatorPtr>{left, right}, [&]() {
         parent_saw_completed_children =
             completed_children.load(std::memory_order_acquire) == 2;
       });
 
-  ThreadPool thread_pool(2);
-  FactorUtils::ExecuteNodes({left, right, parent}, thread_pool);
+  ThreadPoolExecutor executor(2);
+  executor.Build({left, right, parent});
+  const size_t get_children_calls_after_build =
+      left->GetChildrenCallCount() + right->GetChildrenCallCount() +
+      parent->GetChildrenCallCount();
+  executor.Execute();
 
   EXPECT_GT(max_running.load(std::memory_order_relaxed), 1);
   EXPECT_TRUE(parent_saw_completed_children);
+  EXPECT_EQ(left->GetChildrenCallCount() + right->GetChildrenCallCount() +
+                parent->GetChildrenCallCount(),
+            get_children_calls_after_build);
+}
+
+TEST(FactorGraphTest, SequentialExecutorUsesTopologicalOrder) {
+  const auto config = std::make_shared<InitArgs>(1);
+  std::vector<std::string> execution_order;
+  OperatorPtr child = std::make_shared<SchedulerTestOp>(
+      config, "child", std::vector<OperatorPtr>{},
+      [&]() { execution_order.push_back("child"); });
+  OperatorPtr parent = std::make_shared<SchedulerTestOp>(
+      config, "parent", std::vector<OperatorPtr>{child},
+      [&]() { execution_order.push_back("parent"); });
+
+  SequentialExecutor executor;
+  executor.Build({child, parent});
+  executor.Execute();
+
+  EXPECT_EQ(execution_order,
+            (std::vector<std::string>{"child", "parent"}));
+}
+
+TEST(FactorGraphTest, DefaultExecutorMatchesRuntimeMode) {
+  std::unique_ptr<Executor> live_executor =
+      CreateDefaultExecutor(InitArgs(1, 1, 4));
+  std::unique_ptr<Executor> backtest_executor =
+      CreateDefaultExecutor(InitArgs(1, 2, 4));
+
+  EXPECT_NE(dynamic_cast<SequentialExecutor *>(live_executor.get()), nullptr);
+  EXPECT_NE(dynamic_cast<ThreadPoolExecutor *>(backtest_executor.get()),
+            nullptr);
+}
+
+TEST(FactorGraphTest, ExecutorMustBeBuiltBeforeExecute) {
+  SequentialExecutor sequential_executor;
+  ThreadPoolExecutor thread_pool_executor(2);
+
+  EXPECT_THROW(sequential_executor.Execute(), std::runtime_error);
+  EXPECT_THROW(thread_pool_executor.Execute(), std::runtime_error);
 }
 
 TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
@@ -88,18 +135,10 @@ TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
   graph.SetOutput(FactorGraphOutput(
       {std::span<double>(vwap_output), std::span<double>(shifted_output)}));
 
-  for (const OperatorPtr &node : graph.GetExecutionNodes()) {
-    if (node->ToString() == "divide(@amount,@volume)") {
-      EXPECT_EQ(node->GetOpResultBuffer().data(), vwap_output.data());
-    } else if (node->ToString() == "add(divide(@amount,@volume),1)") {
-      EXPECT_EQ(node->GetOpResultBuffer().data(), shifted_output.data());
-    }
-  }
   graph.Execute();
 
   EXPECT_EQ(vwap_output, (std::vector<double>{5.0, 10.0, 10.0, 10.0}));
   EXPECT_EQ(shifted_output, (std::vector<double>{6.0, 11.0, 11.0, 11.0}));
-  EXPECT_EQ(graph.GetExecutionNodes().size(), 3);
 }
 
 TEST(FactorGraphTest, RejectsDuplicateFactorExpressions) {
@@ -127,7 +166,6 @@ TEST(FactorGraphTest, ReusesStatefulNicknameAcrossFactors) {
   EXPECT_TRUE(std::isnan(shifted_output[0]));
   EXPECT_DOUBLE_EQ(shifted_output[1], 3.0);
   EXPECT_DOUBLE_EQ(shifted_output[2], 6.0);
-  EXPECT_EQ(graph.GetExecutionNodes().size(), 3);
 }
 
 TEST(FactorGraphTest, SupportsNicknamesDependingOnNicknames) {

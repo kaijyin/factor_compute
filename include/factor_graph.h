@@ -1,10 +1,11 @@
 #pragma once
 
+#include "executor.h"
 #include "operators/baseoperator.h"
-#include "utils/thread_pool.h"
 
 #include <cstddef>
 #include <map>
+#include <memory>
 #include <span>
 #include <string>
 #include <utility>
@@ -68,23 +69,14 @@ public:
   const std::vector<std::string> &GetFactorExpressions() const {
     return factor_expressions_;
   }
-  const std::vector<OperatorPtr> &GetExecutionNodes() const {
-    return execution_nodes_;
-  }
-
 private:
   InitArgsPtr init_args_;
-  ThreadPool thread_pool_;
-  OpExprMap expression_map_;
+  std::unique_ptr<Executor> executor_;
   std::vector<std::string> fields_;
   std::vector<std::string> factor_expressions_;
-  std::vector<std::string> normalized_expressions_;
   std::vector<OperatorPtr> roots_;
   std::vector<OperatorPtr> input_operators_;
-  std::vector<OperatorPtr> execution_nodes_;
   bool built_ = false;
-  bool input_set_ = false;
-  bool output_set_ = false;
 };
 
 } // namespace factor_compute

@@ -156,10 +156,6 @@ double Median(std::vector<double> samples) {
   return samples[samples.size() / 2];
 }
 
-size_t CountComputeNodes(const FactorTree &tree) {
-  return tree.GetExecutionNodes().size();
-}
-
 std::vector<std::span<const double>>
 MakeMatrixSpans(const std::vector<double> &matrix, size_t field_count,
                 size_t stock_num) {
@@ -195,21 +191,10 @@ std::vector<std::vector<double>> MakeSeparatedColumns(size_t field_count,
   return columns;
 }
 
-void ValidateTreeSize(const FactorTree &tree, const TreeCase &tree_case) {
-  const size_t actual_count = CountComputeNodes(tree);
-  if (actual_count != tree_case.operator_count) {
-    throw std::runtime_error(tree_case.name + " expected " +
-                             std::to_string(tree_case.operator_count) +
-                             " operator nodes, got " +
-                             std::to_string(actual_count));
-  }
-}
-
 Measurement MeasureFixedMatrix(const TreeCase &tree_case,
                                const Config &config) {
   FactorTree tree{InitArgs(config.stock_num)};
   tree.Build(tree_case.expression, tree_case.fields);
-  ValidateTreeSize(tree, tree_case);
 
   std::vector<double> matrix(tree_case.fields.size() * config.stock_num);
   for (size_t field = 0; field < tree_case.fields.size(); ++field) {
@@ -252,7 +237,6 @@ Measurement MeasureFixedColumns(const TreeCase &tree_case,
                                 const Config &config) {
   FactorTree tree{InitArgs(config.stock_num)};
   tree.Build(tree_case.expression, tree_case.fields);
-  ValidateTreeSize(tree, tree_case);
 
   std::vector<std::vector<double>> columns =
       MakeSeparatedColumns(tree_case.fields.size(), config.stock_num);
@@ -294,7 +278,6 @@ Measurement MeasureReallocatedColumns(const TreeCase &tree_case,
                                       const Config &config) {
   FactorTree tree{InitArgs(config.stock_num)};
   tree.Build(tree_case.expression, tree_case.fields);
-  ValidateTreeSize(tree, tree_case);
 
   double checksum = 0.0;
   auto run_updates = [&](size_t start_iteration, size_t iteration_count,

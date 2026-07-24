@@ -31,7 +31,7 @@ size_t CheckedMultiply(size_t left, size_t right,
 
 FactorGraph::FactorGraph(const InitArgs &init_args)
     : init_args_(std::make_shared<InitArgs>(init_args)),
-      thread_pool_(init_args.thread_num) {
+      executor_(CreateDefaultExecutor(init_args)) {
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 
@@ -45,10 +45,8 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
 
   OpExprMap expression_map;
   std::vector<OperatorPtr> roots;
-  std::vector<std::string> normalized_expressions;
   std::unordered_set<std::string> unique_factor_expressions;
   roots.reserve(factor_expressions.size());
-  normalized_expressions.reserve(factor_expressions.size());
 
   for (const std::string &factor_expression : factor_expressions) {
     if (factor_expression.empty()) {
@@ -65,7 +63,6 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
                                   root_expression);
     }
     roots.push_back(std::move(root));
-    normalized_expressions.push_back(root_expression);
     expression_map = std::move(updated_expression_map);
   }
 
@@ -86,16 +83,15 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
                                                             : input->second);
   }
 
-  expression_map_ = std::move(expression_map);
+  std::vector<OperatorPtr> execution_nodes =
+      FactorUtils::CollectExecutionNodes(roots);
+  executor_->Build(execution_nodes);
+
   fields_ = fields;
   factor_expressions_ = factor_expressions;
-  normalized_expressions_ = std::move(normalized_expressions);
   roots_ = std::move(roots);
   input_operators_ = std::move(input_operators);
-  execution_nodes_ = FactorUtils::CollectExecutionNodes(roots_);
   built_ = true;
-  input_set_ = false;
-  output_set_ = false;
 }
 
 void FactorGraph::SetInput(FactorGraphInput input) {
@@ -122,7 +118,6 @@ void FactorGraph::SetInput(FactorGraphInput input) {
           ->SetInput(columns[field]);
     }
   }
-  input_set_ = true;
 }
 
 void FactorGraph::SetOutput(FactorGraphOutput output) {
@@ -145,15 +140,12 @@ void FactorGraph::SetOutput(FactorGraphOutput output) {
   for (size_t factor = 0; factor < columns.size(); ++factor) {
     roots_[factor]->BindOutput(columns[factor]);
   }
-  output_set_ = true;
 }
 
 void FactorGraph::Execute() {
   assert(built_);
-  assert(input_set_);
-  assert(output_set_);
 
-  FactorUtils::ExecuteNodes(execution_nodes_, thread_pool_);
+  executor_->Execute();
 }
 
 void FactorGraph::OnDayBegin() {

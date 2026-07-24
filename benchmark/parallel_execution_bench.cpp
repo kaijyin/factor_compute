@@ -37,6 +37,7 @@ struct TreeCase {
   std::string name;
   std::string expression;
   std::vector<std::string> fields;
+  size_t node_count;
 };
 
 struct Measurement {
@@ -129,10 +130,11 @@ std::string MergeBalanced(std::vector<std::string> branches) {
   return std::move(branches.front());
 }
 
-TreeCase MakeTreeCase(std::string name, std::string expression) {
+TreeCase MakeTreeCase(std::string name, std::string expression,
+                      size_t node_count) {
   const factor_compute::ParsedExpression parsed =
       FactorTree::ParseExpression(expression);
-  return {std::move(name), std::move(expression), parsed.fields};
+  return {std::move(name), std::move(expression), parsed.fields, node_count};
 }
 
 std::vector<TreeCase> BuildTreeCases() {
@@ -142,7 +144,8 @@ std::vector<TreeCase> BuildTreeCases() {
   for (size_t depth = 0; depth < 24; ++depth) {
     serial = "abs(" + serial + ")";
   }
-  cases.push_back(MakeTreeCase("serial_chain_24", std::move(serial)));
+  cases.push_back(
+      MakeTreeCase("serial_chain_24", std::move(serial), 24));
 
   std::vector<std::string> balanced_branches;
   for (size_t branch = 0; branch < 4; ++branch) {
@@ -158,16 +161,18 @@ std::vector<TreeCase> BuildTreeCases() {
     }
     balanced_branches.push_back(std::move(expression));
   }
-  cases.push_back(MakeTreeCase("balanced_4x6",
-                               MergeBalanced(std::move(balanced_branches))));
+  cases.push_back(
+      MakeTreeCase("balanced_4x6",
+                   MergeBalanced(std::move(balanced_branches)), 27));
 
   std::vector<std::string> wide_branches;
   for (size_t branch = 0; branch < 8; ++branch) {
     wide_branches.push_back("cs_zscore(add(@f" + std::to_string(branch) +
                             "," + std::to_string(branch + 1) + "))");
   }
-  cases.push_back(MakeTreeCase("wide_8_cs_zscore",
-                               MergeBalanced(std::move(wide_branches))));
+  cases.push_back(
+      MakeTreeCase("wide_8_cs_zscore",
+                   MergeBalanced(std::move(wide_branches)), 23));
   return cases;
 }
 
@@ -231,7 +236,7 @@ Measurement Measure(const TreeCase &tree_case, size_t thread_count,
   const double execution_count = static_cast<double>(config.samples) *
                                  static_cast<double>(config.iterations);
   return {tree_case.name,
-          tree.GetExecutionNodes().size(),
+          tree_case.node_count,
           thread_count,
           batch_size,
           stock_count,

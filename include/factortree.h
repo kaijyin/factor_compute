@@ -1,6 +1,6 @@
 #pragma once
+#include "executor.h"
 #include "operators/baseoperator.h"
-#include "utils/thread_pool.h"
 
 #include <cstddef>
 #include <memory>
@@ -65,9 +65,6 @@ public:
   std::string ToString() const { return root_->ToString(); }
 
   const std::vector<std::string> &GetFields() const { return fields_; }
-  const std::vector<OperatorPtr> &GetExecutionNodes() const {
-    return execution_nodes_;
-  }
   size_t GetOutputSize() const {
     return init_args_->batch_size * init_args_->stock_num;
   }
@@ -81,17 +78,12 @@ public:
   static ParsedExpression ParseExpression(const std::string &expression);
 
 private:
-  std::string expression_;
   OperatorPtr root_;
-  OpExprMap expr_map_;
   InitArgsPtr init_args_;
-  ThreadPool thread_pool_;
+  std::unique_ptr<Executor> executor_;
   std::vector<std::string> fields_;
   std::vector<OperatorPtr> input_operators_;
-  std::vector<OperatorPtr> execution_nodes_;
   bool built_ = false;
-  bool input_set_ = false;
-  bool output_set_ = false;
 };
 
 } // namespace factor_compute

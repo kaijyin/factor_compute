@@ -1,6 +1,8 @@
 #include "factortree.h"
+#include "utils/factor_utils.h"
 
 #include <cmath>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -22,11 +24,14 @@ TEST(SpanApiTest, ParseExpressionReturnsNormalizedExpressionAndFields) {
 }
 
 TEST(SpanApiTest, CollectsUniqueNodesInPostOrder) {
-  FactorTree tree(3);
-  tree.Build("@open + (@close * @open)", {"open", "close"});
+  auto [root, expression_map] = FactorUtils::FromExpression(
+      FactorUtils::NormalizeExpression("@open + (@close * @open)"),
+      std::make_shared<InitArgs>(3), OpExprMap());
+  static_cast<void>(expression_map);
 
   std::vector<std::string> nodes;
-  for (const OperatorPtr &node : tree.GetExecutionNodes()) {
+  for (const OperatorPtr &node :
+       FactorUtils::CollectExecutionNodes({root})) {
     nodes.push_back(node->ToString());
   }
 

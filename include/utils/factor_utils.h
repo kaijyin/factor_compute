@@ -1,7 +1,6 @@
 #pragma once
 
 #include "operators/baseoperator.h"
-#include "utils/thread_pool.h"
 
 #include <map>
 #include <string>
@@ -33,10 +32,5 @@ FromExpression(const std::string &expression, InitArgsPtr config,
 
 std::vector<OperatorPtr>
 CollectExecutionNodes(const std::vector<OperatorPtr> &roots);
-
-// Executes a DAG in dependency order, submitting a node as soon as all of its
-// non-input children have completed.
-void ExecuteNodes(const std::vector<OperatorPtr> &execution_nodes,
-                  ThreadPool &thread_pool);
 
 } // namespace factor_compute::FactorUtils

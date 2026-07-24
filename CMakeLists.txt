@@ -41,6 +41,7 @@ find_package(xsimd CONFIG REQUIRED)
 
 # 添加源文件
 set(SOURCES
+    src/executor.cpp
     src/factor_graph.cpp
     src/factortree.cpp
     src/utils/factor_utils.cpp
@@ -139,6 +140,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libFactorTree_merged.a
 
 # 安装头文件 - 只安装特定的公开API头文件
 install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/executor.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_graph.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factortree.h"
     DESTINATION include/factor_tree

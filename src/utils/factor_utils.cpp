@@ -2,7 +2,6 @@
 
 #include "operators/helper.h"
 
-#include <atomic>
 #include <cctype>
 
 #include <functional>
@@ -472,64 +471,6 @@ CollectExecutionNodes(const std::vector<OperatorPtr> &roots) {
     visit(root);
   }
   return execution_nodes;
-}
-
-void ExecuteNodes(const std::vector<OperatorPtr> &execution_nodes,
-                  ThreadPool &thread_pool) {
-  if (execution_nodes.empty()) {
-    return;
-  }
-
-  std::unordered_map<const BaseOperator *, size_t> node_indices;
-  node_indices.reserve(execution_nodes.size());
-  for (size_t index = 0; index < execution_nodes.size(); ++index) {
-    node_indices.emplace(execution_nodes[index].get(), index);
-  }
-
-  std::vector<std::vector<size_t>> dependents(execution_nodes.size());
-  std::vector<size_t> dependency_counts(execution_nodes.size(), 0);
-  for (size_t parent_index = 0; parent_index < execution_nodes.size();
-       ++parent_index) {
-    std::vector<OperatorPtr> children;
-    execution_nodes[parent_index]->GetChildren(children);
-    std::unordered_set<size_t> unique_children;
-    for (const OperatorPtr &child : children) {
-      const auto child_index = node_indices.find(child.get());
-      if (child_index == node_indices.end() ||
-          !unique_children.insert(child_index->second).second) {
-        continue;
-      }
-      dependents[child_index->second].push_back(parent_index);
-      ++dependency_counts[parent_index];
-    }
-  }
-
-  std::vector<std::atomic<size_t>> remaining_dependencies(
-      execution_nodes.size());
-  for (size_t index = 0; index < execution_nodes.size(); ++index) {
-    remaining_dependencies[index].store(dependency_counts[index],
-                                         std::memory_order_relaxed);
-  }
-
-  std::function<void(size_t)> submit;
-  submit = [&](size_t index) {
-    thread_pool.SubmitVoid([&, index]() {
-      execution_nodes[index]->Execute();
-      for (const size_t dependent : dependents[index]) {
-        if (remaining_dependencies[dependent].fetch_sub(
-                1, std::memory_order_acq_rel) == 1) {
-          submit(dependent);
-        }
-      }
-    });
-  };
-
-  for (size_t index = 0; index < execution_nodes.size(); ++index) {
-    if (dependency_counts[index] == 0) {
-      submit(index);
-    }
-  }
-  thread_pool.WaitAll();
 }
 
 } // namespace factor_compute::FactorUtils

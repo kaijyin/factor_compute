@@ -91,10 +91,16 @@ tree.Execute();
 `batch_size` 次。`Input` 和 `Output` 不拥有内存，底层数组必须至少存活到
 `Execute()` 返回。
 
-第三个参数 `thread_num` 是同时执行的算子节点上限。执行器会在子节点完成后
-立即调度依赖它的节点，因此互不依赖的分支可以并行执行；单个算子内部的
-`batch_size` 个截面仍保持顺序，以保证时序状态正确。将 `thread_num` 设为
-可用 CPU 核心数附近通常是合适的起点，但并行度最终受计算图宽度限制。
+执行策略由 `batch_size` 自动选择：实盘模式（`batch_size == 1`）按照拓扑
+顺序同步执行，避免线程池调度开销；回测模式（`batch_size > 1`）把就绪节点
+提交到线程池，互不依赖的分支可以并行执行。第三个参数 `thread_num` 是回测
+模式下同时执行的算子节点上限。单个算子内部的 `batch_size` 个截面仍保持
+顺序，以保证时序状态正确。
+
+`FactorTree::Build()` 和 `FactorGraph::Build()` 会把拓扑执行序列传给
+`Executor::Build()`，执行器在这里生成并保存执行计划；之后每次
+`Execute()` 只运行已有计划，不再分析节点依赖。后续增加子图并行策略时，
+只需扩展内部 Executor 工厂，无需修改 FactorTree 或 FactorGraph 的公开接口。
 
 ## 5. FactorGraph
 

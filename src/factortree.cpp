@@ -19,7 +19,7 @@ namespace factor_compute {
 
 FactorTree::FactorTree(const InitArgs &init_args)
     : root_(nullptr), init_args_(std::make_shared<InitArgs>(init_args)),
-      thread_pool_(init_args.thread_num) {
+      executor_(CreateDefaultExecutor(init_args)) {
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 
@@ -50,21 +50,21 @@ void FactorTree::Build(const std::string &expression,
     }
   }
 
-  expression_ = expression;
-  root_ = std::move(root);
-  expr_map_ = std::move(expression_map);
-  fields_ = fields;
-  input_operators_.clear();
-  input_operators_.reserve(fields_.size());
-  for (const std::string &field : fields_) {
-    const auto input = expr_map_.find("@" + field);
-    input_operators_.push_back(input == expr_map_.end() ? nullptr
-                                                       : input->second);
+  std::vector<OperatorPtr> execution_nodes =
+      FactorUtils::CollectExecutionNodes({root});
+  std::vector<OperatorPtr> input_operators;
+  input_operators.reserve(fields.size());
+  for (const std::string &field : fields) {
+    const auto input = expression_map.find("@" + field);
+    input_operators.push_back(input == expression_map.end() ? nullptr
+                                                            : input->second);
   }
-  execution_nodes_ = FactorUtils::CollectExecutionNodes({root_});
+  executor_->Build(execution_nodes);
+
+  root_ = std::move(root);
+  fields_ = fields;
+  input_operators_ = std::move(input_operators);
   built_ = true;
-  input_set_ = false;
-  output_set_ = false;
 }
 
 void FactorTree::SetInput(FactorTreeInput input) {
@@ -95,7 +95,6 @@ void FactorTree::SetInput(FactorTreeInput input) {
           ->SetInput(columns[field]);
     }
   }
-  input_set_ = true;
 }
 
 void FactorTree::SetOutput(FactorTreeOutput output) {
@@ -108,15 +107,12 @@ void FactorTree::SetOutput(FactorTreeOutput output) {
   }
 
   root_->BindOutput(output.GetValues());
-  output_set_ = true;
 }
 
 void FactorTree::Execute() {
   assert(built_);
-  assert(input_set_);
-  assert(output_set_);
 
-  FactorUtils::ExecuteNodes(execution_nodes_, thread_pool_);
+  executor_->Execute();
 }
 
 void FactorTree::SaveCheckpoint(const std::string &filename) {
