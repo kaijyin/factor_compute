@@ -43,7 +43,7 @@ find_package(xsimd CONFIG REQUIRED)
 set(SOURCES
     src/executor.cpp
     src/factor_graph.cpp
-    src/factortree.cpp
+    src/factor_tree.cpp
     src/utils/factor_utils.cpp
     src/utils/thread_pool.cpp
 )
@@ -142,7 +142,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libFactorTree_merged.a
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/include/executor.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_graph.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/factortree.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_tree.h"
     DESTINATION include/factor_tree
     COMPONENT dev)
 

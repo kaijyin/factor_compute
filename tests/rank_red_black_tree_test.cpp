@@ -1,4 +1,4 @@
-#include "factortree.h"
+#include "factor_tree.h"
 #include "operators/baseoperator.h"
 #include "utils/rank_red_black_tree.h"
 

@@ -66,7 +66,7 @@ python demo.py
 是一个相同长度的 `std::span<double>`。
 
 ```cpp
-#include "factor_tree/factortree.h"
+#include "factor_tree/factor_tree.h"
 
 #include <span>
 #include <vector>

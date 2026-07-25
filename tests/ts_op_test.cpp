@@ -1,4 +1,4 @@
-#include "factortree.h"
+#include "factor_tree.h"
 #include "test_utils.h"
 #include "utils/mathutils.h"
 

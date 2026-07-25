@@ -1,4 +1,4 @@
-#include "factor_tree/factortree.h"
+#include "factor_tree/factor_tree.h"
 
 #include <cmath>
 #include <cstdio>
