@@ -38,7 +38,7 @@ bool IsNumber(const std::string &str) {
   // 确保字符串包含至少一个数字（不仅仅是 "-" 或 "."）
   return has_digit;
 }
-} // namespace
+}  // namespace
 
 // (枚举类型，算子类，算子名称)
 #define OPERATOR_REGISTRY(ENTRY)                                               \
@@ -159,7 +159,7 @@ bool IsNumber(const std::string &str) {
   ENTRY(TsTopkRawSkew, TsTopkRawSkewOp, "ts_topk_rawskew")                     \
   ENTRY(TsBotkRawSkew, TsBotkRawSkewOp, "ts_botk_rawskew")
 
-class OperatorHelper {
+class OperatorFactor {
 public:
   static std::vector<ArgType> GetArgTypes(OperatorType type) {
     switch (type) {
@@ -206,4 +206,4 @@ public:
     return it->second;
   }
 };
-} // namespace factor_compute
+}  // namespace factor_compute

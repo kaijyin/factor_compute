@@ -1,6 +1,6 @@
 #include "utils/factor_utils.h"
 
-#include "operators/helper.h"
+#include "operators/op_factor.h"
 
 #include <cctype>
 
@@ -386,13 +386,13 @@ FromExpression(const std::string &expression, InitArgsPtr config,
             "parse expression failed, please check the operator document");
       }
       std::string operator_name = values[index++];
-      const OperatorType operator_type = OperatorHelper::StrToOp(operator_name);
+      const OperatorType operator_type = OperatorFactor::StrToOp(operator_name);
       if (operator_type == OperatorType::Constant) {
         --index;
       }
 
       const std::vector<ArgType> argument_types =
-          OperatorHelper::GetArgTypes(operator_type);
+          OperatorFactor::GetArgTypes(operator_type);
       std::vector<Arg> arguments;
       for (const ArgType argument_type : argument_types) {
         if (static_cast<size_t>(index) >= values.size()) {
@@ -414,7 +414,7 @@ FromExpression(const std::string &expression, InitArgsPtr config,
 
       OpInitArgs init_args{.config = config};
       OperatorPtr op =
-          OperatorHelper::Create(arguments, init_args, operator_type);
+          OperatorFactor::Create(arguments, init_args, operator_type);
       const std::string normalized_expression = op->ToString();
       if (op->IsCombinedOp()) {
         op->BuildFromExpression(FromExpression);
