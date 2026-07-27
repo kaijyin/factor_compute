@@ -112,6 +112,13 @@ TEST(FactorGraphTest, DefaultExecutorMatchesRuntimeMode) {
             nullptr);
 }
 
+TEST(FactorGraphTest, FactorGraphExecutorUsesStaticSubgraphsForBatchMode) {
+  const auto config = std::make_shared<InitArgs>(1, 2, 2);
+  std::unique_ptr<Executor> executor = CreateFactorGraphExecutor(config);
+
+  EXPECT_NE(dynamic_cast<SubgraphExecutor *>(executor.get()), nullptr);
+}
+
 TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
   FactorGraph graph(InitArgs(2, 2, 1));
   graph.Build({"amount", "volume"}, {"vwap", "vwap + 1"},
@@ -160,6 +167,31 @@ TEST(FactorGraphTest, ReusesStatefulNicknameAcrossFactors) {
   EXPECT_DOUBLE_EQ(shifted_output[2], 6.0);
 }
 
+TEST(FactorGraphTest, SubgraphsPreserveFactorOrderAndStatefulResults) {
+  FactorGraph graph(InitArgs(1, 3, 2));
+  graph.Build({"price"},
+              {"ts_mean(price,2)", "ts_mean(price,2) + 1",
+               "ts_mean(price,2) + 2", "ts_mean(price,2) + 3"});
+
+  std::vector<double> price = {1.0, 3.0, 8.0};
+  std::vector<std::vector<double>> outputs(
+      4, std::vector<double>(price.size(), 0.0));
+  graph.SetInput(FactorGraphInput({std::span<const double>(price)}));
+  graph.SetOutput(FactorGraphOutput(
+      {std::span<double>(outputs[0]), std::span<double>(outputs[1]),
+       std::span<double>(outputs[2]), std::span<double>(outputs[3])}));
+  graph.Execute();
+
+  for (size_t batch = 0; batch < price.size(); ++batch) {
+    const double expected_mean =
+        batch == 0 ? price[batch] : (price[batch - 1] + price[batch]) / 2.0;
+    for (size_t factor = 0; factor < outputs.size(); ++factor) {
+      EXPECT_DOUBLE_EQ(outputs[factor][batch],
+                       expected_mean + static_cast<double>(factor));
+    }
+  }
+}
+
 TEST(FactorGraphTest, SupportsNicknamesDependingOnNicknames) {
   FactorGraph graph(InitArgs(2));
   graph.Build({"amount", "volume"}, {"scaled"},
@@ -182,7 +214,7 @@ TEST(FactorGraphTest, RestoresSharedGraphCheckpoint) {
       "factor_graph_checkpoint_test.bin";
   std::filesystem::remove(checkpoint);
 
-  FactorGraph graph(InitArgs(1, 2, 1));
+  FactorGraph graph(InitArgs(1, 2, 2));
   graph.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1"});
   std::vector<double> first_input = {1.0, 3.0};
   std::vector<double> first_mean_output(2, 0.0);
@@ -193,7 +225,7 @@ TEST(FactorGraphTest, RestoresSharedGraphCheckpoint) {
   graph.Execute();
   graph.SaveCheckpoint(checkpoint.string());
 
-  FactorGraph restored(InitArgs(1, 2, 1));
+  FactorGraph restored(InitArgs(1, 2, 2));
   restored.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1"});
   restored.LoadCheckpoint(checkpoint.string());
 

@@ -1,6 +1,5 @@
 #include "factor_graph.h"
 
-#include "operators/data.h"
 #include "utils/factor_utils.h"
 
 #include <cereal/archives/binary.hpp>
@@ -18,7 +17,7 @@ namespace factor_compute {
 
 FactorGraph::FactorGraph(const InitArgs &init_args)
     : init_args_(std::make_shared<InitArgs>(init_args)),
-      executor_(CreateDefaultExecutor(init_args)) {
+      executor_(CreateFactorGraphExecutor(init_args_)) {
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 
@@ -31,9 +30,11 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
   }
 
   OpExprMap expression_map;
-  std::vector<OperatorPtr> roots;
+  std::vector<std::string> normalized_factor_expressions;
+  std::vector<OperatorPtr> logical_roots;
   std::unordered_set<std::string> unique_factor_expressions;
-  roots.reserve(factor_expressions.size());
+  normalized_factor_expressions.reserve(factor_expressions.size());
+  logical_roots.reserve(factor_expressions.size());
 
   for (const std::string &factor_expression : factor_expressions) {
     if (factor_expression.empty()) {
@@ -49,7 +50,8 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
       throw std::invalid_argument("duplicate factor expression: " +
                                   root_expression);
     }
-    roots.push_back(std::move(root));
+    normalized_factor_expressions.push_back(root_expression);
+    logical_roots.push_back(std::move(root));
     expression_map = std::move(updated_expression_map);
   }
 
@@ -62,22 +64,13 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
     }
   }
 
-  std::vector<OperatorPtr> input_operators;
-  input_operators.reserve(fields.size());
-  for (const std::string &field : fields) {
-    const auto input = expression_map.find("@" + field);
-    input_operators.push_back(input == expression_map.end() ? nullptr
-                                                            : input->second);
-  }
-
-  std::vector<OperatorPtr> execution_nodes =
-      FactorUtils::CollectExecutionNodes(roots);
-  executor_->Build(execution_nodes);
+  auto graph = std::make_shared<const DagGraph>(FactorUtils::BuildDagGraph(
+      fields, normalized_factor_expressions, logical_roots));
+  executor_->Build(graph);
 
   fields_ = fields;
   factor_expressions_ = factor_expressions;
-  roots_ = std::move(roots);
-  input_operators_ = std::move(input_operators);
+  graph_ = std::move(graph);
   built_ = true;
 }
 
@@ -99,12 +92,7 @@ void FactorGraph::SetInput(FactorGraphInput input) {
     }
   }
 
-  for (size_t field = 0; field < fields_.size(); ++field) {
-    if (input_operators_[field] != nullptr) {
-      std::static_pointer_cast<DataOp>(input_operators_[field])
-          ->SetInput(columns[field]);
-    }
-  }
+  executor_->SetInput(columns);
 }
 
 void FactorGraph::SetOutput(FactorGraphOutput output) {
@@ -112,7 +100,7 @@ void FactorGraph::SetOutput(FactorGraphOutput output) {
     throw std::runtime_error("FactorGraph is not built");
   }
   const auto &columns = output.GetColumns();
-  if (columns.size() != roots_.size()) {
+  if (columns.size() != factor_expressions_.size()) {
     throw std::invalid_argument(
         "output column count must equal factor expression count");
   }
@@ -124,9 +112,7 @@ void FactorGraph::SetOutput(FactorGraphOutput output) {
           std::to_string(factor));
     }
   }
-  for (size_t factor = 0; factor < columns.size(); ++factor) {
-    roots_[factor]->BindOutput(columns[factor]);
-  }
+  executor_->SetOutput(columns);
 }
 
 void FactorGraph::Execute() {
@@ -139,24 +125,14 @@ void FactorGraph::OnDayBegin() {
   if (!built_) {
     throw std::runtime_error("FactorGraph is not built");
   }
-  std::unordered_set<const BaseOperator *> visited;
-  for (const OperatorPtr &root : roots_) {
-    if (visited.insert(root.get()).second) {
-      root->OnDayBegin();
-    }
-  }
+  executor_->OnDayBegin();
 }
 
 void FactorGraph::OnDayEnd() {
   if (!built_) {
     throw std::runtime_error("FactorGraph is not built");
   }
-  std::unordered_set<const BaseOperator *> visited;
-  for (const OperatorPtr &root : roots_) {
-    if (visited.insert(root.get()).second) {
-      root->OnDayEnd();
-    }
-  }
+  executor_->OnDayEnd();
 }
 
 void FactorGraph::SaveCheckpoint(const std::string &filepath) {
@@ -165,10 +141,8 @@ void FactorGraph::SaveCheckpoint(const std::string &filepath) {
   }
   std::ofstream output(filepath, std::ios::binary);
   ::cereal::BinaryOutputArchive archive(output);
-  archive(init_args_->stock_num, roots_.size());
-  for (const OperatorPtr &root : roots_) {
-    root->SaveCheckpoint(archive);
-  }
+  archive(init_args_->stock_num, factor_expressions_.size());
+  executor_->SaveCheckpoint(archive);
 }
 
 void FactorGraph::LoadCheckpoint(const std::string &filepath) {
@@ -180,25 +154,21 @@ void FactorGraph::LoadCheckpoint(const std::string &filepath) {
   size_t checkpoint_stock_num = 0;
   size_t checkpoint_root_count = 0;
   archive(checkpoint_stock_num, checkpoint_root_count);
-  if (checkpoint_root_count != roots_.size()) {
+  if (checkpoint_root_count != factor_expressions_.size()) {
     throw std::runtime_error("checkpoint factor count does not match graph");
   }
   if (checkpoint_stock_num > init_args_->stock_num) {
     throw std::runtime_error(
         "checkpoint stock count exceeds configured stock count");
   }
-  for (const OperatorPtr &root : roots_) {
-    root->LoadCheckpoint(archive);
-  }
+  executor_->LoadCheckpoint(archive);
   if (checkpoint_stock_num < init_args_->stock_num) {
-    for (const OperatorPtr &root : roots_) {
-      root->ExpandStockNumber(init_args_->stock_num);
-    }
+    executor_->ExpandStockNumber(init_args_->stock_num);
   }
 }
 
 size_t FactorGraph::GetOutputSize() const {
-  return roots_.size() * GetOutputColumnSize();
+  return factor_expressions_.size() * GetOutputColumnSize();
 }
 
 size_t FactorGraph::GetOutputColumnSize() const {

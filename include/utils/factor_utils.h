@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dag_graph.h"
 #include "operators/baseoperator.h"
 
 #include <map>
@@ -32,5 +33,9 @@ FromExpression(const std::string &expression, InitArgsPtr config,
 
 std::vector<OperatorPtr>
 CollectExecutionNodes(const std::vector<OperatorPtr> &roots);
+
+DagGraph BuildDagGraph(const std::vector<std::string>& fields,
+                       const std::vector<std::string>& factor_expressions,
+                       const std::vector<OperatorPtr>& roots);
 
 } // namespace factor_compute::FactorUtils

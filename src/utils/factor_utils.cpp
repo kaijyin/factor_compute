@@ -473,4 +473,46 @@ CollectExecutionNodes(const std::vector<OperatorPtr> &roots) {
   return execution_nodes;
 }
 
+DagGraph BuildDagGraph(const std::vector<std::string>& fields,
+                       const std::vector<std::string>& factor_expressions,
+                       const std::vector<OperatorPtr>& roots) {
+  std::vector<DagNode> nodes;
+  std::unordered_map<const BaseOperator*, DagNodeId> node_ids;
+  std::function<DagNodeId(const OperatorPtr&)> visit =
+      [&](const OperatorPtr& op) {
+        const auto existing = node_ids.find(op.get());
+        if (existing != node_ids.end()) {
+          return existing->second;
+        }
+
+        std::vector<OperatorPtr> children;
+        op->GetChildren(children);
+        std::vector<DagNodeId> dependencies;
+        dependencies.reserve(children.size());
+        for (const OperatorPtr& child : children) {
+          dependencies.push_back(visit(child));
+        }
+
+        const DagNodeId node_id = nodes.size();
+        node_ids.emplace(op.get(), node_id);
+        nodes.push_back(DagNode{
+            .normalized_expression = op->ToString(),
+            .dependencies = std::move(dependencies),
+            .estimated_cost = op->IsInputDataOp() || op->IsConstantOp() ? 0
+                                                                        : 1,
+            .is_executable =
+                !op->IsInputDataOp() && !op->IsConstantOp(),
+        });
+        return node_id;
+      };
+
+  std::vector<DagNodeId> factor_roots;
+  factor_roots.reserve(roots.size());
+  for (const OperatorPtr& root : roots) {
+    factor_roots.push_back(visit(root));
+  }
+  return DagGraph(fields, factor_expressions, std::move(nodes),
+                  std::move(factor_roots));
+}
+
 } // namespace factor_compute::FactorUtils

@@ -62,15 +62,15 @@ public:
   void SetOutput(FactorTreeOutput output);
   void Execute();
 
-  std::string ToString() const { return root_->ToString(); }
+  std::string ToString() const;
 
   const std::vector<std::string> &GetFields() const { return fields_; }
   size_t GetOutputSize() const {
     return init_args_->batch_size * init_args_->stock_num;
   }
 
-  void OnDayBegin() { root_->OnDayBegin(); }
-  void OnDayEnd() { root_->OnDayEnd(); }
+  void OnDayBegin();
+  void OnDayEnd();
 
   void SaveCheckpoint(const std::string &filename);
   void LoadCheckpoint(const std::string &filename);
@@ -78,11 +78,10 @@ public:
   static ParsedExpression ParseExpression(const std::string &expression);
 
 private:
-  OperatorPtr root_;
   InitArgsPtr init_args_;
   std::unique_ptr<Executor> executor_;
+  std::shared_ptr<const DagGraph> graph_;
   std::vector<std::string> fields_;
-  std::vector<OperatorPtr> input_operators_;
   bool built_ = false;
 };
 

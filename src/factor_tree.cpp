@@ -1,6 +1,5 @@
 #include "factor_tree.h"
 
-#include "operators/data.h"
 #include "utils/factor_utils.h"
 
 #include <cereal/archives/binary.hpp>
@@ -18,16 +17,12 @@
 namespace factor_compute {
 
 FactorTree::FactorTree(const InitArgs &init_args)
-    : root_(nullptr), init_args_(std::make_shared<InitArgs>(init_args)),
-      executor_(CreateDefaultExecutor(init_args)) {
+    : init_args_(std::make_shared<InitArgs>(init_args)),
+      executor_(CreateDefaultExecutor(init_args_)) {
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 
-FactorTree::~FactorTree() {
-  if (root_) {
-    root_ = nullptr;
-  }
-}
+FactorTree::~FactorTree() = default;
 
 void FactorTree::Build(const std::string &expression,
                        const std::vector<std::string> &fields) {
@@ -50,20 +45,13 @@ void FactorTree::Build(const std::string &expression,
     }
   }
 
-  std::vector<OperatorPtr> execution_nodes =
-      FactorUtils::CollectExecutionNodes({root});
-  std::vector<OperatorPtr> input_operators;
-  input_operators.reserve(fields.size());
-  for (const std::string &field : fields) {
-    const auto input = expression_map.find("@" + field);
-    input_operators.push_back(input == expression_map.end() ? nullptr
-                                                            : input->second);
-  }
-  executor_->Build(execution_nodes);
+  const std::vector<std::string> factor_expressions{root->ToString()};
+  auto graph = std::make_shared<const DagGraph>(FactorUtils::BuildDagGraph(
+      fields, factor_expressions, {root}));
+  executor_->Build(graph);
 
-  root_ = std::move(root);
+  graph_ = std::move(graph);
   fields_ = fields;
-  input_operators_ = std::move(input_operators);
   built_ = true;
 }
 
@@ -89,12 +77,7 @@ void FactorTree::SetInput(FactorTreeInput input) {
     }
   }
 
-  for (size_t field = 0; field < fields_.size(); ++field) {
-    if (input_operators_[field] != nullptr) {
-      std::static_pointer_cast<DataOp>(input_operators_[field])
-          ->SetInput(columns[field]);
-    }
-  }
+  executor_->SetInput(columns);
 }
 
 void FactorTree::SetOutput(FactorTreeOutput output) {
@@ -106,7 +89,7 @@ void FactorTree::SetOutput(FactorTreeOutput output) {
         "output size must equal batch_size * stock_num");
   }
 
-  root_->BindOutput(output.GetValues());
+  executor_->SetOutput({output.GetValues()});
 }
 
 void FactorTree::Execute() {
@@ -115,27 +98,48 @@ void FactorTree::Execute() {
   executor_->Execute();
 }
 
+std::string FactorTree::ToString() const {
+  if (!built_) {
+    throw std::runtime_error("FactorTree is not built");
+  }
+  return graph_->GetFactorExpressions().front();
+}
+
+void FactorTree::OnDayBegin() {
+  if (!built_) {
+    throw std::runtime_error("FactorTree is not built");
+  }
+  executor_->OnDayBegin();
+}
+
+void FactorTree::OnDayEnd() {
+  if (!built_) {
+    throw std::runtime_error("FactorTree is not built");
+  }
+  executor_->OnDayEnd();
+}
+
 void FactorTree::SaveCheckpoint(const std::string &filename) {
-  if (!root_) {
+  if (!built_) {
     throw std::runtime_error("FactorTree is not initialized.");
   }
   std::ofstream output(filename, std::ios::binary);
   ::cereal::BinaryOutputArchive archive(output);
   archive(init_args_->stock_num);
-  root_->SaveCheckpoint(archive);
+  executor_->SaveCheckpoint(archive);
 }
 
 void FactorTree::LoadCheckpoint(const std::string &filename) {
-  if (!root_) {
+  if (!built_) {
     throw std::runtime_error("FactorTree is not initialized.");
   }
   std::ifstream input(filename, std::ios::binary);
   ::cereal::BinaryInputArchive archive(input);
   size_t checkpoint_stock_num = 0;
   archive(checkpoint_stock_num);
-  root_->LoadCheckpoint(archive);
+  executor_->LoadCheckpoint(archive);
   if (checkpoint_stock_num < init_args_->stock_num) {
-    root_->ExpandStockNumber(init_args_->stock_num);
+    executor_->ExpandStockNumber(init_args_->stock_num);
   }
 }
 

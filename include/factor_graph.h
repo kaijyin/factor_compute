@@ -72,10 +72,9 @@ public:
 private:
   InitArgsPtr init_args_;
   std::unique_ptr<Executor> executor_;
+  std::shared_ptr<const DagGraph> graph_;
   std::vector<std::string> fields_;
   std::vector<std::string> factor_expressions_;
-  std::vector<OperatorPtr> roots_;
-  std::vector<OperatorPtr> input_operators_;
   bool built_ = false;
 };
 

@@ -1,25 +1,220 @@
 #include "executor.h"
 
+#include "operators/data.h"
+#include "utils/factor_utils.h"
 #include "utils/thread_pool.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
 namespace factor_compute {
+namespace {
+
+struct RuntimeGraph {
+  std::vector<OperatorPtr> execution_nodes;
+  std::vector<OperatorPtr> roots;
+  std::vector<OperatorPtr> input_operators;
+  std::vector<size_t> factor_indices;
+};
+
+RuntimeGraph BuildRuntimeGraph(const DagGraph& graph,
+                               const std::vector<size_t>& factor_indices,
+                               const InitArgsPtr& init_args) {
+  RuntimeGraph runtime_graph;
+  runtime_graph.factor_indices = factor_indices;
+  runtime_graph.roots.reserve(factor_indices.size());
+
+  OpExprMap expression_map;
+  for (const size_t factor_index : factor_indices) {
+    auto [root, updated_expression_map] = FactorUtils::FromExpression(
+        graph.GetFactorExpressions().at(factor_index), init_args,
+        expression_map);
+    runtime_graph.roots.push_back(std::move(root));
+    expression_map = std::move(updated_expression_map);
+  }
+
+  const std::unordered_set<std::string> field_names(
+      graph.GetFields().begin(), graph.GetFields().end());
+  for (const auto& [name, op] : expression_map) {
+    if (op->IsInputDataOp() && !field_names.contains(name.substr(1))) {
+      throw std::invalid_argument("missing field in DagGraph: " +
+                                  name.substr(1));
+    }
+  }
+
+  runtime_graph.input_operators.reserve(graph.GetFields().size());
+  for (const std::string& field : graph.GetFields()) {
+    const auto input = expression_map.find("@" + field);
+    runtime_graph.input_operators.push_back(
+        input == expression_map.end() ? nullptr : input->second);
+  }
+  runtime_graph.execution_nodes =
+      FactorUtils::CollectExecutionNodes(runtime_graph.roots);
+  return runtime_graph;
+}
+
+RuntimeGraph BuildRuntimeGraph(const DagGraph& graph,
+                               const InitArgsPtr& init_args) {
+  std::vector<size_t> factor_indices(graph.GetFactorCount());
+  for (size_t index = 0; index < factor_indices.size(); ++index) {
+    factor_indices[index] = index;
+  }
+  return BuildRuntimeGraph(graph, factor_indices, init_args);
+}
+
+void SetRuntimeInput(RuntimeGraph& graph, const InputColumns& columns) {
+  if (columns.size() != graph.input_operators.size()) {
+    throw std::invalid_argument("input column count does not match DagGraph");
+  }
+  for (size_t field = 0; field < columns.size(); ++field) {
+    if (graph.input_operators[field] != nullptr) {
+      std::static_pointer_cast<DataOp>(graph.input_operators[field])
+          ->SetInput(columns[field]);
+    }
+  }
+}
+
+void BindRuntimeOutputs(RuntimeGraph& graph, const OutputColumns& columns) {
+  for (size_t local_factor = 0; local_factor < graph.roots.size();
+       ++local_factor) {
+    const size_t factor_index = graph.factor_indices[local_factor];
+    graph.roots[local_factor]->BindOutput(columns.at(factor_index));
+  }
+}
+
+void OnRuntimeDayBegin(RuntimeGraph& graph) {
+  for (const OperatorPtr& root : graph.roots) {
+    root->OnDayBegin();
+  }
+}
+
+void OnRuntimeDayEnd(RuntimeGraph& graph) {
+  for (const OperatorPtr& root : graph.roots) {
+    root->OnDayEnd();
+  }
+}
+
+std::vector<OperatorPtr> IndexRoots(
+    const std::vector<RuntimeGraph>& runtime_graphs, size_t factor_count) {
+  std::vector<OperatorPtr> roots(factor_count);
+  for (const RuntimeGraph& graph : runtime_graphs) {
+    for (size_t local_factor = 0; local_factor < graph.roots.size();
+         ++local_factor) {
+      roots[graph.factor_indices[local_factor]] = graph.roots[local_factor];
+    }
+  }
+  return roots;
+}
+
+void SaveRoots(const std::vector<OperatorPtr>& roots,
+               cereal::BinaryOutputArchive& archive) {
+  for (const OperatorPtr& root : roots) {
+    root->SaveCheckpoint(archive);
+  }
+}
+
+void LoadRoots(const std::vector<OperatorPtr>& roots,
+               cereal::BinaryInputArchive& archive) {
+  for (const OperatorPtr& root : roots) {
+    root->LoadCheckpoint(archive);
+  }
+}
+
+void ExpandRoots(const std::vector<OperatorPtr>& roots, size_t stock_num) {
+  for (const OperatorPtr& root : roots) {
+    root->ExpandStockNumber(stock_num);
+  }
+}
+
+}  // namespace
+
+class SequentialExecutor::Impl {
+ public:
+  explicit Impl(InitArgsPtr init_args) : init_args(std::move(init_args)) {}
+
+  InitArgsPtr init_args;
+  RuntimeGraph runtime_graph;
+  bool built = false;
+};
+
+SequentialExecutor::SequentialExecutor(InitArgsPtr init_args)
+    : impl_(std::make_unique<Impl>(std::move(init_args))) {}
+
+SequentialExecutor::SequentialExecutor()
+    : SequentialExecutor(std::make_shared<InitArgs>(1)) {}
+
+SequentialExecutor::~SequentialExecutor() = default;
+
+void SequentialExecutor::Build(std::shared_ptr<const DagGraph> graph) {
+  impl_->runtime_graph = BuildRuntimeGraph(*graph, impl_->init_args);
+  impl_->built = true;
+}
+
+void SequentialExecutor::Build(
+    const std::vector<OperatorPtr>& execution_nodes) {
+  impl_->runtime_graph = RuntimeGraph();
+  impl_->runtime_graph.execution_nodes = execution_nodes;
+  impl_->built = true;
+}
+
+void SequentialExecutor::SetInput(const InputColumns& columns) {
+  assert(impl_->built);
+  SetRuntimeInput(impl_->runtime_graph, columns);
+}
+
+void SequentialExecutor::SetOutput(const OutputColumns& columns) {
+  assert(impl_->built);
+  BindRuntimeOutputs(impl_->runtime_graph, columns);
+}
+
+void SequentialExecutor::Execute() {
+  assert(impl_->built);
+  for (const OperatorPtr& node : impl_->runtime_graph.execution_nodes) {
+    node->Execute();
+  }
+}
+
+void SequentialExecutor::OnDayBegin() {
+  assert(impl_->built);
+  OnRuntimeDayBegin(impl_->runtime_graph);
+}
+
+void SequentialExecutor::OnDayEnd() {
+  assert(impl_->built);
+  OnRuntimeDayEnd(impl_->runtime_graph);
+}
+
+void SequentialExecutor::SaveCheckpoint(
+    cereal::BinaryOutputArchive& archive) const {
+  SaveRoots(impl_->runtime_graph.roots, archive);
+}
+
+void SequentialExecutor::LoadCheckpoint(
+    cereal::BinaryInputArchive& archive) {
+  LoadRoots(impl_->runtime_graph.roots, archive);
+}
+
+void SequentialExecutor::ExpandStockNumber(size_t stock_num) {
+  ExpandRoots(impl_->runtime_graph.roots, stock_num);
+}
 
 class ThreadPoolExecutor::Impl {
-public:
-  explicit Impl(size_t thread_num) : thread_pool(thread_num) {}
+ public:
+  Impl(InitArgsPtr init_args, size_t thread_num)
+      : init_args(std::move(init_args)), thread_pool(thread_num) {}
 
+  InitArgsPtr init_args;
   ThreadPool thread_pool;
-  std::vector<OperatorPtr> execution_nodes;
+  RuntimeGraph runtime_graph;
   std::vector<std::vector<size_t>> dependents;
   std::vector<size_t> dependency_counts;
   std::vector<size_t> ready_nodes;
@@ -27,27 +222,24 @@ public:
   bool built = false;
 };
 
-void SequentialExecutor::Build(
-    const std::vector<OperatorPtr> &execution_nodes) {
-  execution_nodes_ = execution_nodes;
-  built_ = true;
-}
-
-void SequentialExecutor::Execute() {
-  assert(built_);
-  for (const OperatorPtr &node : execution_nodes_) {
-    node->Execute();
-  }
-}
+ThreadPoolExecutor::ThreadPoolExecutor(InitArgsPtr init_args,
+                                       size_t thread_num)
+    : impl_(std::make_unique<Impl>(std::move(init_args), thread_num)) {}
 
 ThreadPoolExecutor::ThreadPoolExecutor(size_t thread_num)
-    : impl_(std::make_unique<Impl>(thread_num)) {}
+    : ThreadPoolExecutor(
+          std::make_shared<InitArgs>(1, 1, thread_num), thread_num) {}
 
 ThreadPoolExecutor::~ThreadPoolExecutor() = default;
 
+void ThreadPoolExecutor::Build(std::shared_ptr<const DagGraph> graph) {
+  impl_->runtime_graph = BuildRuntimeGraph(*graph, impl_->init_args);
+  Build(impl_->runtime_graph.execution_nodes);
+}
+
 void ThreadPoolExecutor::Build(
-    const std::vector<OperatorPtr> &execution_nodes) {
-  std::unordered_map<const BaseOperator *, size_t> node_indices;
+    const std::vector<OperatorPtr>& execution_nodes) {
+  std::unordered_map<const BaseOperator*, size_t> node_indices;
   node_indices.reserve(execution_nodes.size());
   for (size_t index = 0; index < execution_nodes.size(); ++index) {
     node_indices.emplace(execution_nodes[index].get(), index);
@@ -60,7 +252,7 @@ void ThreadPoolExecutor::Build(
     std::vector<OperatorPtr> children;
     execution_nodes[parent_index]->GetChildren(children);
     std::unordered_set<size_t> unique_children;
-    for (const OperatorPtr &child : children) {
+    for (const OperatorPtr& child : children) {
       const auto child_index = node_indices.find(child.get());
       if (child_index == node_indices.end() ||
           !unique_children.insert(child_index->second).second) {
@@ -71,7 +263,7 @@ void ThreadPoolExecutor::Build(
     }
   }
 
-  impl_->execution_nodes = execution_nodes;
+  impl_->runtime_graph.execution_nodes = execution_nodes;
   impl_->dependents = std::move(dependents);
   impl_->dependency_counts = std::move(dependency_counts);
   impl_->ready_nodes.clear();
@@ -86,10 +278,21 @@ void ThreadPoolExecutor::Build(
   impl_->built = true;
 }
 
+void ThreadPoolExecutor::SetInput(const InputColumns& columns) {
+  assert(impl_->built);
+  SetRuntimeInput(impl_->runtime_graph, columns);
+}
+
+void ThreadPoolExecutor::SetOutput(const OutputColumns& columns) {
+  assert(impl_->built);
+  BindRuntimeOutputs(impl_->runtime_graph, columns);
+}
+
 void ThreadPoolExecutor::Execute() {
   assert(impl_->built);
 
-  for (size_t index = 0; index < impl_->execution_nodes.size(); ++index) {
+  for (size_t index = 0; index < impl_->runtime_graph.execution_nodes.size();
+       ++index) {
     impl_->remaining_dependencies[index].store(
         impl_->dependency_counts[index], std::memory_order_relaxed);
   }
@@ -97,7 +300,7 @@ void ThreadPoolExecutor::Execute() {
   std::function<void(size_t)> submit;
   submit = [&](size_t index) {
     impl_->thread_pool.SubmitVoid([&, index]() {
-      impl_->execution_nodes[index]->Execute();
+      impl_->runtime_graph.execution_nodes[index]->Execute();
       for (const size_t dependent : impl_->dependents[index]) {
         if (impl_->remaining_dependencies[dependent].fetch_sub(
                 1, std::memory_order_acq_rel) == 1) {
@@ -113,15 +316,157 @@ void ThreadPoolExecutor::Execute() {
   impl_->thread_pool.WaitAll();
 }
 
+void ThreadPoolExecutor::OnDayBegin() {
+  assert(impl_->built);
+  OnRuntimeDayBegin(impl_->runtime_graph);
+}
+
+void ThreadPoolExecutor::OnDayEnd() {
+  assert(impl_->built);
+  OnRuntimeDayEnd(impl_->runtime_graph);
+}
+
+void ThreadPoolExecutor::SaveCheckpoint(
+    cereal::BinaryOutputArchive& archive) const {
+  SaveRoots(impl_->runtime_graph.roots, archive);
+}
+
+void ThreadPoolExecutor::LoadCheckpoint(
+    cereal::BinaryInputArchive& archive) {
+  LoadRoots(impl_->runtime_graph.roots, archive);
+}
+
+void ThreadPoolExecutor::ExpandStockNumber(size_t stock_num) {
+  ExpandRoots(impl_->runtime_graph.roots, stock_num);
+}
+
 size_t ThreadPoolExecutor::GetThreadNum() const {
   return impl_->thread_pool.GetThreadNum();
 }
 
-std::unique_ptr<Executor> CreateDefaultExecutor(const InitArgs &init_args) {
-  if (init_args.batch_size > 1) {
-    return std::make_unique<ThreadPoolExecutor>(init_args.thread_num);
+class SubgraphExecutor::Impl {
+ public:
+  Impl(InitArgsPtr init_args, size_t thread_num)
+      : init_args(std::move(init_args)), thread_pool(thread_num) {}
+
+  InitArgsPtr init_args;
+  ThreadPool thread_pool;
+  std::vector<RuntimeGraph> runtime_graphs;
+  std::vector<OperatorPtr> roots;
+  size_t field_count = 0;
+  bool built = false;
+};
+
+SubgraphExecutor::SubgraphExecutor(InitArgsPtr init_args, size_t thread_num)
+    : impl_(std::make_unique<Impl>(std::move(init_args), thread_num)) {}
+
+SubgraphExecutor::~SubgraphExecutor() = default;
+
+void SubgraphExecutor::Build(std::shared_ptr<const DagGraph> graph) {
+  if (graph == nullptr || graph->GetFactorCount() == 0) {
+    throw std::invalid_argument(
+        "SubgraphExecutor requires at least one factor");
   }
-  return std::make_unique<SequentialExecutor>();
+  const size_t partition_count =
+      std::min(impl_->thread_pool.GetThreadNum(), graph->GetFactorCount());
+  std::vector<std::vector<size_t>> partitions(partition_count);
+  for (size_t factor = 0; factor < graph->GetFactorCount(); ++factor) {
+    partitions[factor % partition_count].push_back(factor);
+  }
+
+  impl_->runtime_graphs.clear();
+  impl_->runtime_graphs.reserve(partition_count);
+  for (const std::vector<size_t>& partition : partitions) {
+    impl_->runtime_graphs.push_back(
+        BuildRuntimeGraph(*graph, partition, impl_->init_args));
+  }
+  impl_->roots =
+      IndexRoots(impl_->runtime_graphs, graph->GetFactorCount());
+  impl_->field_count = graph->GetFields().size();
+  impl_->built = true;
 }
 
-} // namespace factor_compute
+void SubgraphExecutor::SetInput(const InputColumns& columns) {
+  assert(impl_->built);
+  if (columns.size() != impl_->field_count) {
+    throw std::invalid_argument("input column count does not match DagGraph");
+  }
+  for (RuntimeGraph& graph : impl_->runtime_graphs) {
+    SetRuntimeInput(graph, columns);
+  }
+}
+
+void SubgraphExecutor::SetOutput(const OutputColumns& columns) {
+  assert(impl_->built);
+  if (columns.size() != impl_->roots.size()) {
+    throw std::invalid_argument("output column count does not match DagGraph");
+  }
+  for (RuntimeGraph& graph : impl_->runtime_graphs) {
+    BindRuntimeOutputs(graph, columns);
+  }
+}
+
+void SubgraphExecutor::Execute() {
+  assert(impl_->built);
+  for (RuntimeGraph& graph : impl_->runtime_graphs) {
+    impl_->thread_pool.SubmitVoid([&graph]() {
+      for (const OperatorPtr& node : graph.execution_nodes) {
+        node->Execute();
+      }
+    });
+  }
+  impl_->thread_pool.WaitAll();
+}
+
+void SubgraphExecutor::OnDayBegin() {
+  assert(impl_->built);
+  for (RuntimeGraph& graph : impl_->runtime_graphs) {
+    OnRuntimeDayBegin(graph);
+  }
+}
+
+void SubgraphExecutor::OnDayEnd() {
+  assert(impl_->built);
+  for (RuntimeGraph& graph : impl_->runtime_graphs) {
+    OnRuntimeDayEnd(graph);
+  }
+}
+
+void SubgraphExecutor::SaveCheckpoint(
+    cereal::BinaryOutputArchive& archive) const {
+  SaveRoots(impl_->roots, archive);
+}
+
+void SubgraphExecutor::LoadCheckpoint(cereal::BinaryInputArchive& archive) {
+  LoadRoots(impl_->roots, archive);
+}
+
+void SubgraphExecutor::ExpandStockNumber(size_t stock_num) {
+  ExpandRoots(impl_->roots, stock_num);
+}
+
+size_t SubgraphExecutor::GetThreadNum() const {
+  return impl_->thread_pool.GetThreadNum();
+}
+
+std::unique_ptr<Executor> CreateDefaultExecutor(InitArgsPtr init_args) {
+  if (init_args->batch_size > 1) {
+    return std::make_unique<ThreadPoolExecutor>(init_args,
+                                                init_args->thread_num);
+  }
+  return std::make_unique<SequentialExecutor>(std::move(init_args));
+}
+
+std::unique_ptr<Executor> CreateDefaultExecutor(const InitArgs& init_args) {
+  return CreateDefaultExecutor(std::make_shared<InitArgs>(init_args));
+}
+
+std::unique_ptr<Executor> CreateFactorGraphExecutor(InitArgsPtr init_args) {
+  if (init_args->batch_size > 1 && init_args->thread_num > 1) {
+    return std::make_unique<SubgraphExecutor>(init_args,
+                                              init_args->thread_num);
+  }
+  return std::make_unique<SequentialExecutor>(std::move(init_args));
+}
+
+}  // namespace factor_compute

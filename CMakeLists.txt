@@ -140,6 +140,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libFactorTree_merged.a
 
 # 安装头文件 - 只安装特定的公开API头文件
 install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/dag_graph.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/executor.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_graph.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_tree.h"
