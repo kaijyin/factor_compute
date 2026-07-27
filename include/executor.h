@@ -41,7 +41,6 @@ class SequentialExecutor final : public Executor {
   ~SequentialExecutor() override;
 
   void Build(std::shared_ptr<const DagGraph> graph) override;
-  void Build(const std::vector<OperatorPtr>& execution_nodes);
   void SetInput(const InputColumns& columns) override;
   void SetOutput(const OutputColumns& columns) override;
   void Execute() override;
@@ -57,17 +56,16 @@ class SequentialExecutor final : public Executor {
 };
 
 // Executes ready nodes concurrently and waits for the whole DAG to finish.
-class ThreadPoolExecutor final : public Executor {
+class ParallelExecutor final : public Executor {
  public:
-  explicit ThreadPoolExecutor(size_t thread_num);
-  ThreadPoolExecutor(InitArgsPtr init_args, size_t thread_num);
-  ~ThreadPoolExecutor() override;
+  explicit ParallelExecutor(size_t thread_num);
+  ParallelExecutor(InitArgsPtr init_args, size_t thread_num);
+  ~ParallelExecutor() override;
 
-  ThreadPoolExecutor(const ThreadPoolExecutor&) = delete;
-  ThreadPoolExecutor& operator=(const ThreadPoolExecutor&) = delete;
+  ParallelExecutor(const ParallelExecutor&) = delete;
+  ParallelExecutor& operator=(const ParallelExecutor&) = delete;
 
   void Build(std::shared_ptr<const DagGraph> graph) override;
-  void Build(const std::vector<OperatorPtr>& execution_nodes);
   void SetInput(const InputColumns& columns) override;
   void SetOutput(const OutputColumns& columns) override;
   void Execute() override;

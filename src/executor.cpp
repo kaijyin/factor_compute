@@ -159,13 +159,6 @@ void SequentialExecutor::Build(std::shared_ptr<const DagGraph> graph) {
   impl_->built = true;
 }
 
-void SequentialExecutor::Build(
-    const std::vector<OperatorPtr>& execution_nodes) {
-  impl_->runtime_graph = RuntimeGraph();
-  impl_->runtime_graph.execution_nodes = execution_nodes;
-  impl_->built = true;
-}
-
 void SequentialExecutor::SetInput(const InputColumns& columns) {
   assert(impl_->built);
   SetRuntimeInput(impl_->runtime_graph, columns);
@@ -207,7 +200,7 @@ void SequentialExecutor::ExpandStockNumber(size_t stock_num) {
   ExpandRoots(impl_->runtime_graph.roots, stock_num);
 }
 
-class ThreadPoolExecutor::Impl {
+class ParallelExecutor::Impl {
  public:
   Impl(InitArgsPtr init_args, size_t thread_num)
       : init_args(std::move(init_args)), thread_pool(thread_num) {}
@@ -222,23 +215,19 @@ class ThreadPoolExecutor::Impl {
   bool built = false;
 };
 
-ThreadPoolExecutor::ThreadPoolExecutor(InitArgsPtr init_args,
-                                       size_t thread_num)
+ParallelExecutor::ParallelExecutor(InitArgsPtr init_args, size_t thread_num)
     : impl_(std::make_unique<Impl>(std::move(init_args), thread_num)) {}
 
-ThreadPoolExecutor::ThreadPoolExecutor(size_t thread_num)
-    : ThreadPoolExecutor(
+ParallelExecutor::ParallelExecutor(size_t thread_num)
+    : ParallelExecutor(
           std::make_shared<InitArgs>(1, 1, thread_num), thread_num) {}
 
-ThreadPoolExecutor::~ThreadPoolExecutor() = default;
+ParallelExecutor::~ParallelExecutor() = default;
 
-void ThreadPoolExecutor::Build(std::shared_ptr<const DagGraph> graph) {
+void ParallelExecutor::Build(std::shared_ptr<const DagGraph> graph) {
   impl_->runtime_graph = BuildRuntimeGraph(*graph, impl_->init_args);
-  Build(impl_->runtime_graph.execution_nodes);
-}
-
-void ThreadPoolExecutor::Build(
-    const std::vector<OperatorPtr>& execution_nodes) {
+  const std::vector<OperatorPtr>& execution_nodes =
+      impl_->runtime_graph.execution_nodes;
   std::unordered_map<const BaseOperator*, size_t> node_indices;
   node_indices.reserve(execution_nodes.size());
   for (size_t index = 0; index < execution_nodes.size(); ++index) {
@@ -278,17 +267,17 @@ void ThreadPoolExecutor::Build(
   impl_->built = true;
 }
 
-void ThreadPoolExecutor::SetInput(const InputColumns& columns) {
+void ParallelExecutor::SetInput(const InputColumns& columns) {
   assert(impl_->built);
   SetRuntimeInput(impl_->runtime_graph, columns);
 }
 
-void ThreadPoolExecutor::SetOutput(const OutputColumns& columns) {
+void ParallelExecutor::SetOutput(const OutputColumns& columns) {
   assert(impl_->built);
   BindRuntimeOutputs(impl_->runtime_graph, columns);
 }
 
-void ThreadPoolExecutor::Execute() {
+void ParallelExecutor::Execute() {
   assert(impl_->built);
 
   for (size_t index = 0; index < impl_->runtime_graph.execution_nodes.size();
@@ -316,31 +305,31 @@ void ThreadPoolExecutor::Execute() {
   impl_->thread_pool.WaitAll();
 }
 
-void ThreadPoolExecutor::OnDayBegin() {
+void ParallelExecutor::OnDayBegin() {
   assert(impl_->built);
   OnRuntimeDayBegin(impl_->runtime_graph);
 }
 
-void ThreadPoolExecutor::OnDayEnd() {
+void ParallelExecutor::OnDayEnd() {
   assert(impl_->built);
   OnRuntimeDayEnd(impl_->runtime_graph);
 }
 
-void ThreadPoolExecutor::SaveCheckpoint(
+void ParallelExecutor::SaveCheckpoint(
     cereal::BinaryOutputArchive& archive) const {
   SaveRoots(impl_->runtime_graph.roots, archive);
 }
 
-void ThreadPoolExecutor::LoadCheckpoint(
+void ParallelExecutor::LoadCheckpoint(
     cereal::BinaryInputArchive& archive) {
   LoadRoots(impl_->runtime_graph.roots, archive);
 }
 
-void ThreadPoolExecutor::ExpandStockNumber(size_t stock_num) {
+void ParallelExecutor::ExpandStockNumber(size_t stock_num) {
   ExpandRoots(impl_->runtime_graph.roots, stock_num);
 }
 
-size_t ThreadPoolExecutor::GetThreadNum() const {
+size_t ParallelExecutor::GetThreadNum() const {
   return impl_->thread_pool.GetThreadNum();
 }
 
@@ -471,8 +460,8 @@ SubgraphPartitionResult SubgraphExecutor::GetPartitionResult() const {
 
 std::unique_ptr<Executor> CreateDefaultExecutor(InitArgsPtr init_args) {
   if (init_args->batch_size > 1) {
-    return std::make_unique<ThreadPoolExecutor>(init_args,
-                                                init_args->thread_num);
+    return std::make_unique<ParallelExecutor>(init_args,
+                                              init_args->thread_num);
   }
   return std::make_unique<SequentialExecutor>(std::move(init_args));
 }
