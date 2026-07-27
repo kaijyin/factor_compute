@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.23)
 
 # 这个需要放在Project之前
 set(CMAKE_C_COMPILER gcc)
@@ -33,28 +33,77 @@ set(CMAKE_CXX_FLAGS_RELEASE
 
 option(FACTOR_OPERATOR_ALWAYS_INLINE
        "Force operator Update methods to inline into Execute" ON)
+option(FACTOR_COMPUTE_WITH_ORTOOLS
+       "Enable OR-Tools CP-SAT subgraph partitioning" ON)
 
 # Conan 提供所有第三方依赖及其传递依赖（例如 xtensor 所需的 xtl）。
 find_package(cereal CONFIG REQUIRED)
 find_package(xtensor CONFIG REQUIRED)
 find_package(xsimd CONFIG REQUIRED)
+if(FACTOR_COMPUTE_WITH_ORTOOLS)
+    find_package(ortools CONFIG QUIET)
+    if(NOT TARGET ortools::ortools)
+        include(FetchContent)
+
+        # Only CP-SAT is needed. Disable unrelated OR-Tools components to
+        # shorten the source build and avoid unnecessary dependencies.
+        set(BUILD_DEPS ON CACHE BOOL "" FORCE)
+        set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+        set(BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
+        set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(BUILD_FLATZINC OFF CACHE BOOL "" FORCE)
+        # v9.14's CMake files require MathOpt's generated protobuf targets
+        # when the built-in Gurobi dynamic-loader support is present.
+        set(BUILD_MATH_OPT ON CACHE BOOL "" FORCE)
+        set(USE_COINOR OFF CACHE BOOL "" FORCE)
+        # OR-Tools v9.14 documents disabling these two dynamic-loader
+        # backends as unsupported, even when only CP-SAT is consumed.
+        set(USE_GUROBI ON CACHE BOOL "" FORCE)
+        set(USE_HIGHS OFF CACHE BOOL "" FORCE)
+        set(USE_PDLP OFF CACHE BOOL "" FORCE)
+        set(USE_SCIP OFF CACHE BOOL "" FORCE)
+        set(USE_XPRESS ON CACHE BOOL "" FORCE)
+
+        # OR-Tools v9.15 requires CMake 3.24. v9.14 supports the project's
+        # CMake 3.23 baseline and provides the CP-SAT APIs used here.
+        FetchContent_Declare(
+            ortools
+            URL
+                https://github.com/google/or-tools/archive/refs/tags/v9.14.tar.gz
+            DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        )
+        FetchContent_MakeAvailable(ortools)
+    endif()
+endif()
 
 # 添加源文件
 set(SOURCES
     src/executor.cpp
     src/factor_graph.cpp
     src/factor_tree.cpp
+    src/graph_partition/subgraph_partitioner.cpp
     src/utils/factor_utils.cpp
     src/utils/thread_pool.cpp
 )
+if(FACTOR_COMPUTE_WITH_ORTOOLS)
+    list(APPEND SOURCES
+        src/graph_partition/cp_sat_subgraph_partitioner.cpp)
+else()
+    list(APPEND SOURCES
+        src/graph_partition/fallback_subgraph_partitioner.cpp)
+endif()
 
 add_library(FactorTree STATIC ${SOURCES})
+target_compile_features(FactorTree PUBLIC cxx_std_20)
 target_include_directories(FactorTree PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include/factor_tree>)
 target_compile_definitions(FactorTree PUBLIC
     FACTOR_OPERATOR_ALWAYS_INLINE=$<BOOL:${FACTOR_OPERATOR_ALWAYS_INLINE}>)
 target_link_libraries(FactorTree PUBLIC cereal::cereal xtensor)
+if(FACTOR_COMPUTE_WITH_ORTOOLS)
+    target_link_libraries(FactorTree PRIVATE ortools::ortools)
+endif()
 
 # 设置位置无关代码，这样静态库可以被链接到共享库中
 set_target_properties(FactorTree PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -147,6 +196,12 @@ install(FILES
     DESTINATION include/factor_tree
     COMPONENT dev)
 
+# 安装图划分公开头文件
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/graph_partition/subgraph_partitioner.h"
+    DESTINATION include/factor_tree/graph_partition
+    COMPONENT dev)
+
 # 安装基础操作符头文件
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/include/operators/baseoperator.h"
@@ -197,6 +252,11 @@ if(BUILD_TESTS)
 
     add_executable(factor_graph_test tests/factor_graph_test.cpp)
     target_link_libraries(factor_graph_test FactorTree GTest::gtest_main)
+
+    add_executable(subgraph_partitioner_test
+        tests/graph_partition/subgraph_partitioner_test.cpp)
+    target_link_libraries(subgraph_partitioner_test
+        FactorTree GTest::gtest_main)
 
     add_executable(thread_pool_test tests/thread_pool_test.cpp)
     target_link_libraries(thread_pool_test FactorTree GTest::gtest_main)

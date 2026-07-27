@@ -2,6 +2,7 @@
 #define FACTOR_COMPUTE_EXECUTOR_H_
 
 #include "dag_graph.h"
+#include "graph_partition/subgraph_partitioner.h"
 #include "operators/baseoperator.h"
 
 #include <cereal/archives/binary.hpp>
@@ -87,6 +88,8 @@ class ThreadPoolExecutor final : public Executor {
 class SubgraphExecutor final : public Executor {
  public:
   SubgraphExecutor(InitArgsPtr init_args, size_t thread_num);
+  SubgraphExecutor(InitArgsPtr init_args, size_t thread_num,
+                   SubgraphPartitionOptions partition_options);
   ~SubgraphExecutor() override;
 
   SubgraphExecutor(const SubgraphExecutor&) = delete;
@@ -102,6 +105,7 @@ class SubgraphExecutor final : public Executor {
   void LoadCheckpoint(cereal::BinaryInputArchive& archive) override;
   void ExpandStockNumber(size_t stock_num) override;
   size_t GetThreadNum() const;
+  SubgraphPartitionResult GetPartitionResult() const;
 
  private:
   class Impl;
@@ -115,6 +119,8 @@ std::unique_ptr<Executor> CreateDefaultExecutor(const InitArgs& init_args);
 
 // Multi-factor batch execution uses independent static subgraphs.
 std::unique_ptr<Executor> CreateFactorGraphExecutor(InitArgsPtr init_args);
+std::unique_ptr<Executor> CreateFactorGraphExecutor(
+    InitArgsPtr init_args, SubgraphPartitionOptions partition_options);
 
 }  // namespace factor_compute
 

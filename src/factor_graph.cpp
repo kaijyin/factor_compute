@@ -16,8 +16,13 @@
 namespace factor_compute {
 
 FactorGraph::FactorGraph(const InitArgs &init_args)
+    : FactorGraph(init_args, SubgraphPartitionOptions()) {}
+
+FactorGraph::FactorGraph(const InitArgs &init_args,
+                         SubgraphPartitionOptions partition_options)
     : init_args_(std::make_shared<InitArgs>(init_args)),
-      executor_(CreateFactorGraphExecutor(init_args_)) {
+      executor_(
+          CreateFactorGraphExecutor(init_args_, partition_options)) {
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 

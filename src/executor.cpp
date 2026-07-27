@@ -346,11 +346,16 @@ size_t ThreadPoolExecutor::GetThreadNum() const {
 
 class SubgraphExecutor::Impl {
  public:
-  Impl(InitArgsPtr init_args, size_t thread_num)
-      : init_args(std::move(init_args)), thread_pool(thread_num) {}
+  Impl(InitArgsPtr init_args, size_t thread_num,
+       SubgraphPartitionOptions partition_options)
+      : init_args(std::move(init_args)),
+        thread_pool(thread_num),
+        partition_options(partition_options) {}
 
   InitArgsPtr init_args;
   ThreadPool thread_pool;
+  SubgraphPartitionOptions partition_options;
+  SubgraphPartitionResult partition_result;
   std::vector<RuntimeGraph> runtime_graphs;
   std::vector<OperatorPtr> roots;
   size_t field_count = 0;
@@ -358,7 +363,16 @@ class SubgraphExecutor::Impl {
 };
 
 SubgraphExecutor::SubgraphExecutor(InitArgsPtr init_args, size_t thread_num)
-    : impl_(std::make_unique<Impl>(std::move(init_args), thread_num)) {}
+    : SubgraphExecutor(std::move(init_args), thread_num,
+                       SubgraphPartitionOptions{
+                           .partition_count = thread_num,
+                       }) {}
+
+SubgraphExecutor::SubgraphExecutor(
+    InitArgsPtr init_args, size_t thread_num,
+    SubgraphPartitionOptions partition_options)
+    : impl_(std::make_unique<Impl>(
+          std::move(init_args), thread_num, partition_options)) {}
 
 SubgraphExecutor::~SubgraphExecutor() = default;
 
@@ -367,15 +381,17 @@ void SubgraphExecutor::Build(std::shared_ptr<const DagGraph> graph) {
     throw std::invalid_argument(
         "SubgraphExecutor requires at least one factor");
   }
-  const size_t partition_count =
-      std::min(impl_->thread_pool.GetThreadNum(), graph->GetFactorCount());
-  std::vector<std::vector<size_t>> partitions(partition_count);
-  for (size_t factor = 0; factor < graph->GetFactorCount(); ++factor) {
-    partitions[factor % partition_count].push_back(factor);
-  }
+  impl_->partition_options.partition_count =
+      std::min({impl_->partition_options.partition_count,
+                impl_->thread_pool.GetThreadNum(),
+                graph->GetFactorCount()});
+  impl_->partition_result =
+      OptimizeSubgraphPartition(*graph, impl_->partition_options);
+  const FactorPartitions& partitions =
+      impl_->partition_result.partitions;
 
   impl_->runtime_graphs.clear();
-  impl_->runtime_graphs.reserve(partition_count);
+  impl_->runtime_graphs.reserve(partitions.size());
   for (const std::vector<size_t>& partition : partitions) {
     impl_->runtime_graphs.push_back(
         BuildRuntimeGraph(*graph, partition, impl_->init_args));
@@ -449,6 +465,10 @@ size_t SubgraphExecutor::GetThreadNum() const {
   return impl_->thread_pool.GetThreadNum();
 }
 
+SubgraphPartitionResult SubgraphExecutor::GetPartitionResult() const {
+  return impl_->partition_result;
+}
+
 std::unique_ptr<Executor> CreateDefaultExecutor(InitArgsPtr init_args) {
   if (init_args->batch_size > 1) {
     return std::make_unique<ThreadPoolExecutor>(init_args,
@@ -465,6 +485,16 @@ std::unique_ptr<Executor> CreateFactorGraphExecutor(InitArgsPtr init_args) {
   if (init_args->batch_size > 1 && init_args->thread_num > 1) {
     return std::make_unique<SubgraphExecutor>(init_args,
                                               init_args->thread_num);
+  }
+  return std::make_unique<SequentialExecutor>(std::move(init_args));
+}
+
+std::unique_ptr<Executor> CreateFactorGraphExecutor(
+    InitArgsPtr init_args, SubgraphPartitionOptions partition_options) {
+  if (init_args->batch_size > 1 && init_args->thread_num > 1) {
+    return std::make_unique<SubgraphExecutor>(init_args,
+                                              init_args->thread_num,
+                                              partition_options);
   }
   return std::make_unique<SequentialExecutor>(std::move(init_args));
 }

@@ -16,11 +16,13 @@ class FactorTreeConan(ConanFile):
         "with_benchmarks": [True, False],
         "with_python": [True, False],
         "with_tests": [True, False],
+        "with_ortools": [True, False],
     }
     default_options = {
         "with_benchmarks": True,
         "with_python": True,
         "with_tests": True,
+        "with_ortools": True,
     }
     exports_sources = (
         "CMakeLists.txt",
@@ -52,6 +54,9 @@ class FactorTreeConan(ConanFile):
             self.options.with_python
         )
         toolchain.cache_variables["BUILD_TESTS"] = self.options.with_tests
+        toolchain.cache_variables["FACTOR_COMPUTE_WITH_ORTOOLS"] = (
+            self.options.with_ortools
+        )
         toolchain.generate()
 
         dependencies = CMakeDeps(self)

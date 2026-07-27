@@ -48,6 +48,8 @@ private:
 class FactorGraph {
 public:
   explicit FactorGraph(const InitArgs &init_args);
+  FactorGraph(const InitArgs &init_args,
+              SubgraphPartitionOptions partition_options);
 
   void Build(const std::vector<std::string> &fields,
              const std::vector<std::string> &factor_expressions,

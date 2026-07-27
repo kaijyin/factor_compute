@@ -458,3 +458,42 @@ solver_gap               当前方案与理论下界的差距
 - 划分结果依赖算子权重质量。错误权重下的数学最优方案不一定具有最低实测延迟。
 
 因此建议保留混合执行策略：多因子时使用静态子图划分，因子过少时使用节点级或算子内部并行，并持续用实盘 profiling 校准权重。
+
+## 11. CP-SAT 构建与配置
+
+CP-SAT 后端默认启用。CMake 会先查找已安装并提供
+`ortoolsConfig.cmake` 的 OR-Tools；如果没有找到，则通过
+`FetchContent` 获取 OR-Tools v9.14。该版本兼容项目的 CMake 3.23
+最低版本。配置示例：
+
+```bash
+cmake -S . -B build \
+  -DFACTOR_COMPUTE_WITH_ORTOOLS=ON
+```
+
+如果本机已有 OR-Tools，可以显式指定安装路径以跳过下载和源码构建：
+
+```bash
+cmake -S . -B build \
+  -DCMAKE_PREFIX_PATH=/opt/or-tools
+```
+
+Conan 的 `with_ortools` 选项同样默认开启。设置
+`-o '&:with_ortools=False'` 会选择不依赖 OR-Tools 的 fallback
+实现。未启用 OR-Tools、求解时间为 0，或者限时内没有找到可行解时，
+执行器使用确定性的等量分区。
+
+求解时间和 worker 数可以通过 `FactorGraph` 构造参数设置：
+
+```cpp
+FactorGraph graph(
+    init_args,
+    SubgraphPartitionOptions{
+        .partition_count = init_args.thread_num,
+        .solver_time_limit_seconds = 1.0,
+        .solver_worker_count = 1,
+    });
+```
+
+未显式传入配置时使用全部执行线程；传入配置后，`partition_count` 会限制为
+该值、线程数和因子数的最小值。
