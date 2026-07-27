@@ -211,70 +211,14 @@ install(FILES
 # 条件编译测试程序
 if(BUILD_TESTS)
     message(STATUS "Building test programs")
-    find_package(GTest CONFIG REQUIRED)
-
-    # 自测程序
-    add_executable(basic_test tests/basic_test.cpp)
-    target_link_libraries(basic_test FactorTree )
-
-    add_executable(cereal_test tests/cereal_test.cpp)
-    target_link_libraries(cereal_test FactorTree GTest::gtest_main)
-
-    add_executable(rank_red_black_tree_test tests/rank_red_black_tree_test.cpp)
-    target_link_libraries(rank_red_black_tree_test FactorTree GTest::gtest_main)
-
-    add_executable(basic_gtest tests/basic_gtest.cpp)
-    target_link_libraries(basic_gtest FactorTree GTest::gtest_main)
-
-    add_executable(xtensor_ptr_test tests/xtensor_ptr_test.cpp)
-    target_link_libraries(xtensor_ptr_test FactorTree GTest::gtest_main)
-
-    add_executable(ts_op_test tests/ts_op_test.cpp)
-    target_link_libraries(ts_op_test FactorTree GTest::gtest_main)
-
-    add_executable(ts_op_performance_test tests/ts_op_performance_test.cpp)
-    target_link_libraries(ts_op_performance_test FactorTree GTest::gtest_main)
-
-    add_executable(math_test tests/math_test.cpp)
-    target_link_libraries(math_test FactorTree GTest::gtest_main)
-
-    add_executable(math_performance_test tests/math_performance_test.cpp)
-    target_link_libraries(math_performance_test FactorTree GTest::gtest_main)
-
-    add_executable(ad_op_test tests/ad_op_test.cpp)
-    target_link_libraries(ad_op_test FactorTree GTest::gtest_main)
-
-    add_executable(checkpoint_test tests/checkpoint_test.cpp)
-    target_link_libraries(checkpoint_test FactorTree GTest::gtest_main)
-
-    add_executable(span_api_test tests/span_api_test.cpp)
-    target_link_libraries(span_api_test FactorTree GTest::gtest_main)
-
-    add_executable(factor_graph_test tests/factor_graph_test.cpp)
-    target_link_libraries(factor_graph_test FactorTree GTest::gtest_main)
-
-    add_executable(subgraph_partitioner_test
-        tests/graph_partition/subgraph_partitioner_test.cpp)
-    target_link_libraries(subgraph_partitioner_test
-        FactorTree GTest::gtest_main)
-
-    add_executable(thread_pool_test tests/thread_pool_test.cpp)
-    target_link_libraries(thread_pool_test FactorTree GTest::gtest_main)
+    add_subdirectory(tests)
 else()
     message(STATUS "Test programs disabled")
 endif()
 
 if(BUILD_BENCHMARKS)
     message(STATUS "Building benchmark programs")
-    add_executable(xtensor_bench benchmark/xtensor_bench.cpp)
-    target_link_libraries(xtensor_bench PRIVATE xtensor xsimd)
-
-    add_executable(performance_bench benchmark/performance_bench.cpp)
-    target_link_libraries(performance_bench PRIVATE FactorTree)
-
-    add_executable(parallel_execution_bench
-                   benchmark/parallel_execution_bench.cpp)
-    target_link_libraries(parallel_execution_bench PRIVATE FactorTree)
+    add_subdirectory(benchmark)
 else()
     message(STATUS "Benchmark programs disabled")
 endif()
