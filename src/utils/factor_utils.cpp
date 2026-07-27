@@ -5,6 +5,7 @@
 #include <cctype>
 
 #include <functional>
+#include <limits>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
@@ -372,8 +373,9 @@ ExpandExpression(const std::string &expression,
 }
 
 std::pair<OperatorPtr, OpExprMap>
-FromExpression(const std::string &expression, InitArgsPtr config,
-               const OpExprMap &reusable_op_map) {
+CreateOperatorFromExpression(const std::string &expression,
+                             InitArgsPtr config,
+                             const OpExprMap &reusable_op_map) {
   OpExprMap expression_map = reusable_op_map;
   try {
     const std::vector<std::string> tokens = SplitExpression(expression);
@@ -417,7 +419,7 @@ FromExpression(const std::string &expression, InitArgsPtr config,
           OperatorFactor::Create(arguments, init_args, operator_type);
       const std::string normalized_expression = op->ToString();
       if (op->IsCombinedOp()) {
-        op->BuildFromExpression(FromExpression);
+        op->BuildFromExpression(CreateOperatorFromExpression);
       }
 
       const auto existing = expression_map.find(normalized_expression);
@@ -474,45 +476,102 @@ CollectExecutionNodes(const std::vector<OperatorPtr> &roots) {
 }
 
 DagGraph BuildDagGraph(const std::vector<std::string>& fields,
-                       const std::vector<std::string>& factor_expressions,
-                       const std::vector<OperatorPtr>& roots) {
+                       const std::vector<std::string>& factor_expressions) {
   std::vector<DagNode> nodes;
-  std::unordered_map<const BaseOperator*, DagNodeId> node_ids;
-  std::function<DagNodeId(const OperatorPtr&)> visit =
-      [&](const OperatorPtr& op) {
-        const auto existing = node_ids.find(op.get());
-        if (existing != node_ids.end()) {
-          return existing->second;
-        }
+  std::unordered_map<std::string, DagNodeId> node_ids;
+  std::function<std::pair<DagNodeId, std::string>(
+      const std::vector<std::string>&, int&)>
+      parse = [&](const std::vector<std::string>& values,
+                  int& index) -> std::pair<DagNodeId, std::string> {
+    if (index < 0 || static_cast<size_t>(index) >= values.size()) {
+      throw std::runtime_error(
+          "parse expression failed, please check the operator document");
+    }
 
-        std::vector<OperatorPtr> children;
-        op->GetChildren(children);
-        std::vector<DagNodeId> dependencies;
-        dependencies.reserve(children.size());
-        for (const OperatorPtr& child : children) {
-          dependencies.push_back(visit(child));
-        }
+    const std::string operator_name = values[index++];
+    const OperatorType operator_type = OperatorFactor::StrToOp(operator_name);
+    if (operator_type == OperatorType::Constant) {
+      --index;
+    }
 
-        const DagNodeId node_id = nodes.size();
-        node_ids.emplace(op.get(), node_id);
-        nodes.push_back(DagNode{
-            .normalized_expression = op->ToString(),
-            .dependencies = std::move(dependencies),
-            .estimated_cost = op->IsInputDataOp() || op->IsConstantOp() ? 0
-                                                                        : 1,
-            .is_executable =
-                !op->IsInputDataOp() && !op->IsConstantOp(),
-        });
-        return node_id;
-      };
+    std::vector<DagArgument> arguments;
+    std::vector<DagNodeId> dependencies;
+    std::string structural_key =
+        std::to_string(static_cast<int>(operator_type)) + "(";
+    for (const ArgType argument_type :
+         OperatorFactor::GetArgTypes(operator_type)) {
+      if (static_cast<size_t>(index) >= values.size()) {
+        throw std::runtime_error(
+            "parse expression failed, please check the operator document");
+      }
+      if (argument_type == ArgType::Operator) {
+        auto [dependency, dependency_key] = parse(values, index);
+        arguments.emplace_back(dependency);
+        dependencies.push_back(dependency);
+        structural_key += "o" + dependency_key;
+      } else if (argument_type == ArgType::Integer) {
+        const int value = std::stoi(values[index++]);
+        arguments.emplace_back(value);
+        structural_key += "i" + std::to_string(value);
+      } else if (argument_type == ArgType::Double) {
+        const double value = std::stod(values[index++]);
+        arguments.emplace_back(value);
+        std::ostringstream value_stream;
+        value_stream.precision(std::numeric_limits<double>::max_digits10);
+        value_stream << value;
+        structural_key += "d" + value_stream.str();
+      } else if (argument_type == ArgType::String) {
+        const std::string value = values[index++];
+        arguments.emplace_back(value);
+        structural_key +=
+            "s" + std::to_string(value.size()) + ":" + value;
+      } else {
+        throw std::runtime_error("unknown argument type");
+      }
+      structural_key += ",";
+    }
+    structural_key += ")";
+
+    const auto existing = node_ids.find(structural_key);
+    if (existing != node_ids.end()) {
+      return {existing->second, structural_key};
+    }
+    const DagNodeId node_id = nodes.size();
+    node_ids.emplace(structural_key, node_id);
+    const bool is_executable =
+        operator_type != OperatorType::Data &&
+        operator_type != OperatorType::Constant;
+    nodes.push_back(DagNode{
+        .operator_type = operator_type,
+        .arguments = std::move(arguments),
+        .dependencies = std::move(dependencies),
+        .estimated_cost = is_executable ? 1 : 0,
+        .is_executable = is_executable,
+    });
+    return {node_id, structural_key};
+  };
 
   std::vector<DagNodeId> factor_roots;
-  factor_roots.reserve(roots.size());
-  for (const OperatorPtr& root : roots) {
-    factor_roots.push_back(visit(root));
+  factor_roots.reserve(factor_expressions.size());
+  for (const std::string& expression : factor_expressions) {
+    try {
+      const std::vector<std::string> tokens = SplitExpression(expression);
+      int index = 0;
+      const auto [root, structural_key] = parse(tokens, index);
+      static_cast<void>(structural_key);
+      if (index != static_cast<int>(tokens.size())) {
+        throw std::runtime_error("expression contains unused tokens");
+      }
+      factor_roots.push_back(root);
+    } catch (const std::exception& error) {
+      std::ostringstream message;
+      message << "something wrong while parsing expression:" << expression
+              << " please check the operator document."
+              << "err msg:" << error.what();
+      throw std::runtime_error(message.str());
+    }
   }
-  return DagGraph(fields, factor_expressions, std::move(nodes),
-                  std::move(factor_roots));
+  return DagGraph(fields, std::move(nodes), std::move(factor_roots));
 }
 
-} // namespace factor_compute::FactorUtils
+}  // namespace factor_compute::FactorUtils

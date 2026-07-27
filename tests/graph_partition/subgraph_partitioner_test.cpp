@@ -29,34 +29,27 @@ struct PartitionObjective {
 
 DagGraph MakeGraph(std::vector<DagNode> nodes,
                    const std::vector<std::vector<DagNodeId>>& factor_inputs) {
-  std::vector<std::string> factor_expressions;
   std::vector<DagNodeId> factor_roots;
-  factor_expressions.reserve(factor_inputs.size());
   factor_roots.reserve(factor_inputs.size());
   for (size_t factor = 0; factor < factor_inputs.size(); ++factor) {
-    factor_expressions.push_back("factor_" + std::to_string(factor));
     factor_roots.push_back(nodes.size());
     nodes.push_back(DagNode{
-        .normalized_expression = factor_expressions.back(),
         .dependencies = factor_inputs[factor],
         .estimated_cost = 0,
         .is_executable = false,
     });
   }
-  return DagGraph({}, std::move(factor_expressions), std::move(nodes),
-                  std::move(factor_roots));
+  return DagGraph({}, std::move(nodes), std::move(factor_roots));
 }
 
 DagGraph MakeSharedNodeGraph() {
   std::vector<DagNode> nodes = {
       DagNode{
-          .normalized_expression = "shared_a",
           .dependencies = {},
           .estimated_cost = 10,
           .is_executable = true,
       },
       DagNode{
-          .normalized_expression = "shared_b",
           .dependencies = {},
           .estimated_cost = 10,
           .is_executable = true,
@@ -149,7 +142,6 @@ DagGraph MakeRandomGraph(uint32_t seed, size_t node_count,
       }
     }
     nodes.push_back(DagNode{
-        .normalized_expression = "node_" + std::to_string(node),
         .dependencies = std::move(dependencies),
         .estimated_cost = cost_distribution(generator),
         .is_executable = true,
@@ -185,7 +177,6 @@ TEST(SubgraphPartitionerTest, EqualPartitionIsDeterministic) {
 TEST(SubgraphPartitionerTest, SingleFactorCapsPartitionCount) {
   const DagGraph graph = MakeGraph(
       {DagNode{
-          .normalized_expression = "node",
           .dependencies = {},
           .estimated_cost = 7,
           .is_executable = true,
@@ -203,19 +194,16 @@ TEST(SubgraphPartitionerTest, MultiLevelDagCountsEachNodeOncePerPartition) {
   const DagGraph graph = MakeGraph(
       {
           DagNode{
-              .normalized_expression = "leaf",
               .dependencies = {},
               .estimated_cost = 2,
               .is_executable = true,
           },
           DagNode{
-              .normalized_expression = "left",
               .dependencies = {0},
               .estimated_cost = 3,
               .is_executable = true,
           },
           DagNode{
-              .normalized_expression = "right",
               .dependencies = {0},
               .estimated_cost = 5,
               .is_executable = true,
@@ -238,19 +226,16 @@ TEST(SubgraphPartitionerTest, IgnoresZeroCostAndNonExecutableNodes) {
   const DagGraph graph = MakeGraph(
       {
           DagNode{
-              .normalized_expression = "zero",
               .dependencies = {},
               .estimated_cost = 0,
               .is_executable = true,
           },
           DagNode{
-              .normalized_expression = "input",
               .dependencies = {},
               .estimated_cost = 100,
               .is_executable = false,
           },
           DagNode{
-              .normalized_expression = "work",
               .dependencies = {0, 1},
               .estimated_cost = 6,
               .is_executable = true,
@@ -266,14 +251,13 @@ TEST(SubgraphPartitionerTest, IgnoresZeroCostAndNonExecutableNodes) {
 
 TEST(SubgraphPartitionerTest, RejectsInvalidInputs) {
   EXPECT_THROW(
-      CreateEqualSubgraphPartition(DagGraph({}, {}, {}, {}), 1),
+      CreateEqualSubgraphPartition(DagGraph({}, {}, {}), 1),
       std::invalid_argument);
   EXPECT_THROW(CreateEqualSubgraphPartition(MakeSharedNodeGraph(), 0),
                std::invalid_argument);
 
   const DagGraph negative_cost = MakeGraph(
       {DagNode{
-          .normalized_expression = "negative",
           .dependencies = {},
           .estimated_cost = -1,
           .is_executable = true,
@@ -284,7 +268,6 @@ TEST(SubgraphPartitionerTest, RejectsInvalidInputs) {
 
   const DagGraph bad_dependency = MakeGraph(
       {DagNode{
-          .normalized_expression = "bad",
           .dependencies = {99},
           .estimated_cost = 1,
           .is_executable = true,
@@ -293,14 +276,9 @@ TEST(SubgraphPartitionerTest, RejectsInvalidInputs) {
   EXPECT_THROW(CreateEqualSubgraphPartition(bad_dependency, 1),
                std::invalid_argument);
 
-  const DagGraph missing_root({}, {"factor"}, {}, {});
-  EXPECT_THROW(CreateEqualSubgraphPartition(missing_root, 1),
-               std::invalid_argument);
-
   const DagGraph bad_root(
-      {}, {"factor"},
+      {},
       {DagNode{
-          .normalized_expression = "node",
           .estimated_cost = 1,
       }},
       {99});
@@ -310,11 +288,9 @@ TEST(SubgraphPartitionerTest, RejectsInvalidInputs) {
   const DagGraph overflowing_load = MakeGraph(
       {
           DagNode{
-              .normalized_expression = "huge",
               .estimated_cost = std::numeric_limits<int64_t>::max(),
           },
           DagNode{
-              .normalized_expression = "one_more",
               .estimated_cost = 1,
           },
       },
@@ -389,18 +365,12 @@ TEST(SubgraphPartitionerTest, CpSatUsesTotalLoadAsTieBreaker) {
   // load can be either 26 or 27.
   const DagGraph graph = MakeGraph(
       {
-          DagNode{.normalized_expression = "a",
-                  .estimated_cost = 1},
-          DagNode{.normalized_expression = "b",
-                  .estimated_cost = 6},
-          DagNode{.normalized_expression = "c",
-                  .estimated_cost = 1},
-          DagNode{.normalized_expression = "d",
-                  .estimated_cost = 1},
-          DagNode{.normalized_expression = "e",
-                  .estimated_cost = 8},
-          DagNode{.normalized_expression = "f",
-                  .estimated_cost = 2},
+          DagNode{.estimated_cost = 1},
+          DagNode{.estimated_cost = 6},
+          DagNode{.estimated_cost = 1},
+          DagNode{.estimated_cost = 1},
+          DagNode{.estimated_cost = 8},
+          DagNode{.estimated_cost = 2},
       },
       {
           {0, 1, 5},

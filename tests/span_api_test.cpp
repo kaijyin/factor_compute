@@ -24,7 +24,7 @@ TEST(SpanApiTest, ParseExpressionReturnsNormalizedExpressionAndFields) {
 }
 
 TEST(SpanApiTest, CollectsUniqueNodesInPostOrder) {
-  auto [root, expression_map] = FactorUtils::FromExpression(
+  auto [root, expression_map] = FactorUtils::CreateOperatorFromExpression(
       FactorUtils::NormalizeExpression("@open + (@close * @open)"),
       std::make_shared<InitArgs>(3), OpExprMap());
   static_cast<void>(expression_map);
@@ -41,7 +41,7 @@ TEST(SpanApiTest, CollectsUniqueNodesInPostOrder) {
 }
 
 TEST(SpanApiTest, ExcludesPrecomputedNodesFromExecutionOrder) {
-  auto [root, expression_map] = FactorUtils::FromExpression(
+  auto [root, expression_map] = FactorUtils::CreateOperatorFromExpression(
       FactorUtils::NormalizeExpression("1 + @open"),
       std::make_shared<InitArgs>(3), OpExprMap());
   static_cast<void>(expression_map);

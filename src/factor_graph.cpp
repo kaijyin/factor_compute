@@ -34,12 +34,8 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
     throw std::invalid_argument("factor_expressions must not be empty");
   }
 
-  OpExprMap expression_map;
   std::vector<std::string> normalized_factor_expressions;
-  std::vector<OperatorPtr> logical_roots;
-  std::unordered_set<std::string> unique_factor_expressions;
   normalized_factor_expressions.reserve(factor_expressions.size());
-  logical_roots.reserve(factor_expressions.size());
 
   for (const std::string &factor_expression : factor_expressions) {
     if (factor_expression.empty()) {
@@ -47,30 +43,35 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
     }
     const std::string expanded =
         FactorUtils::ExpandExpression(factor_expression, fields, nicknames);
-    const std::string normalized = FactorUtils::NormalizeExpression(expanded);
-    auto [root, updated_expression_map] = FactorUtils::FromExpression(
-        normalized, init_args_, expression_map);
-    const std::string root_expression = root->ToString();
-    if (!unique_factor_expressions.insert(root_expression).second) {
-      throw std::invalid_argument("duplicate factor expression: " +
-                                  root_expression);
-    }
-    normalized_factor_expressions.push_back(root_expression);
-    logical_roots.push_back(std::move(root));
-    expression_map = std::move(updated_expression_map);
-  }
-
-  const std::unordered_set<std::string> field_names(fields.begin(),
-                                                    fields.end());
-  for (const auto &[name, op] : expression_map) {
-    if (op->IsInputDataOp() && !field_names.contains(name.substr(1))) {
-      throw std::invalid_argument("missing field in Build(): " +
-                                  name.substr(1));
-    }
+    normalized_factor_expressions.push_back(
+        FactorUtils::NormalizeExpression(expanded));
   }
 
   auto graph = std::make_shared<const DagGraph>(FactorUtils::BuildDagGraph(
-      fields, normalized_factor_expressions, logical_roots));
+      fields, normalized_factor_expressions));
+  std::unordered_set<DagNodeId> unique_factor_roots;
+  for (size_t factor = 0; factor < graph->GetFactorRoots().size(); ++factor) {
+    if (!unique_factor_roots.insert(graph->GetFactorRoots()[factor]).second) {
+      throw std::invalid_argument(
+          "duplicate factor expression: " +
+          normalized_factor_expressions[factor]);
+    }
+  }
+  const std::unordered_set<std::string> field_names(fields.begin(),
+                                                    fields.end());
+  for (const DagNode& node : graph->GetNodes()) {
+    if (node.operator_type != OperatorType::Data ||
+        node.arguments.size() != 1) {
+      continue;
+    }
+    const auto* field = std::get_if<std::string>(&node.arguments.front());
+    if (field == nullptr || !field_names.contains(*field)) {
+      throw std::invalid_argument(
+          "missing field in Build(): " +
+          (field == nullptr ? std::string("<invalid>") : *field));
+    }
+  }
+
   executor_->Build(graph);
 
   fields_ = fields;

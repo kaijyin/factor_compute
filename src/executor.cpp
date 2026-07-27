@@ -1,6 +1,7 @@
 #include "executor.h"
 
 #include "operators/data.h"
+#include "operators/op_factor.h"
 #include "utils/factor_utils.h"
 #include "utils/thread_pool.h"
 
@@ -33,29 +34,69 @@ RuntimeGraph BuildRuntimeGraph(const DagGraph& graph,
   runtime_graph.factor_indices = factor_indices;
   runtime_graph.roots.reserve(factor_indices.size());
 
-  OpExprMap expression_map;
+  const std::vector<DagNode>& nodes = graph.GetNodes();
+  std::vector<OperatorPtr> runtime_nodes(nodes.size());
+  std::function<OperatorPtr(DagNodeId)> materialize =
+      [&](DagNodeId node_id) -> OperatorPtr {
+    if (node_id >= nodes.size()) {
+      throw std::invalid_argument("DagGraph node index is out of range");
+    }
+    if (runtime_nodes[node_id] != nullptr) {
+      return runtime_nodes[node_id];
+    }
+
+    const DagNode& node = nodes[node_id];
+    std::vector<Arg> arguments;
+    arguments.reserve(node.arguments.size());
+    for (const DagArgument& argument : node.arguments) {
+      if (const auto* dependency = std::get_if<DagNodeId>(&argument)) {
+        arguments.emplace_back(materialize(*dependency));
+      } else if (const auto* integer = std::get_if<int>(&argument)) {
+        arguments.emplace_back(*integer);
+      } else if (const auto* number = std::get_if<double>(&argument)) {
+        arguments.emplace_back(*number);
+      } else if (const auto* text = std::get_if<std::string>(&argument)) {
+        arguments.emplace_back(*text);
+      }
+    }
+    OperatorPtr op = OperatorFactor::Create(
+        std::move(arguments), OpInitArgs{.config = init_args},
+        node.operator_type);
+    if (op->IsCombinedOp()) {
+      op->BuildFromExpression(FactorUtils::CreateOperatorFromExpression);
+    }
+    runtime_nodes[node_id] = op;
+    return op;
+  };
+
   for (const size_t factor_index : factor_indices) {
-    auto [root, updated_expression_map] = FactorUtils::FromExpression(
-        graph.GetFactorExpressions().at(factor_index), init_args,
-        expression_map);
-    runtime_graph.roots.push_back(std::move(root));
-    expression_map = std::move(updated_expression_map);
+    if (factor_index >= graph.GetFactorRoots().size()) {
+      throw std::invalid_argument("DagGraph factor index is out of range");
+    }
+    runtime_graph.roots.push_back(
+        materialize(graph.GetFactorRoots()[factor_index]));
   }
 
-  const std::unordered_set<std::string> field_names(
-      graph.GetFields().begin(), graph.GetFields().end());
-  for (const auto& [name, op] : expression_map) {
-    if (op->IsInputDataOp() && !field_names.contains(name.substr(1))) {
-      throw std::invalid_argument("missing field in DagGraph: " +
-                                  name.substr(1));
+  std::unordered_map<std::string, OperatorPtr> input_operators;
+  for (DagNodeId node_id = 0; node_id < nodes.size(); ++node_id) {
+    if (runtime_nodes[node_id] == nullptr ||
+        nodes[node_id].operator_type != OperatorType::Data ||
+        nodes[node_id].arguments.size() != 1) {
+      continue;
     }
+    const auto* field =
+        std::get_if<std::string>(&nodes[node_id].arguments.front());
+    if (field == nullptr) {
+      throw std::invalid_argument("DagGraph data node has invalid arguments");
+    }
+    input_operators.emplace(*field, runtime_nodes[node_id]);
   }
 
   runtime_graph.input_operators.reserve(graph.GetFields().size());
   for (const std::string& field : graph.GetFields()) {
-    const auto input = expression_map.find("@" + field);
+    const auto input = input_operators.find(field);
     runtime_graph.input_operators.push_back(
-        input == expression_map.end() ? nullptr : input->second);
+        input == input_operators.end() ? nullptr : input->second);
   }
   runtime_graph.execution_nodes =
       FactorUtils::CollectExecutionNodes(runtime_graph.roots);

@@ -33,25 +33,28 @@ void FactorTree::Build(const std::string &expression,
 
   const std::string converted_expression =
       FactorUtils::NormalizeExpression(expression);
-  auto [root, expression_map] = FactorUtils::FromExpression(
-      converted_expression, init_args_, OpExprMap());
-
+  auto graph = std::make_shared<const DagGraph>(
+      FactorUtils::BuildDagGraph(fields, {converted_expression}));
   const std::unordered_set<std::string> field_names(fields.begin(),
                                                     fields.end());
-  for (const auto &[name, op] : expression_map) {
-    if (op->IsInputDataOp() && !field_names.contains(name.substr(1))) {
-      throw std::invalid_argument("missing field in Build(): " +
-                                  name.substr(1));
+  for (const DagNode& node : graph->GetNodes()) {
+    if (node.operator_type != OperatorType::Data ||
+        node.arguments.size() != 1) {
+      continue;
+    }
+    const auto* field = std::get_if<std::string>(&node.arguments.front());
+    if (field == nullptr || !field_names.contains(*field)) {
+      throw std::invalid_argument(
+          "missing field in Build(): " +
+          (field == nullptr ? std::string("<invalid>") : *field));
     }
   }
 
-  const std::vector<std::string> factor_expressions{root->ToString()};
-  auto graph = std::make_shared<const DagGraph>(FactorUtils::BuildDagGraph(
-      fields, factor_expressions, {root}));
   executor_->Build(graph);
 
   graph_ = std::move(graph);
   fields_ = fields;
+  normalized_expression_ = converted_expression;
   built_ = true;
 }
 
@@ -102,7 +105,7 @@ std::string FactorTree::ToString() const {
   if (!built_) {
     throw std::runtime_error("FactorTree is not built");
   }
-  return graph_->GetFactorExpressions().front();
+  return normalized_expression_;
 }
 
 void FactorTree::OnDayBegin() {
@@ -146,11 +149,11 @@ void FactorTree::LoadCheckpoint(const std::string &filename) {
 ParsedExpression FactorTree::ParseExpression(const std::string &expression) {
   const std::string normalized_expression =
       FactorUtils::NormalizeExpression(expression);
-  auto [root, expression_map] = FactorUtils::FromExpression(
-      normalized_expression, std::make_shared<InitArgs>(1), OpExprMap());
+  static_cast<void>(
+      FactorUtils::BuildDagGraph({}, {normalized_expression}));
   return ParsedExpression{
-      .normalized_expression = root->ToString(),
-      .fields = FactorUtils::ExtractInputFields(root->ToString()),
+      .normalized_expression = normalized_expression,
+      .fields = FactorUtils::ExtractInputFields(normalized_expression),
   };
 }
 

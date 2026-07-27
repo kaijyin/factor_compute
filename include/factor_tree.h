@@ -82,6 +82,7 @@ private:
   std::unique_ptr<Executor> executor_;
   std::shared_ptr<const DagGraph> graph_;
   std::vector<std::string> fields_;
+  std::string normalized_expression_;
   bool built_ = false;
 };
 
