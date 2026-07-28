@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
+#include <typeinfo>
 #include <vector>
 
 namespace factor_compute {
@@ -1231,18 +1232,5 @@ public:
 public:
   using StatelessUnaryDoubleParamOp::StatelessUnaryDoubleParamOp;
 };
-
-// combined operator
-// 定义宏，用于生成 BinaryCombOp 类型的算子
-#define ADD_BINARY_COMB_OP(OpName, OpType, Expression, UsageName)              \
-  class OpName : public BinaryCombOp<OpName> {                                 \
-  public:                                                                      \
-    using BinaryCombOp::BinaryCombOp;                                          \
-  };
-
-// 使用宏定义生成算子
-ADD_BINARY_COMB_OP(Divide2Op, MathDivide2,
-                   "subtract(symlog1p(@child_data1),symlog1p(@child_data2))",
-                   "divide2")
 
 } // namespace factor_compute

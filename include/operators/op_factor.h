@@ -2,6 +2,7 @@
 
 #include "ad_op.h"
 #include "baseoperator.h"
+#include "combined_operator.h"
 #include "data.h"
 #include "math.h"
 #include "ts_op.h"
@@ -72,7 +73,6 @@ bool IsNumber(const std::string &str) {
   ENTRY(MathSubtract, SubtractOp, "subtract")                                  \
   ENTRY(MathMultiply, MultiplyOp, "multiply")                                  \
   ENTRY(MathDivide, DivideOp, "divide")                                        \
-  ENTRY(MathDivide2, Divide2Op, "divide2")                                     \
   ENTRY(MathImbalance, ImbalanceOp, "imbalance")                               \
   ENTRY(CsOLSRes, CsOLSResOp, "cs_ols_res")                                    \
   ENTRY(TsDelay, TsDelayOp, "ts_delay")                                        \
@@ -84,17 +84,12 @@ bool IsNumber(const std::string &str) {
   ENTRY(TsStd, TsStdOp, "ts_std")                                              \
   ENTRY(TsSkew, TsSkewOp, "ts_skew")                                           \
   ENTRY(TsKurt, TsKurtOp, "ts_kurt")                                           \
-  ENTRY(TsRawSkew, TsRawSkewOp, "ts_rawskew")                                  \
-  ENTRY(TsRawKurt, TsRawKurtOp, "ts_rawkurt")                                  \
   ENTRY(TsNeoSkew, TsNeoSkewOp, "ts_neoskew")                                  \
   ENTRY(TsMeanstd, TsMeanstdOp, "ts_meanstd")                                  \
   ENTRY(TsMom, TsMomOp, "ts_mom")                                              \
   ENTRY(TsConcent, TsConcentOp, "ts_concent")                                  \
   ENTRY(TsEma, TsEmaOp, "ts_ema")                                              \
   ENTRY(TsRank, TsRankOp, "ts_rank")                                           \
-  ENTRY(TsMinMax, TsMinMaxOp, "ts_minmax")                                     \
-  ENTRY(TsDemeanMax, TsDemeanMaxOp, "ts_demeanmax")                            \
-  ENTRY(TsAbsMax, TsAbsMaxOp, "ts_absmax")                                     \
   ENTRY(TsAccelerate, TsAccelerateOp, "ts_accelerate")                         \
   ENTRY(TsMax, TsMaxOp, "ts_max")                                              \
   ENTRY(TsMin, TsMinOp, "ts_min")                                              \
@@ -102,24 +97,12 @@ bool IsNumber(const std::string &str) {
   ENTRY(TsTcorr, TsTcorrOp, "ts_tcorr")                                        \
   ENTRY(TsCorr, TsCorrOp, "ts_corr")                                           \
   ENTRY(TsRankCorr, TsRankCorrOp, "ts_rankcorr")                               \
-  ENTRY(TsAutoCorr, TsAutoCorrOp, "ts_autocorr")                               \
   ENTRY(TsCov, TsCovOp, "ts_cov")                                              \
   ENTRY(TsOLSBeta, TsOLSBetaOp, "ts_ols_beta")                                 \
   ENTRY(TsOLSAlpha, TsOLSAlphaOp, "ts_ols_alpha")                              \
   ENTRY(TsConv, TsConvOp, "ts_conv")                                           \
   ENTRY(TsYwap, TsYwapOp, "ts_ywap")                                           \
   ENTRY(TsTwapywap, TsTwapywapOp, "ts_twapywap")                               \
-  ENTRY(TsMinMaxCps, TsMinMaxCpsOp, "ts_min_max_cps")                          \
-  ENTRY(TsSquareMean, TsSquareMeanOp, "ts_squaremean")                         \
-  ENTRY(TsRms, TsRmsOp, "ts_rms")                                              \
-  ENTRY(TsRs, TsRsOp, "ts_rs")                                                 \
-  ENTRY(TsRsi, TsRsiOp, "ts_rsi")                                              \
-  ENTRY(TsAtr, TsAtrOp, "ts_atr")                                              \
-  ENTRY(TsObv, TsObvOp, "ts_obv")                                              \
-  ENTRY(TsWave, TsWaveOp, "ts_wave")                                           \
-  ENTRY(TsGammaalpha, TsGammaalphaOp, "ts_gammaalpha")                         \
-  ENTRY(TsGammabeta, TsGammabetaOp, "ts_gammabeta")                            \
-  ENTRY(TsDownvarpct, TsDownvarpctOp, "ts_downvarpct")                         \
   ENTRY(TsTopkMean, TsTopkMeanOp, "ts_topk_mean")                              \
   ENTRY(TsBotkMean, TsBotkMeanOp, "ts_botk_mean")                              \
   ENTRY(TsTopkStd, TsTopkStdOp, "ts_topk_std")                                 \
@@ -162,6 +145,9 @@ bool IsNumber(const std::string &str) {
 class OperatorFactor {
 public:
   static std::string OpToStr(OperatorType type) {
+    if (const CombinedOperatorInfo *info = FindCombinedOperator(type)) {
+      return std::string(info->name);
+    }
     switch (type) {
 #define OP_TOSTR_CASE(op_type, op_class, str_name)                             \
   case OperatorType::op_type:                                                  \
@@ -175,6 +161,9 @@ public:
   }
 
   static std::vector<ArgType> GetArgTypes(OperatorType type) {
+    if (const CombinedOperatorInfo *info = FindCombinedOperator(type)) {
+      return GetCombinedOperatorArgTypes(info->shape);
+    }
     switch (type) {
 #define OP_GETARG_CASE(op_type, op_class, str_name)                            \
   case OperatorType::op_type:                                                  \
@@ -189,6 +178,10 @@ public:
 
   static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args,
                             OperatorType type) {
+    if (FindCombinedOperator(type) != nullptr) {
+      throw std::logic_error(
+          "combined operators must be lowered before runtime creation");
+    }
     switch (type) {
 #define OP_CREATE_CASE(op_type, op_class, str_name)                            \
   case OperatorType::op_type:                                                  \
@@ -204,6 +197,9 @@ public:
   static OperatorType StrToOp(const std::string &name) {
     if (IsNumber(name)) {
       return OperatorType::Constant;
+    }
+    if (const CombinedOperatorInfo *info = FindCombinedOperator(name)) {
+      return info->type;
     }
     static const std::unordered_map<std::string, OperatorType> map_{
 #define OP_STRMAP_ENTRY(op_type, op_class, str_name)                           \

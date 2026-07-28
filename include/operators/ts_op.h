@@ -29,6 +29,7 @@
 #include <limits>
 #include <map>
 #include <stdexcept>
+#include <typeinfo>
 #include <unordered_set>
 #include <vector>
 
@@ -4170,113 +4171,6 @@ public:
 public:
   using TsBinaryOp::TsBinaryOp;
 };
-
-// combined operators
-
-class TsMinMaxCpsOp : public UnaryCombOp2<TsMinMaxCpsOp> {
-public:
-  using UnaryCombOp2::UnaryCombOp2;
-};
-
-// 定义宏，用于生成 UnaryCombOp2 类型的算子
-#define ADD_UNARY_COMB_OP2(OpName, OpType, Expression, UsageName)              \
-  class OpName : public UnaryCombOp2<OpName> {                                 \
-  public:                                                                      \
-    using UnaryCombOp2::UnaryCombOp2;                                          \
-  };
-
-// 定义宏，用于生成 BinaryCombOp2 类型的算子
-#define ADD_BINARY_COMB_OP2(OpName, OpType, Expression, UsageName)             \
-  class OpName : public BinaryCombOp2<OpName> {                                \
-  public:                                                                      \
-    using BinaryCombOp2::BinaryCombOp2;                                        \
-  };
-
-// clang-format off
-
-// 使用宏定义生成算子,<算子名, 算子类名, 表达式, 算子使用名>
-ADD_UNARY_COMB_OP2(
-    TsAbsMaxOp, TsAbsMax,
-    "divide(@child_data,ts_max(abs(@child_data),{param}))",
-    "ts_absmax")
-ADD_UNARY_COMB_OP2(
-    TsDemeanMaxOp, TsDemeanMax,
-    "ts_absmax(ts_demean(@child_data,{param}),{param})",
-    "ts_demeanmax")
-
-ADD_UNARY_COMB_OP2(
-    TsSquareMeanOp, TsSquareMean,
-    "ts_mean(power2(@child_data),{param})",
-    "ts_squaremean")
-
-ADD_UNARY_COMB_OP2(
-    TsRmsOp, TsRms,
-    "sqrt(ts_squaremean(@child_data,{param}))",
-    "ts_rms")
-
-ADD_UNARY_COMB_OP2(
-    TsAutoCorrOp, TsAutoCorr,
-    "ts_corr(@child_data,ts_delay(@child_data,1),{param})",
-    "ts_autocorr")
-
-ADD_UNARY_COMB_OP2(
-    TsRsOp, TsRs,
-    "divide(ts_mean(relu(ts_diff(@child_data,1)),{param}),ts_mean(abs(ts_diff(@child_data,1)),{param}))",
-    "ts_rs")
-
-ADD_UNARY_COMB_OP2(
-    TsRsiOp, TsRsi,
-    "divide(ts_mean(relu(ts_ret(@child_data,1)),{param}),ts_mean(abs(ts_ret(@child_data,1)),{param}))",
-    "ts_rsi")
-
-ADD_UNARY_COMB_OP2(
-    TsWaveOp, TsWave,
-    "divide(ts_squaremean(ts_diff(@child_data,1),{param}),ts_squaremean(@child_data,{param}))",
-    "ts_wave")
-
-ADD_UNARY_COMB_OP2(
-    TsGammaalphaOp, TsGammaalpha,
-    "power2(divide(ts_mean(@child_data,{param}),ts_std(@child_data,{param})))",
-    "ts_gammaalpha")
-
-ADD_UNARY_COMB_OP2(
-    TsGammabetaOp, TsGammabeta,
-    "divide(ts_mean(@child_data,{param}),power2(ts_std(@child_data,{param})))",
-    "ts_gammabeta")
-
-ADD_UNARY_COMB_OP2(
-    TsDownvarpctOp, TsDownvarpct,
-    "divide(ts_squaremean(relu(@child_data),{param}),ts_squaremean(@child_data,{param}))",
-    "ts_downvarpct")
-
-// 原始偏度操作符 - 计算滑动窗口的原始偏度
-ADD_UNARY_COMB_OP2(
-    TsRawSkewOp, TsRawSkew,
-    "divide(ts_mean(power3(@child_data),{param}),power3(ts_std(@child_data,{param})))",
-    "ts_rawskew")
-
-// 原始峰度操作符 - 计算滑动窗口的原始峰度
-ADD_UNARY_COMB_OP2(
-    TsRawKurtOp, TsRawKurt,
-    "divide(ts_mean(power4(@child_data),{param}),power4(ts_std(@child_data,{param})))",
-    "ts_rawkurt")
-
-ADD_UNARY_COMB_OP2(
-    TsMinMaxOp, TsMinMax,
-    "divide(subtract(@child_data,ts_min(@child_data,{param})),subtract(ts_max(@child_data,{param}),ts_min(@child_data,{param})))",
-    "ts_minmax")
-
-// child_data1必须是high,child_data2必须是low
-ADD_BINARY_COMB_OP2(
-    TsAtrOp, TsAtr,
-    "ts_mean(subtract(@child_data1,@child_data2),{param})",
-    "ts_atr")
-// childdata1必须是close,childdata2必须是volume
-ADD_BINARY_COMB_OP2(
-    TsObvOp, TsObv,
-    "ts_sum(if(ts_diff(@child_data1,1),@child_data2,minus(@child_data2)),{param})",
-    "ts_obv")
-// clang-format on
 
 struct TsTopkSquareMeanOpState : public TsTopkState {
 public:

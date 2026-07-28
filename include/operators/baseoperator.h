@@ -12,7 +12,6 @@
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <typeinfo>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -341,107 +340,6 @@ protected:
 
 private:
   State state_;
-};
-
-// Combined operators are expression descriptors. BuildDagGraph lowers them
-// before runtime operators are materialized.
-class GeneralCombOp {
-public:
-  explicit GeneralCombOp(const OpInitArgs &) {}
-};
-
-template <typename T> class UnaryCombOp : public GeneralCombOp {
-public:
-  explicit UnaryCombOp(const OpInitArgs &init_args)
-      : GeneralCombOp(init_args) {}
-
-  static OperatorPtr Create(const std::vector<Arg> &args,
-                            const OpInitArgs &init_args) {
-    if (args.size() != 1 || args[0].GetType() != ArgType::Operator) {
-      throw std::invalid_argument(std::string(typeid(T).name()) +
-                                  " operator should have 1 arguments");
-    }
-    throw std::logic_error(
-        "combined operators must be lowered into the logical DAG");
-  }
-
-  static std::vector<ArgType> ArgTypes() { return {ArgType::Operator}; }
-};
-
-template <typename T> class UnaryCombOp2 : public GeneralCombOp {
-public:
-  UnaryCombOp2(int param, const OpInitArgs &init_args)
-      : GeneralCombOp(init_args), param_(param) {}
-
-  static OperatorPtr Create(const std::vector<Arg> &args,
-                            const OpInitArgs &init_args) {
-    if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
-        args[1].GetType() != ArgType::Integer) {
-      throw std::invalid_argument(std::string(typeid(T).name()) +
-                                  " operator should have 2 arguments");
-    }
-    int param = args[1].GetInteger();
-    throw std::logic_error(
-        "combined operators must be lowered into the logical DAG");
-  }
-
-  static std::vector<ArgType> ArgTypes() {
-    return {ArgType::Operator, ArgType::Integer};
-  }
-
-  int GetParam() const { return param_; }
-
-private:
-  int param_;
-};
-
-template <typename T> class BinaryCombOp : public GeneralCombOp {
-public:
-  explicit BinaryCombOp(const OpInitArgs &init_args)
-      : GeneralCombOp(init_args) {}
-
-  static OperatorPtr Create(const std::vector<Arg> &args,
-                            const OpInitArgs &init_args) {
-    if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
-        args[1].GetType() != ArgType::Operator) {
-      throw std::invalid_argument(std::string(typeid(T).name()) +
-                                  " operator should have 2 arguments");
-    }
-    throw std::logic_error(
-        "combined operators must be lowered into the logical DAG");
-  }
-
-  static std::vector<ArgType> ArgTypes() {
-    return {ArgType::Operator, ArgType::Operator};
-  }
-};
-
-template <typename T> class BinaryCombOp2 : public GeneralCombOp {
-public:
-  BinaryCombOp2(int param, const OpInitArgs &init_args)
-      : GeneralCombOp(init_args), param_(param) {}
-
-  static OperatorPtr Create(const std::vector<Arg> &args,
-                            const OpInitArgs &init_args) {
-    if (args.size() != 3 || args[0].GetType() != ArgType::Operator ||
-        args[1].GetType() != ArgType::Operator ||
-        args[2].GetType() != ArgType::Integer) {
-      throw std::invalid_argument(std::string(typeid(T).name()) +
-                                  " operator should have 3 arguments");
-    }
-    int param = args[2].GetInteger();
-    throw std::logic_error(
-        "combined operators must be lowered into the logical DAG");
-  }
-
-  static std::vector<ArgType> ArgTypes() {
-    return {ArgType::Operator, ArgType::Operator, ArgType::Integer};
-  }
-
-  int GetParam() const { return param_; }
-
-private:
-  int param_;
 };
 
 } // namespace factor_compute

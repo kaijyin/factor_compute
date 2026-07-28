@@ -35,7 +35,7 @@ TEST(SpanApiTest, CollectsUniqueNodesInPostOrder) {
             (std::vector<std::string>{"add(@open,multiply(@close,@open))"}));
 }
 
-TEST(SpanApiTest, ExcludesPrecomputedNodesFromExecutionOrder) {
+TEST(SpanApiTest, ExcludesOnlyInputNodesFromExecutionOrder) {
   const DagGraph graph = FactorUtils::BuildDagGraph(
       {"open"}, {FactorUtils::NormalizeExpression("1 + @open")});
 
@@ -43,7 +43,7 @@ TEST(SpanApiTest, ExcludesPrecomputedNodesFromExecutionOrder) {
   for (const DagNode &node : graph.GetNodes()) {
     executable_count += node.is_executable ? 1 : 0;
   }
-  EXPECT_EQ(executable_count, 1);
+  EXPECT_EQ(executable_count, 2);
   EXPECT_EQ(graph.GetFactorExpressions(),
             (std::vector<std::string>{"add(1,@open)"}));
 }
@@ -169,7 +169,7 @@ TEST(SpanApiTest, PreservesNestedStatefulOperatorOrder) {
 TEST(SpanApiTest, ValidatesInputAndOutputSizes) {
   InitArgs args(2);
   FactorTree tree(args);
-  tree.Build("@open", {"open"});
+  tree.Build("null(@open)", {"open"});
 
   std::vector<double> short_input(1, 0.0);
   EXPECT_THROW(
@@ -188,22 +188,8 @@ TEST(SpanApiTest, ValidatesBuildFields) {
   FactorTree tree(2);
 
   EXPECT_THROW(tree.Build("@open + @close", {"open"}), std::invalid_argument);
-  EXPECT_THROW(tree.Build("@open", {"open", "open"}), std::invalid_argument);
-}
-
-TEST(SpanApiTest, DoesNotValidatePassthroughOutputAliasing) {
-  FactorTree tree(3);
-  tree.Build("@open", {"open"});
-
-  std::vector<double> input = {1.0, 2.0, 3.0};
-  tree.SetInput(FactorTreeInput({std::span<const double>(input)}));
-  tree.SetOutput(FactorTreeOutput(std::span<double>(input)));
-  EXPECT_NO_THROW(tree.Execute());
-
-  std::vector<double> separate_output(3, 0.0);
-  tree.SetOutput(FactorTreeOutput(std::span<double>(separate_output)));
-  EXPECT_NO_THROW(tree.Execute());
-  EXPECT_EQ(separate_output, input);
+  EXPECT_THROW(tree.Build("null(@open)", {"open", "open"}),
+               std::invalid_argument);
 }
 
 TEST(SpanApiTest, ConstantRootWritesExternalOutput) {

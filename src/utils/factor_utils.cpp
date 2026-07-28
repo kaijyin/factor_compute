@@ -220,79 +220,14 @@ void ReplaceAll(std::string &text, const std::string &pattern,
 
 std::string GetCombinedExpression(OperatorType type,
                                   const std::vector<std::string> &arguments) {
-  std::string expression;
-  switch (type) {
-  case OperatorType::MathDivide2:
-    expression = "subtract(symlog1p(@child_data1),symlog1p(@child_data2))";
-    break;
-  case OperatorType::TsMinMaxCps:
-    expression = "divide(subtract(ts_max(@child_data,{param}),"
-                 "ts_min(@child_data,{param})),@child_data)";
-    break;
-  case OperatorType::TsAbsMax:
-    expression = "divide(@child_data,ts_max(abs(@child_data),{param}))";
-    break;
-  case OperatorType::TsDemeanMax:
-    expression = "ts_absmax(ts_demean(@child_data,{param}),{param})";
-    break;
-  case OperatorType::TsSquareMean:
-    expression = "ts_mean(power2(@child_data),{param})";
-    break;
-  case OperatorType::TsRms:
-    expression = "sqrt(ts_squaremean(@child_data,{param}))";
-    break;
-  case OperatorType::TsAutoCorr:
-    expression = "ts_corr(@child_data,ts_delay(@child_data,1),{param})";
-    break;
-  case OperatorType::TsRs:
-    expression = "divide(ts_mean(relu(ts_diff(@child_data,1)),{param}),"
-                 "ts_mean(abs(ts_diff(@child_data,1)),{param}))";
-    break;
-  case OperatorType::TsRsi:
-    expression = "divide(ts_mean(relu(ts_ret(@child_data,1)),{param}),"
-                 "ts_mean(abs(ts_ret(@child_data,1)),{param}))";
-    break;
-  case OperatorType::TsWave:
-    expression = "divide(ts_squaremean(ts_diff(@child_data,1),{param}),"
-                 "ts_squaremean(@child_data,{param}))";
-    break;
-  case OperatorType::TsGammaalpha:
-    expression = "power2(divide(ts_mean(@child_data,{param}),"
-                 "ts_std(@child_data,{param})))";
-    break;
-  case OperatorType::TsGammabeta:
-    expression = "divide(ts_mean(@child_data,{param}),"
-                 "power2(ts_std(@child_data,{param})))";
-    break;
-  case OperatorType::TsDownvarpct:
-    expression = "divide(ts_squaremean(relu(@child_data),{param}),"
-                 "ts_squaremean(@child_data,{param}))";
-    break;
-  case OperatorType::TsRawSkew:
-    expression = "divide(ts_mean(power3(@child_data),{param}),"
-                 "power3(ts_std(@child_data,{param})))";
-    break;
-  case OperatorType::TsRawKurt:
-    expression = "divide(ts_mean(power4(@child_data),{param}),"
-                 "power4(ts_std(@child_data,{param})))";
-    break;
-  case OperatorType::TsMinMax:
-    expression = "divide(subtract(@child_data,ts_min(@child_data,{param})),"
-                 "subtract(ts_max(@child_data,{param}),"
-                 "ts_min(@child_data,{param})))";
-    break;
-  case OperatorType::TsAtr:
-    expression = "ts_mean(subtract(@child_data1,@child_data2),{param})";
-    break;
-  case OperatorType::TsObv:
-    expression = "ts_sum(if(ts_diff(@child_data1,1),@child_data2,"
-                 "minus(@child_data2)),{param})";
-    break;
-  default:
+  const CombinedOperatorInfo *info = FindCombinedOperator(type);
+  if (info == nullptr) {
     return {};
   }
+  std::string expression(info->expression);
 
-  const std::vector<ArgType> argument_types = OperatorFactor::GetArgTypes(type);
+  const std::vector<ArgType> argument_types =
+      GetCombinedOperatorArgTypes(info->shape);
   const size_t operator_count = std::count(
       argument_types.begin(), argument_types.end(), ArgType::Operator);
   size_t operator_index = 0;
@@ -589,8 +524,7 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
     }
     const DagNodeId node_id = nodes.size();
     node_ids.emplace(structural_key, node_id);
-    const bool is_executable = operator_type != OperatorType::Data &&
-                               operator_type != OperatorType::Constant;
+    const bool is_executable = operator_type != OperatorType::Data;
     nodes.push_back(DagNode{
         .operator_type = operator_type,
         .arguments = std::move(arguments),

@@ -82,9 +82,6 @@ RuntimeGraph BuildRuntimeGraph(const DagGraph &graph,
       runtime_graph.output_buffers[node_id].Resize(init_args->stock_num);
       const Column output = runtime_graph.output_buffers[node_id].Get();
       op->BindOutput(output);
-      if (node.operator_type == OperatorType::Constant) {
-        op->Update();
-      }
       runtime_graph.results[node_id] = output;
     }
     return op;
@@ -168,15 +165,7 @@ void SetRuntimeInput(RuntimeGraph &graph, const InputColumns &columns) {
     if (node_id == kInvalidDagNodeId) {
       continue;
     }
-    const Column output = graph.bound_outputs[node_id];
-    if (output.empty()) {
-      graph.results[node_id] = columns[field];
-    } else {
-      if (columns[field].data() != output.data()) {
-        std::copy(columns[field].begin(), columns[field].end(), output.begin());
-      }
-      graph.results[node_id] = output;
-    }
+    graph.results[node_id] = columns[field];
   }
 }
 
@@ -187,17 +176,7 @@ void BindRuntimeOutputs(RuntimeGraph &graph, const OutputColumns &columns) {
     const DagNodeId root_id = graph.root_ids[local_factor];
     const Column output = columns.at(factor_index);
     graph.bound_outputs[root_id] = output;
-    if (graph.node_types[root_id] == OperatorType::Data) {
-      const ConstColumn input = graph.results[root_id];
-      if (!input.empty() && input.data() != output.data()) {
-        std::copy(input.begin(), input.end(), output.begin());
-      }
-    } else {
-      graph.runtime_nodes[root_id]->BindOutput(output);
-      if (graph.node_types[root_id] == OperatorType::Constant) {
-        graph.runtime_nodes[root_id]->Update();
-      }
-    }
+    graph.runtime_nodes[root_id]->BindOutput(output);
     graph.results[root_id] = output;
   }
 }
@@ -247,29 +226,18 @@ void ExpandRuntimeGraph(RuntimeGraph &graph, size_t stock_num) {
     }
     node->ExpandStockNumber(stock_num);
     if (graph.node_types[node_id] == OperatorType::Data) {
-      if (graph.bound_outputs[node_id].size() != stock_num) {
-        graph.bound_outputs[node_id] = {};
-        graph.results[node_id] = {};
-      }
+      graph.results[node_id] = {};
       continue;
     }
 
     graph.output_buffers[node_id].Resize(stock_num);
-    if (graph.bound_outputs[node_id].size() == stock_num) {
-      node->BindOutput(graph.bound_outputs[node_id]);
-      if (graph.node_types[node_id] == OperatorType::Constant) {
-        node->Update();
-      }
-      graph.results[node_id] = graph.bound_outputs[node_id];
-    } else {
+    Column output = graph.bound_outputs[node_id];
+    if (output.size() != stock_num) {
       graph.bound_outputs[node_id] = {};
-      const Column output = graph.output_buffers[node_id].Get();
-      node->BindOutput(output);
-      if (graph.node_types[node_id] == OperatorType::Constant) {
-        node->Update();
-      }
-      graph.results[node_id] = output;
+      output = graph.output_buffers[node_id].Get();
     }
+    node->BindOutput(output);
+    graph.results[node_id] = output;
   }
 }
 
