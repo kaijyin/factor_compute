@@ -661,7 +661,7 @@ class TsKurtOp : public TsUnaryOp<TsKurtOp, TsKurtOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto input = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &state = GetState();
@@ -687,13 +687,14 @@ public:
     }
 
     // Add new values
-    buffer.push(input);
-    for (size_t i = 0; i < input.size(); ++i) {
-      if (!std::isnan(input(i))) {
-        sum_x(i) += input(i);
-        sum_x2(i) += input(i) * input(i);
-        sum_x3(i) += input(i) * input(i) * input(i);
-        sum_x4(i) += input(i) * input(i) * input(i) * input(i);
+    buffer.push(child_output);
+    for (size_t i = 0; i < child_output.size(); ++i) {
+      if (!std::isnan(child_output(i))) {
+        sum_x(i) += child_output(i);
+        sum_x2(i) += child_output(i) * child_output(i);
+        sum_x3(i) += child_output(i) * child_output(i) * child_output(i);
+        sum_x4(i) += child_output(i) * child_output(i) * child_output(i) *
+                     child_output(i);
         count(i) += 1;
       }
     }
@@ -756,7 +757,7 @@ class TsConcentOp : public TsUnaryOp<TsConcentOp, TsConcentOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum_abs = GetState().sum_abs;
@@ -845,7 +846,7 @@ class TsMeanstdOp : public TsUnaryOp<TsMeanstdOp, TsMeanstdOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -917,7 +918,7 @@ class TsMomOp : public TsUnaryOp<TsMomOp, TsMomOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &count = GetState().count;
@@ -979,7 +980,7 @@ class TsEmaOp : public TsUnaryOp<TsEmaOp, TsEmaOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
 
     auto &nan_counts = GetState().nan_counts;
     auto &has_value = GetState().has_value;
@@ -1069,7 +1070,7 @@ class TsRankOp : public TsUnaryOp<TsRankOp, TsRankOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &rank_trees = GetState().rank_trees;
 
@@ -1136,7 +1137,7 @@ class TsAccelerateOp : public TsUnaryOp<TsAccelerateOp, TsAccelerateOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     // 初始化结果向量，用NaN填充
@@ -1206,7 +1207,7 @@ class TsMaxOp : public TsUnaryOp<TsMaxOp, TsMaxOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
 
     auto &deques = GetState().deques;
     auto &current_index = GetState().current_index;
@@ -1259,7 +1260,7 @@ class TsMinOp : public TsUnaryOp<TsMinOp, TsMinOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
 
     auto &deques = GetState().deques;
     auto &current_index = GetState().current_index;
@@ -1315,7 +1316,7 @@ class TsZscoreOp : public TsUnaryOp<TsZscoreOp, TsZscoreOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -1370,7 +1371,7 @@ class TsTcorrOp : public TsUnaryOp<TsTcorrOp, TsTcorrOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     // Add new values to buffer
@@ -1483,8 +1484,8 @@ class TsCorrOp : public TsBinaryOp<TsCorrOp, TsCorrOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -1565,8 +1566,8 @@ class TsRankCorrOp : public TsBinaryOp<TsRankCorrOp, TsBinaryState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -1724,8 +1725,8 @@ class TsCovOp : public TsBinaryOp<TsCovOp, TsCovOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &sum_x = GetState().sum_x;
@@ -1813,8 +1814,8 @@ class TsOLSBetaOp : public TsBinaryOp<TsOLSBetaOp, TsOLSBetaOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -1915,8 +1916,8 @@ class TsOLSAlphaOp : public TsBinaryOp<TsOLSAlphaOp, TsOLSAlphaOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2021,8 +2022,8 @@ class TsOlsResStdOp : public TsBinaryOp<TsOlsResStdOp, TsOlsResStdOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2133,8 +2134,8 @@ class TsOlsYhatStdOp : public TsBinaryOp<TsOlsYhatStdOp, TsOlsYhatStdOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2233,8 +2234,8 @@ class TsWmeanOp : public TsBinaryOp<TsWmeanOp, TsWmeanOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &sum_y = GetState().sum_y;
@@ -2299,8 +2300,8 @@ class TsWstdOp : public TsBinaryOp<TsWstdOp, TsWstdOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2387,8 +2388,8 @@ class TsWskewOp : public TsBinaryOp<TsWskewOp, TsWskewOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2496,8 +2497,8 @@ class TsCoskewnessOp : public TsBinaryOp<TsCoskewnessOp, TsCoskewnessOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto x = this->input.GetLeftColumnData();
-    const auto y = this->input.GetRightColumnData();
+    const auto x = input.GetLeftColumnData();
+    const auto y = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2612,8 +2613,8 @@ class TsConvOp : public TsBinaryOp<TsConvOp, TsConvOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -2686,8 +2687,8 @@ class TsYwapOp : public TsBinaryOp<TsYwapOp, TsYwapOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2779,8 +2780,8 @@ class TsTwapywapOp : public TsBinaryOp<TsTwapywapOp, TsTwapywapOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2882,7 +2883,7 @@ class InTsEmaOp : public TsUnaryOp<InTsEmaOp, InTsEmaOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
 
     auto &nan_counts = GetState().nan_counts;
     auto &has_value = GetState().has_value;
@@ -2966,7 +2967,7 @@ class InTsMeanOp : public TsUnaryOp<InTsMeanOp, InTsMeanState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &count = GetState().count;
@@ -3033,7 +3034,7 @@ class InTsStdOp : public TsUnaryOp<InTsStdOp, InTsStdState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &sum_of_squares = GetState().sum_of_squares;
@@ -3193,14 +3194,16 @@ public:
 template <typename RealOp, typename State>
 class TsTopkOp : public TsBinaryTwoParamOp<RealOp, State> {
 public:
+  using TsBinaryTwoParamOp<RealOp, State>::input;
+
   TsTopkOp(State &&state, size_t window, double ratio,
            const OpInitArgs &init_args)
       : TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
                                           init_args) {}
 
   FACTOR_INLINE void Update() override {
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
     auto &right_buffer = this->GetState().right_buffer;
     auto &value_map = this->GetState().value_map;
@@ -3392,14 +3395,16 @@ public:
 template <typename RealOp, typename State>
 class TsBotkOp : public TsBinaryTwoParamOp<RealOp, State> {
 public:
+  using TsBinaryTwoParamOp<RealOp, State>::input;
+
   TsBotkOp(State &&state, size_t window, double ratio,
            const OpInitArgs &init_args)
       : TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
                                           init_args) {}
 
   FACTOR_INLINE void Update() override {
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
     auto &right_buffer = this->GetState().right_buffer;
     auto &value_map = this->GetState().value_map;
@@ -3907,8 +3912,8 @@ class TsFilterTopRatioOp
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &rank_trees = GetState().rank_trees;
@@ -4003,8 +4008,8 @@ class TsFilterBotRatioOp
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &rank_trees = GetState().rank_trees;
@@ -4069,8 +4074,8 @@ class TsFilterUpOp : public TsBinaryOp<TsFilterUpOp, TsFilterUpOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -4122,8 +4127,8 @@ class TsFilterDownOp : public TsBinaryOp<TsFilterDownOp, TsFilterDownOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = this->input.GetLeftColumnData();
-    const auto right_output = this->input.GetRightColumnData();
+    const auto left_output = input.GetLeftColumnData();
+    const auto right_output = input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;

@@ -80,7 +80,7 @@ class AdMeanOp : public AdUnaryOp<AdMeanOp, AdMeanOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     size_t nstock = Nstock();
@@ -141,7 +141,7 @@ class AdSumOp : public AdUnaryOp<AdSumOp, AdSumOpState> {
 public:
   FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = this->input.GetColumnData();
+    const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     size_t nstock = Nstock();
