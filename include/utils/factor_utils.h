@@ -24,17 +24,7 @@ ExpandExpression(const std::string &expression,
                  const std::vector<std::string> &fields,
                  const std::map<std::string, std::string> &nicknames);
 
-// Creates a runtime operator tree. Used by combined operators while an
-// Executor materializes a logical DAG.
-std::pair<OperatorPtr, OpExprMap>
-CreateOperatorFromExpression(const std::string &expression,
-                             InitArgsPtr config,
-                             const OpExprMap &reusable_op_map);
-
-std::vector<OperatorPtr>
-CollectExecutionNodes(const std::vector<OperatorPtr> &roots);
-
-DagGraph BuildDagGraph(const std::vector<std::string>& fields,
-                       const std::vector<std::string>& factor_expressions);
+DagGraph BuildDagGraph(const std::vector<std::string> &fields,
+                       const std::vector<std::string> &factor_expressions);
 
 } // namespace factor_compute::FactorUtils

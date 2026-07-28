@@ -2,6 +2,7 @@
 
 #include "operators/op_factor.h"
 
+#include <algorithm>
 #include <cctype>
 
 #include <functional>
@@ -208,14 +209,168 @@ std::vector<std::string> SplitExpression(const std::string &expression) {
   return tokens;
 }
 
+void ReplaceAll(std::string &text, const std::string &pattern,
+                const std::string &replacement) {
+  size_t position = 0;
+  while ((position = text.find(pattern, position)) != std::string::npos) {
+    text.replace(position, pattern.size(), replacement);
+    position += replacement.size();
+  }
+}
+
+std::string GetCombinedExpression(OperatorType type,
+                                  const std::vector<std::string> &arguments) {
+  std::string expression;
+  switch (type) {
+  case OperatorType::MathDivide2:
+    expression = "subtract(symlog1p(@child_data1),symlog1p(@child_data2))";
+    break;
+  case OperatorType::TsMinMaxCps:
+    expression = "divide(subtract(ts_max(@child_data,{param}),"
+                 "ts_min(@child_data,{param})),@child_data)";
+    break;
+  case OperatorType::TsAbsMax:
+    expression = "divide(@child_data,ts_max(abs(@child_data),{param}))";
+    break;
+  case OperatorType::TsDemeanMax:
+    expression = "ts_absmax(ts_demean(@child_data,{param}),{param})";
+    break;
+  case OperatorType::TsSquareMean:
+    expression = "ts_mean(power2(@child_data),{param})";
+    break;
+  case OperatorType::TsRms:
+    expression = "sqrt(ts_squaremean(@child_data,{param}))";
+    break;
+  case OperatorType::TsAutoCorr:
+    expression = "ts_corr(@child_data,ts_delay(@child_data,1),{param})";
+    break;
+  case OperatorType::TsRs:
+    expression = "divide(ts_mean(relu(ts_diff(@child_data,1)),{param}),"
+                 "ts_mean(abs(ts_diff(@child_data,1)),{param}))";
+    break;
+  case OperatorType::TsRsi:
+    expression = "divide(ts_mean(relu(ts_ret(@child_data,1)),{param}),"
+                 "ts_mean(abs(ts_ret(@child_data,1)),{param}))";
+    break;
+  case OperatorType::TsWave:
+    expression = "divide(ts_squaremean(ts_diff(@child_data,1),{param}),"
+                 "ts_squaremean(@child_data,{param}))";
+    break;
+  case OperatorType::TsGammaalpha:
+    expression = "power2(divide(ts_mean(@child_data,{param}),"
+                 "ts_std(@child_data,{param})))";
+    break;
+  case OperatorType::TsGammabeta:
+    expression = "divide(ts_mean(@child_data,{param}),"
+                 "power2(ts_std(@child_data,{param})))";
+    break;
+  case OperatorType::TsDownvarpct:
+    expression = "divide(ts_squaremean(relu(@child_data),{param}),"
+                 "ts_squaremean(@child_data,{param}))";
+    break;
+  case OperatorType::TsRawSkew:
+    expression = "divide(ts_mean(power3(@child_data),{param}),"
+                 "power3(ts_std(@child_data,{param})))";
+    break;
+  case OperatorType::TsRawKurt:
+    expression = "divide(ts_mean(power4(@child_data),{param}),"
+                 "power4(ts_std(@child_data,{param})))";
+    break;
+  case OperatorType::TsMinMax:
+    expression = "divide(subtract(@child_data,ts_min(@child_data,{param})),"
+                 "subtract(ts_max(@child_data,{param}),"
+                 "ts_min(@child_data,{param})))";
+    break;
+  case OperatorType::TsAtr:
+    expression = "ts_mean(subtract(@child_data1,@child_data2),{param})";
+    break;
+  case OperatorType::TsObv:
+    expression = "ts_sum(if(ts_diff(@child_data1,1),@child_data2,"
+                 "minus(@child_data2)),{param})";
+    break;
+  default:
+    return {};
+  }
+
+  const std::vector<ArgType> argument_types = OperatorFactor::GetArgTypes(type);
+  const size_t operator_count = std::count(
+      argument_types.begin(), argument_types.end(), ArgType::Operator);
+  size_t operator_index = 0;
+  for (size_t index = 0; index < argument_types.size(); ++index) {
+    if (argument_types[index] == ArgType::Operator) {
+      const std::string placeholder =
+          operator_count == 1
+              ? "@child_data"
+              : "@child_data" + std::to_string(++operator_index);
+      ReplaceAll(expression, placeholder, "(" + arguments[index] + ")");
+    } else if (argument_types[index] == ArgType::Integer) {
+      ReplaceAll(expression, "{param}", arguments[index]);
+    }
+  }
+  return expression;
+}
+
+std::string LowerCombinedExpression(const std::string &expression) {
+  const std::vector<std::string> tokens = SplitExpression(expression);
+  std::function<std::string(int &)> lower = [&](int &index) -> std::string {
+    if (index < 0 || static_cast<size_t>(index) >= tokens.size()) {
+      throw std::runtime_error("invalid combined operator expression");
+    }
+    const std::string operator_name = tokens[index++];
+    const OperatorType operator_type = OperatorFactor::StrToOp(operator_name);
+    if (operator_type == OperatorType::Constant) {
+      return operator_name;
+    }
+
+    const std::vector<ArgType> argument_types =
+        OperatorFactor::GetArgTypes(operator_type);
+    std::vector<std::string> arguments;
+    arguments.reserve(argument_types.size());
+    for (const ArgType argument_type : argument_types) {
+      if (argument_type == ArgType::Operator) {
+        arguments.push_back(lower(index));
+      } else {
+        if (static_cast<size_t>(index) >= tokens.size()) {
+          throw std::runtime_error("combined operator argument is missing");
+        }
+        arguments.push_back(tokens[index++]);
+      }
+    }
+
+    if (operator_type == OperatorType::Data) {
+      return "@" + arguments.at(0);
+    }
+    const std::string combined =
+        GetCombinedExpression(operator_type, arguments);
+    if (!combined.empty()) {
+      return LowerCombinedExpression(combined);
+    }
+
+    std::string lowered = OperatorFactor::OpToStr(operator_type) + "(";
+    for (size_t argument = 0; argument < arguments.size(); ++argument) {
+      if (argument != 0) {
+        lowered += ",";
+      }
+      lowered += arguments[argument];
+    }
+    lowered += ")";
+    return lowered;
+  };
+
+  int index = 0;
+  std::string lowered = lower(index);
+  if (index != static_cast<int>(tokens.size())) {
+    throw std::runtime_error(
+        "combined operator expression contains unused tokens");
+  }
+  return lowered;
+}
+
 } // namespace
 
 void ValidateInitArgs(const InitArgs &init_args) {
   if (init_args.stock_num == 0) {
     throw std::invalid_argument("stock_num must be greater than zero");
-  }
-  if (init_args.batch_size == 0) {
-    throw std::invalid_argument("batch_size must be greater than zero");
   }
   if (init_args.thread_num == 0) {
     throw std::invalid_argument("thread_num must be greater than zero");
@@ -372,117 +527,14 @@ ExpandExpression(const std::string &expression,
   return expand_text(expression);
 }
 
-std::pair<OperatorPtr, OpExprMap>
-CreateOperatorFromExpression(const std::string &expression,
-                             InitArgsPtr config,
-                             const OpExprMap &reusable_op_map) {
-  OpExprMap expression_map = reusable_op_map;
-  try {
-    const std::vector<std::string> tokens = SplitExpression(expression);
-    std::function<OperatorPtr(const std::vector<std::string> &, int &)>
-        recursive = [&recursive, config = std::move(config), &expression_map,
-                     &reusable_op_map](const std::vector<std::string> &values,
-                                       int &index) -> OperatorPtr {
-      if (index < 0 || static_cast<size_t>(index) >= values.size()) {
-        throw std::runtime_error(
-            "parse expression failed, please check the operator document");
-      }
-      std::string operator_name = values[index++];
-      const OperatorType operator_type = OperatorFactor::StrToOp(operator_name);
-      if (operator_type == OperatorType::Constant) {
-        --index;
-      }
-
-      const std::vector<ArgType> argument_types =
-          OperatorFactor::GetArgTypes(operator_type);
-      std::vector<Arg> arguments;
-      for (const ArgType argument_type : argument_types) {
-        if (static_cast<size_t>(index) >= values.size()) {
-          throw std::runtime_error(
-              "parse expression failed, please check the operator document");
-        }
-        if (argument_type == ArgType::Operator) {
-          arguments.emplace_back(recursive(values, index));
-        } else if (argument_type == ArgType::Integer) {
-          arguments.emplace_back(std::stoi(values[index++]));
-        } else if (argument_type == ArgType::Double) {
-          arguments.emplace_back(std::stod(values[index++]));
-        } else if (argument_type == ArgType::String) {
-          arguments.emplace_back(values[index++]);
-        } else {
-          throw std::runtime_error("unknown argument type");
-        }
-      }
-
-      OpInitArgs init_args{.config = config};
-      OperatorPtr op =
-          OperatorFactor::Create(arguments, init_args, operator_type);
-      const std::string normalized_expression = op->ToString();
-      if (op->IsCombinedOp()) {
-        op->BuildFromExpression(CreateOperatorFromExpression);
-      }
-
-      const auto existing = expression_map.find(normalized_expression);
-      if (existing != expression_map.end()) {
-        return existing->second;
-      }
-      if (op->IsInputDataOp()) {
-        const auto reusable = reusable_op_map.find(normalized_expression);
-        if (reusable != reusable_op_map.end()) {
-          expression_map[normalized_expression] = reusable->second;
-          return reusable->second;
-        }
-      }
-      expression_map[normalized_expression] = op;
-      return op;
-    };
-
-    int index = 0;
-    OperatorPtr root = recursive(tokens, index);
-    if (index != static_cast<int>(tokens.size())) {
-      throw std::runtime_error("expression contains unused tokens");
-    }
-    return {root, std::move(expression_map)};
-  } catch (const std::exception &error) {
-    std::ostringstream message;
-    message << "something wrong while parsing expression:" << expression
-            << " please check the operator document."
-            << "err msg:" << error.what();
-    throw std::runtime_error(message.str());
-  }
-}
-
-std::vector<OperatorPtr>
-CollectExecutionNodes(const std::vector<OperatorPtr> &roots) {
-  std::vector<OperatorPtr> execution_nodes;
-  std::unordered_set<const BaseOperator *> visited;
-  std::function<void(const OperatorPtr &)> visit = [&](const OperatorPtr &op) {
-    if (!op || !visited.insert(op.get()).second) {
-      return;
-    }
-    std::vector<OperatorPtr> children;
-    op->GetChildren(children);
-    for (const OperatorPtr &child : children) {
-      visit(child);
-    }
-    if (!op->IsInputDataOp() && !op->IsConstantOp()) {
-      execution_nodes.push_back(op);
-    }
-  };
-  for (const OperatorPtr &root : roots) {
-    visit(root);
-  }
-  return execution_nodes;
-}
-
-DagGraph BuildDagGraph(const std::vector<std::string>& fields,
-                       const std::vector<std::string>& factor_expressions) {
+DagGraph BuildDagGraph(const std::vector<std::string> &fields,
+                       const std::vector<std::string> &factor_expressions) {
   std::vector<DagNode> nodes;
   std::unordered_map<std::string, DagNodeId> node_ids;
   std::function<std::pair<DagNodeId, std::string>(
-      const std::vector<std::string>&, int&)>
-      parse = [&](const std::vector<std::string>& values,
-                  int& index) -> std::pair<DagNodeId, std::string> {
+      const std::vector<std::string> &, int &)>
+      parse = [&](const std::vector<std::string> &values,
+                  int &index) -> std::pair<DagNodeId, std::string> {
     if (index < 0 || static_cast<size_t>(index) >= values.size()) {
       throw std::runtime_error(
           "parse expression failed, please check the operator document");
@@ -523,8 +575,7 @@ DagGraph BuildDagGraph(const std::vector<std::string>& fields,
       } else if (argument_type == ArgType::String) {
         const std::string value = values[index++];
         arguments.emplace_back(value);
-        structural_key +=
-            "s" + std::to_string(value.size()) + ":" + value;
+        structural_key += "s" + std::to_string(value.size()) + ":" + value;
       } else {
         throw std::runtime_error("unknown argument type");
       }
@@ -538,9 +589,8 @@ DagGraph BuildDagGraph(const std::vector<std::string>& fields,
     }
     const DagNodeId node_id = nodes.size();
     node_ids.emplace(structural_key, node_id);
-    const bool is_executable =
-        operator_type != OperatorType::Data &&
-        operator_type != OperatorType::Constant;
+    const bool is_executable = operator_type != OperatorType::Data &&
+                               operator_type != OperatorType::Constant;
     nodes.push_back(DagNode{
         .operator_type = operator_type,
         .arguments = std::move(arguments),
@@ -553,9 +603,12 @@ DagGraph BuildDagGraph(const std::vector<std::string>& fields,
 
   std::vector<DagNodeId> factor_roots;
   factor_roots.reserve(factor_expressions.size());
-  for (const std::string& expression : factor_expressions) {
+  for (const std::string &expression : factor_expressions) {
     try {
-      const std::vector<std::string> tokens = SplitExpression(expression);
+      const std::string lowered_expression =
+          LowerCombinedExpression(expression);
+      const std::vector<std::string> tokens =
+          SplitExpression(lowered_expression);
       int index = 0;
       const auto [root, structural_key] = parse(tokens, index);
       static_cast<void>(structural_key);
@@ -563,7 +616,7 @@ DagGraph BuildDagGraph(const std::vector<std::string>& fields,
         throw std::runtime_error("expression contains unused tokens");
       }
       factor_roots.push_back(root);
-    } catch (const std::exception& error) {
+    } catch (const std::exception &error) {
       std::ostringstream message;
       message << "something wrong while parsing expression:" << expression
               << " please check the operator document."
@@ -574,4 +627,4 @@ DagGraph BuildDagGraph(const std::vector<std::string>& fields,
   return DagGraph(fields, std::move(nodes), std::move(factor_roots));
 }
 
-}  // namespace factor_compute::FactorUtils
+} // namespace factor_compute::FactorUtils

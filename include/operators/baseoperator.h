@@ -1,7 +1,5 @@
 #pragma once
 
-#include "utils/buffer.h"
-
 #include <cereal/archives/binary.hpp>
 #include <xtensor/xadapt.hpp>
 #include <xtensor/xtensor.hpp>
@@ -10,12 +8,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
-#include <regex>
 #include <span>
+#include <stdexcept>
 #include <string>
-#include <unordered_map>
+#include <typeinfo>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -170,12 +167,12 @@ using ConstColumn = std::span<const double>;
 
 using MutableColumnView =
     decltype(xt::adapt(std::declval<double *>(), std::array<size_t, 1>{}));
-using ConstColumnView = decltype(
-    xt::adapt(std::declval<const double *>(), std::array<size_t, 1>{}));
+using ConstColumnView = decltype(xt::adapt(std::declval<const double *>(),
+                                           std::array<size_t, 1>{}));
 
 using OperatorPtr = std::shared_ptr<BaseOperator>;
 
-using OpExprMap = std::unordered_map<std::string, OperatorPtr>;
+struct OperatorInput {};
 
 class OpOutput {
 public:
@@ -191,17 +188,12 @@ private:
 
 class OpInput {
 public:
-  void Set(ConstColumn input) { input_columns_[0] = input; }
-
-  void Set(ConstColumn first, ConstColumn second) {
-    input_columns_[0] = first;
-    input_columns_[1] = second;
-  }
-
-  void Set(ConstColumn first, ConstColumn second, ConstColumn third) {
-    input_columns_[0] = first;
-    input_columns_[1] = second;
-    input_columns_[2] = third;
+  void Set(const std::vector<ConstColumn> &inputs) {
+    if (inputs.size() > input_columns_.size()) {
+      throw std::invalid_argument("operator supports at most three inputs");
+    }
+    input_columns_.fill({});
+    std::copy(inputs.begin(), inputs.end(), input_columns_.begin());
   }
 
   inline ConstColumnView GetColumnData() const {
@@ -230,12 +222,10 @@ private:
 
 class Arg {
 public:
-  Arg(OperatorPtr op) : data_(std::move(op)) {}
+  Arg(OperatorInput input) : data_(input) {}
   Arg(int integer) : data_(integer) {}
   Arg(std::string str) : data_(std::move(str)) {}
   Arg(double arg) : data_(arg) {}
-
-  OperatorPtr GetOperator() const { return std::get<OperatorPtr>(data_); }
 
   int GetInteger() const { return std::get<int>(data_); }
 
@@ -250,21 +240,14 @@ public:
   }
 
 private:
-  std::variant<OperatorPtr, int, double, std::string> data_;
+  std::variant<OperatorInput, int, double, std::string> data_;
 };
 
 // 初始化参数。
 // 通过结构体封装,以后新加参数就不需要改原有Operator接口
 
 struct InitArgs {
-  // `nstock` is kept as a source-compatible alias for existing callers.
-  union {
-    size_t stock_num;
-    size_t nstock;
-  };
-
-  // Number of consecutive cross-sections processed by one Execute() call.
-  size_t batch_size;
+  size_t stock_num;
 
   // Maximum number of operators executed concurrently.
   size_t thread_num;
@@ -272,19 +255,17 @@ struct InitArgs {
   // Used by ad_* operators to identify the same intraday slot across days.
   size_t batch_per_day;
 
-  InitArgs() : stock_num(0), batch_size(1), thread_num(1), batch_per_day(49) {}
+  InitArgs() : stock_num(0), thread_num(1), batch_per_day(49) {}
   InitArgs(const InitArgs &init_args)
-      : stock_num(init_args.stock_num), batch_size(init_args.batch_size),
-        thread_num(init_args.thread_num),
+      : stock_num(init_args.stock_num), thread_num(init_args.thread_num),
         batch_per_day(init_args.batch_per_day) {}
   explicit InitArgs(size_t stock_num)
-      : stock_num(stock_num), batch_size(1), thread_num(1), batch_per_day(49) {}
-  InitArgs(size_t stock_num, size_t batch_size, size_t thread_num)
-      : stock_num(stock_num), batch_size(batch_size), thread_num(thread_num),
-        batch_per_day(49) {}
+      : stock_num(stock_num), thread_num(1), batch_per_day(49) {}
+  InitArgs(size_t stock_num, size_t thread_num)
+      : stock_num(stock_num), thread_num(thread_num), batch_per_day(49) {}
 
   template <class Archive> void serialize(Archive &ar) {
-    ar(stock_num, batch_size, thread_num, batch_per_day);
+    ar(stock_num, thread_num, batch_per_day);
   }
 };
 
@@ -300,54 +281,14 @@ public:
   BaseOperator(const BaseOperator &) = delete;
   virtual ~BaseOperator() = default;
 
-  explicit BaseOperator(const OpInitArgs &init_args)
-      : op_config_(init_args), buffer_(OutputSize()), output_(buffer_.Get()),
-        result_(output_) {}
+  explicit BaseOperator(const OpInitArgs &init_args) : op_config_(init_args) {}
 
-  virtual void Execute() = 0;
+  void BindInput(const std::vector<ConstColumn> &inputs) { input.Set(inputs); }
+  void BindOutput(Column result) { output.Set(result); }
+  virtual void Update() = 0;
 
-  inline Column GetOpResultBuffer() { return output_; }
-  inline ConstColumn GetOpResult() const { return result_; }
-
-  virtual void BindOutput(Column output) {
-    if (output.size() != OutputSize()) {
-      throw std::invalid_argument("operator output size mismatch");
-    }
-    output_ = output;
-    result_ = output;
-  }
-
-  void ResizeOutputBuffer(size_t stock_num) {
-    buffer_.Resize(stock_num * BatchSize());
-    output_ = buffer_.Get();
-    result_ = output_;
-  }
-
-  inline size_t Nstock() const { return op_config_.config->nstock; }
-  inline size_t BatchSize() const { return op_config_.config->batch_size; }
-  inline size_t OutputSize() const { return Nstock() * BatchSize(); }
+  inline size_t Nstock() const { return op_config_.config->stock_num; }
   inline size_t BatchPerDay() const { return op_config_.config->batch_per_day; }
-
-  inline const OpInitArgs &GetOpInitArgs() const { return op_config_; }
-
-  inline const InitArgsPtr &GetInitArgs() const { return op_config_.config; }
-
-  // Appends the operators this node depends on. The default is a leaf node.
-  virtual void GetChildren(std::vector<OperatorPtr> &children) const {}
-
-  //   是否是传输原始输入字段数据的算子,@开头
-  virtual bool IsInputDataOp() const { return false; }
-
-  virtual bool IsConstantOp() const { return false; }
-
-  inline virtual bool IsCombinedOp() const { return false; }
-
-  //   ExpOp需要实现这个接口
-  inline virtual void BuildFromExpression(
-      const std::function<std::pair<OperatorPtr, OpExprMap>(
-          const std::string &, InitArgsPtr, const OpExprMap &)> &build) {}
-
-  inline virtual std::string ToString() const = 0;
 
   // 如果算子不实现这些接口，则默认不做缓存
   inline virtual void LoadCheckpoint(cereal::BinaryInputArchive &ar) {};
@@ -358,18 +299,14 @@ public:
   inline virtual void OnDayEnd() {};
 
   //   股票池数量变化时，扩展缓存空间
-  inline virtual void ExpandStockNumber(size_t nstock) {
-    ResizeOutputBuffer(nstock);
-  };
+  inline virtual void ExpandStockNumber(size_t nstock) {}
 
 protected:
-  void BindResult(ConstColumn result) { result_ = result; }
+  OpInput input;
+  OpOutput output;
 
 private:
   OpInitArgs op_config_;
-  Buffer buffer_;
-  Column output_;
-  ConstColumn result_;
 };
 
 struct BaseState {
@@ -378,441 +315,64 @@ struct BaseState {
   virtual void ExpandStockNumber(size_t nstock) = 0;
 };
 
-template <typename RealOp> class UnaryOp : public BaseOperator {
+template <typename State> class StatefulOperator : public BaseOperator {
 public:
-  UnaryOp(OperatorPtr &child, const OpInitArgs &init_args)
-      : BaseOperator(init_args), child_(child) {}
-  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override {
-    UnaryChildLoadCheckpoint(ar);
-  }
+  StatefulOperator(State &&state, const OpInitArgs &init_args)
+      : BaseOperator(init_args), state_(std::move(state)) {}
 
-  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override {
-    UnaryChildSaveCheckpoint(ar);
-  }
-
-  void OnDayBegin() override { UnaryChildOnDayBegin(); }
-
-  void OnDayEnd() override { UnaryChildOnDayEnd(); }
-
-  void ExpandStockNumber(size_t nstock) override {
-    ResizeOutputBuffer(nstock);
-    UnaryChildExpandStockNumber(nstock);
-  }
-
-  void UnaryChildLoadCheckpoint(cereal::BinaryInputArchive &ar) {
-    child_->LoadCheckpoint(ar);
-  }
-  void UnaryChildSaveCheckpoint(cereal::BinaryOutputArchive &ar) const {
-    child_->SaveCheckpoint(ar);
-  }
-
-  void UnaryChildOnDayBegin() { child_->OnDayBegin(); }
-  void UnaryChildOnDayEnd() { child_->OnDayEnd(); }
-  void UnaryChildExpandStockNumber(size_t nstock) {
-    child_->ExpandStockNumber(nstock);
-  }
-
-  OperatorPtr GetChild() const { return child_; }
-
-  void GetChildren(std::vector<OperatorPtr> &children) const override {
-    children.push_back(child_);
-  }
-
-  void Execute() override final {
-    const ConstColumn child_result = child_->GetOpResult();
-    const Column result = GetOpResultBuffer();
-    OpInput input;
-    OpOutput output;
-    for (size_t batch = 0; batch < BatchSize(); ++batch) {
-      const size_t offset = batch * Nstock();
-      input.Set(child_result.subspan(offset, Nstock()));
-      output.Set(result.subspan(offset, Nstock()));
-      static_cast<RealOp *>(this)->Update(input, output);
-    }
-  };
-
-private:
-  OperatorPtr child_;
-};
-
-template <typename RealOp> class BinaryOp : public BaseOperator {
-public:
-  BinaryOp(OperatorPtr &left_child, OperatorPtr &right_child,
-           const OpInitArgs &init_args)
-      : BaseOperator(init_args), left_child_(left_child),
-        right_child_(right_child) {}
-  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override {
-    BinaryChildLoadCheckpoint(ar);
-  }
-
-  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override {
-    BinaryChildSaveCheckpoint(ar);
-  }
-
-  void OnDayBegin() override { BinaryChildOnDayBegin(); }
-
-  void OnDayEnd() override { BinaryChildOnDayEnd(); }
-
-  void ExpandStockNumber(size_t nstock) override {
-    ResizeOutputBuffer(nstock);
-    BinaryChildExpandStockNumber(nstock);
-  }
-
-  void BinaryChildLoadCheckpoint(cereal::BinaryInputArchive &ar) {
-    left_child_->LoadCheckpoint(ar);
-    right_child_->LoadCheckpoint(ar);
-  }
-
-  void BinaryChildSaveCheckpoint(cereal::BinaryOutputArchive &ar) const {
-    left_child_->SaveCheckpoint(ar);
-    right_child_->SaveCheckpoint(ar);
-  }
-
-  void BinaryChildOnDayBegin() {
-    left_child_->OnDayBegin();
-    right_child_->OnDayBegin();
-  }
-  void BinaryChildOnDayEnd() {
-    left_child_->OnDayEnd();
-    right_child_->OnDayEnd();
-  }
-  void BinaryChildExpandStockNumber(size_t nstock) {
-    left_child_->ExpandStockNumber(nstock);
-    right_child_->ExpandStockNumber(nstock);
-  }
-
-  // Getters for child operators
-  OperatorPtr GetLeftChild() const { return left_child_; }
-
-  OperatorPtr GetRightChild() const { return right_child_; }
-
-  void GetChildren(std::vector<OperatorPtr> &children) const override {
-    children.push_back(left_child_);
-    children.push_back(right_child_);
-  }
-
-  void Execute() override final {
-    const ConstColumn left_result = left_child_->GetOpResult();
-    const ConstColumn right_result = right_child_->GetOpResult();
-    const Column result = GetOpResultBuffer();
-    OpInput input;
-    OpOutput output;
-    for (size_t batch = 0; batch < BatchSize(); ++batch) {
-      const size_t offset = batch * Nstock();
-      input.Set(left_result.subspan(offset, Nstock()),
-                right_result.subspan(offset, Nstock()));
-      output.Set(result.subspan(offset, Nstock()));
-      static_cast<RealOp *>(this)->Update(input, output);
-    }
-  };
-
-private:
-  OperatorPtr left_child_;
-  OperatorPtr right_child_;
-};
-
-template <typename RealOp> class TernaryOp : public BaseOperator {
-public:
-  TernaryOp(OperatorPtr &first_child, OperatorPtr &second_child,
-            OperatorPtr &third_child, const OpInitArgs &init_args)
-      : BaseOperator(init_args), first_child_(first_child),
-        second_child_(second_child), third_child_(third_child) {}
-  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override {
-    TernaryChildLoadCheckpoint(ar);
-  }
-
-  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override {
-    TernaryChildSaveCheckpoint(ar);
-  }
-
-  void OnDayBegin() override { TernaryChildOnDayBegin(); }
-
-  void OnDayEnd() override { TernaryChildOnDayEnd(); }
-
-  void ExpandStockNumber(size_t nstock) override {
-    ResizeOutputBuffer(nstock);
-    TernaryChildExpandStockNumber(nstock);
-  }
-
-  void TernaryChildLoadCheckpoint(cereal::BinaryInputArchive &ar) {
-    first_child_->LoadCheckpoint(ar);
-    second_child_->LoadCheckpoint(ar);
-    third_child_->LoadCheckpoint(ar);
-  }
-
-  void TernaryChildSaveCheckpoint(cereal::BinaryOutputArchive &ar) const {
-    first_child_->SaveCheckpoint(ar);
-    second_child_->SaveCheckpoint(ar);
-    third_child_->SaveCheckpoint(ar);
-  }
-
-  void TernaryChildOnDayBegin() {
-    first_child_->OnDayBegin();
-    second_child_->OnDayBegin();
-    third_child_->OnDayBegin();
-  }
-  void TernaryChildOnDayEnd() {
-    first_child_->OnDayEnd();
-    second_child_->OnDayEnd();
-    third_child_->OnDayEnd();
-  }
-  void TernaryChildExpandStockNumber(size_t nstock) {
-    first_child_->ExpandStockNumber(nstock);
-    second_child_->ExpandStockNumber(nstock);
-    third_child_->ExpandStockNumber(nstock);
-  }
-
-  // Getters for child operators
-  OperatorPtr GetFirstChild() const { return first_child_; }
-
-  OperatorPtr GetSecondChild() const { return second_child_; }
-
-  OperatorPtr GetThirdChild() const { return third_child_; }
-
-  void GetChildren(std::vector<OperatorPtr> &children) const override {
-    children.push_back(first_child_);
-    children.push_back(second_child_);
-    children.push_back(third_child_);
-  }
-
-  void Execute() override final {
-    const ConstColumn first_result = first_child_->GetOpResult();
-    const ConstColumn second_result = second_child_->GetOpResult();
-    const ConstColumn third_result = third_child_->GetOpResult();
-    const Column result = GetOpResultBuffer();
-    OpInput input;
-    OpOutput output;
-    for (size_t batch = 0; batch < BatchSize(); ++batch) {
-      const size_t offset = batch * Nstock();
-      input.Set(first_result.subspan(offset, Nstock()),
-                second_result.subspan(offset, Nstock()),
-                third_result.subspan(offset, Nstock()));
-      output.Set(result.subspan(offset, Nstock()));
-      static_cast<RealOp *>(this)->Update(input, output);
-    }
-  };
-
-private:
-  OperatorPtr first_child_;
-  OperatorPtr second_child_;
-  OperatorPtr third_child_;
-};
-
-template <typename State> class StateClass {
-public:
-  StateClass(State &&state) : state_(std::move(state)) {}
-  void StateLoadCheckpoint(cereal::BinaryInputArchive &ar) { ar(state_); }
-  void StateSaveCheckpoint(cereal::BinaryOutputArchive &ar) const {
+  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override final {
     ar(state_);
   }
-  void StateOnDayBegin() { state_.OnDayBegin(); }
-  void StateOnDayEnd() { state_.OnDayEnd(); }
-  void StateExpandStockNumber(size_t nstock) {
+
+  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override final {
+    ar(state_);
+  }
+
+  void OnDayBegin() override final { state_.OnDayBegin(); }
+
+  void OnDayEnd() override final { state_.OnDayEnd(); }
+
+  void ExpandStockNumber(size_t nstock) override final {
     state_.ExpandStockNumber(nstock);
   }
 
+protected:
   State &GetState() { return state_; }
 
 private:
   State state_;
 };
 
-template <typename RealOp, typename State>
-class StatefulUnaryOp : public UnaryOp<RealOp>, public StateClass<State> {
+// Combined operators are expression descriptors. BuildDagGraph lowers them
+// before runtime operators are materialized.
+class GeneralCombOp {
 public:
-  StatefulUnaryOp(OperatorPtr &child, State &&state,
-                  const OpInitArgs &init_args)
-      : UnaryOp<RealOp>(child, init_args), StateClass<State>(std::move(state)) {
-  }
-  // Common checkpoint handling for all stateful unary operators
-  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override final {
-    this->UnaryChildLoadCheckpoint(ar);
-    this->StateLoadCheckpoint(ar);
-  }
-
-  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override final {
-    this->UnaryChildSaveCheckpoint(ar);
-    this->StateSaveCheckpoint(ar);
-  }
-
-  void OnDayBegin() override final {
-    this->StateOnDayBegin();
-    this->UnaryChildOnDayBegin();
-  }
-
-  void OnDayEnd() override final {
-    this->StateOnDayEnd();
-    this->UnaryChildOnDayEnd();
-  }
-
-  void ExpandStockNumber(size_t nstock) override final {
-    this->ResizeOutputBuffer(nstock);
-    this->StateExpandStockNumber(nstock);
-    this->UnaryChildExpandStockNumber(nstock);
-  }
-};
-
-template <typename RealOp, typename State>
-class StatefulBinaryOp : public BinaryOp<RealOp>, public StateClass<State> {
-public:
-  StatefulBinaryOp(OperatorPtr &left_child, OperatorPtr &right_child,
-                   State &&state, const OpInitArgs &init_args)
-      : BinaryOp<RealOp>(left_child, right_child, init_args),
-        StateClass<State>(std::move(state)) {}
-  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override final {
-    this->BinaryChildLoadCheckpoint(ar);
-    this->StateLoadCheckpoint(ar);
-  }
-
-  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override final {
-    this->BinaryChildSaveCheckpoint(ar);
-    this->StateSaveCheckpoint(ar);
-  }
-
-  void OnDayBegin() override final {
-    this->StateOnDayBegin();
-    this->BinaryChildOnDayBegin();
-  }
-
-  void OnDayEnd() override final {
-    this->StateOnDayEnd();
-    this->BinaryChildOnDayEnd();
-  }
-
-  void ExpandStockNumber(size_t nstock) override final {
-    this->ResizeOutputBuffer(nstock);
-    this->StateExpandStockNumber(nstock);
-    this->BinaryChildExpandStockNumber(nstock);
-  }
-};
-
-class GeneralCombOp : public BaseOperator {
-public:
-  GeneralCombOp(const OpInitArgs &init_args) : BaseOperator(init_args) {}
-  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override {
-    for (auto &child : child_) {
-      child.second->LoadCheckpoint(ar);
-    }
-    real_operator_->LoadCheckpoint(ar);
-  }
-
-  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override {
-    for (auto &child : child_) {
-      child.second->SaveCheckpoint(ar);
-    }
-    real_operator_->SaveCheckpoint(ar);
-  }
-
-  void OnDayBegin() override {
-    for (auto &child : child_) {
-      child.second->OnDayBegin();
-    }
-    real_operator_->OnDayBegin();
-  }
-
-  void OnDayEnd() override {
-    for (auto &child : child_) {
-      child.second->OnDayEnd();
-    }
-    real_operator_->OnDayEnd();
-  }
-
-  void ExpandStockNumber(size_t nstock) override {
-    for (auto &child : child_) {
-      child.second->ExpandStockNumber(nstock);
-    }
-    real_operator_->ExpandStockNumber(nstock);
-    BindResult(real_operator_->GetOpResult());
-  }
-
-  void BindOutput(Column output) override {
-    real_operator_->BindOutput(output);
-    BindResult(real_operator_->GetOpResult());
-  }
-
-  void GetChildren(std::vector<OperatorPtr> &children) const override {
-    if (real_operator_) {
-      children.push_back(real_operator_);
-    }
-  }
-
-  void Execute() override final {}
-
-  OperatorPtr GetChild(const std::string &&child_name) const {
-    auto it = child_.find(child_name);
-    if (it == child_.end()) {
-      throw std::invalid_argument("child_name not found");
-    }
-    return it->second;
-  }
-
-  void SetExpression(const std::string &expression) {
-    expression_ = expression;
-  };
-
-  void SetChild(const std::string &child_name, OperatorPtr &child) {
-    child_[child_name] = child;
-  }
-
-  virtual std::string GetOpExpression() const = 0;
-
-  virtual void CombOpInit() = 0;
-
-  bool IsCombinedOp() const override final { return true; }
-
-  virtual void BuildFromExpression(
-      const std::function<std::pair<OperatorPtr, OpExprMap>(
-          const std::string &, InitArgsPtr, const OpExprMap &)> &build)
-      override final {
-    CombOpInit();
-    auto [root, expr_map] = build(expression_, GetInitArgs(), child_);
-    real_operator_ = root;
-    BindResult(real_operator_->GetOpResult());
-  }
-
-private:
-  // Op表达式
-  std::string expression_;
-  // Op计算子节点, {<"child_data1", child1>, <"child_data2", child2>}
-  OpExprMap child_;
-  // Op实际计算节点
-  OperatorPtr real_operator_;
+  explicit GeneralCombOp(const OpInitArgs &) {}
 };
 
 template <typename T> class UnaryCombOp : public GeneralCombOp {
 public:
-  UnaryCombOp(OperatorPtr &child, const OpInitArgs &init_args)
-      : GeneralCombOp(init_args) {
-    // 把表达式里的 @child_data 添加到基类的 child_ map 中
-    SetChild("@child_data", child);
-  }
+  explicit UnaryCombOp(const OpInitArgs &init_args)
+      : GeneralCombOp(init_args) {}
 
   static OperatorPtr Create(const std::vector<Arg> &args,
-                            const InitArgs &init_args) {
+                            const OpInitArgs &init_args) {
     if (args.size() != 1 || args[0].GetType() != ArgType::Operator) {
       throw std::invalid_argument(std::string(typeid(T).name()) +
                                   " operator should have 1 arguments");
     }
-    auto child = args[0].GetOperator();
-    return OperatorPtr(new T(child, init_args));
+    throw std::logic_error(
+        "combined operators must be lowered into the logical DAG");
   }
-
-  void CombOpInit() override final {
-    std::string expression = GetOpExpression();
-    SetExpression(expression);
-  }
-
-  OperatorPtr GetChildOp() const { return GetChild("@child_data"); }
 
   static std::vector<ArgType> ArgTypes() { return {ArgType::Operator}; }
 };
 
 template <typename T> class UnaryCombOp2 : public GeneralCombOp {
 public:
-  UnaryCombOp2(OperatorPtr &child, int param, const OpInitArgs &init_args)
-      : GeneralCombOp(init_args), param_(param) {
-    SetChild("@child_data", child);
-  }
+  UnaryCombOp2(int param, const OpInitArgs &init_args)
+      : GeneralCombOp(init_args), param_(param) {}
+
   static OperatorPtr Create(const std::vector<Arg> &args,
                             const OpInitArgs &init_args) {
     if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
@@ -820,21 +380,13 @@ public:
       throw std::invalid_argument(std::string(typeid(T).name()) +
                                   " operator should have 2 arguments");
     }
-    auto child = args[0].GetOperator();
     int param = args[1].GetInteger();
-    return OperatorPtr(new T(child, param, init_args));
+    throw std::logic_error(
+        "combined operators must be lowered into the logical DAG");
   }
 
   static std::vector<ArgType> ArgTypes() {
     return {ArgType::Operator, ArgType::Integer};
-  }
-
-  OperatorPtr GetChildOp() const { return GetChild("@child_data"); }
-
-  void CombOpInit() override final {
-    std::string expression = std::regex_replace(
-        GetOpExpression(), std::regex("\\{param\\}"), std::to_string(param_));
-    SetExpression(expression);
   }
 
   int GetParam() const { return param_; }
@@ -845,13 +397,9 @@ private:
 
 template <typename T> class BinaryCombOp : public GeneralCombOp {
 public:
-  BinaryCombOp(OperatorPtr &left_child, OperatorPtr &right_child,
-               const OpInitArgs &init_args)
-      : GeneralCombOp(init_args) {
-    // 把表达式里的 @child_data 添加到基类的 child_ map 中
-    SetChild("@child_data1", left_child);
-    SetChild("@child_data2", right_child);
-  }
+  explicit BinaryCombOp(const OpInitArgs &init_args)
+      : GeneralCombOp(init_args) {}
+
   static OperatorPtr Create(const std::vector<Arg> &args,
                             const OpInitArgs &init_args) {
     if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
@@ -859,33 +407,20 @@ public:
       throw std::invalid_argument(std::string(typeid(T).name()) +
                                   " operator should have 2 arguments");
     }
-    auto left_child = args[0].GetOperator();
-    auto right_child = args[1].GetOperator();
-    return OperatorPtr(new T(left_child, right_child, init_args));
+    throw std::logic_error(
+        "combined operators must be lowered into the logical DAG");
   }
-
-  OperatorPtr GetLeftChild() const { return GetChild("@child_data1"); }
-  OperatorPtr GetRightChild() const { return GetChild("@child_data2"); }
 
   static std::vector<ArgType> ArgTypes() {
     return {ArgType::Operator, ArgType::Operator};
-  }
-
-  void CombOpInit() override final {
-    std::string expression = GetOpExpression();
-    SetExpression(expression);
   }
 };
 
 template <typename T> class BinaryCombOp2 : public GeneralCombOp {
 public:
-  BinaryCombOp2(OperatorPtr &left_child, OperatorPtr &right_child, int param,
-                const OpInitArgs &init_args)
-      : GeneralCombOp(init_args), param_(param) {
-    // 把表达式里的 @child_data 添加到基类的 child_ map 中
-    SetChild("@child_data1", left_child);
-    SetChild("@child_data2", right_child);
-  }
+  BinaryCombOp2(int param, const OpInitArgs &init_args)
+      : GeneralCombOp(init_args), param_(param) {}
+
   static OperatorPtr Create(const std::vector<Arg> &args,
                             const OpInitArgs &init_args) {
     if (args.size() != 3 || args[0].GetType() != ArgType::Operator ||
@@ -894,23 +429,13 @@ public:
       throw std::invalid_argument(std::string(typeid(T).name()) +
                                   " operator should have 3 arguments");
     }
-    auto left_child = args[0].GetOperator();
-    auto right_child = args[1].GetOperator();
     int param = args[2].GetInteger();
-    return OperatorPtr(new T(left_child, right_child, param, init_args));
+    throw std::logic_error(
+        "combined operators must be lowered into the logical DAG");
   }
-
-  OperatorPtr GetLeftChild() const { return GetChild("@child_data1"); }
-  OperatorPtr GetRightChild() const { return GetChild("@child_data2"); }
 
   static std::vector<ArgType> ArgTypes() {
     return {ArgType::Operator, ArgType::Operator, ArgType::Integer};
-  }
-
-  void CombOpInit() override final {
-    std::string expression = std::regex_replace(
-        GetOpExpression(), std::regex("\\{param\\}"), std::to_string(param_));
-    SetExpression(expression);
   }
 
   int GetParam() const { return param_; }

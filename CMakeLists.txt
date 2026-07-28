@@ -78,6 +78,7 @@ endif()
 
 # 添加源文件
 set(SOURCES
+    src/dag_graph.cpp
     src/executor.cpp
     src/factor_graph.cpp
     src/factor_tree.cpp

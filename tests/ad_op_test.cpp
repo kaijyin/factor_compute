@@ -22,7 +22,7 @@ size_t num_nan = 100;
 // 测试 ad_mean 操作符
 TEST(ad_mean, test) {
   InitArgs init_args;
-  init_args.nstock = nstock;
+  init_args.stock_num = nstock;
   init_args.batch_per_day = batch_per_day;
   FactorTree tree(init_args);
   std::string expression = "ad_mean(@open," + std::to_string(window) + ")";
@@ -76,7 +76,7 @@ TEST(ad_mean, test) {
 
 TEST(ad_sum, test) {
   InitArgs init_args;
-  init_args.nstock = nstock;
+  init_args.stock_num = nstock;
   init_args.batch_per_day = batch_per_day;
   FactorTree tree(init_args);
   std::string expression = "ad_sum(@open," + std::to_string(window) + ")";

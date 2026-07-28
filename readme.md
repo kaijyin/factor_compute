@@ -61,9 +61,9 @@ python demo.py
 
 ## 4. C++ span API
 
-`Input` 按 `Build()` 的字段顺序保存列，每列长度为
-`batch_size * stock_num`。`FactorTree` 当前只计算一个因子，因此 `Output`
-是一个相同长度的 `std::span<double>`。
+`Input` 按 `Build()` 的字段顺序保存列，每列长度为 `stock_num`。
+`FactorTree` 当前只计算一个因子，因此 `Output` 是一个相同长度的
+`std::span<double>`。
 
 ```cpp
 #include "factor_tree/factor_tree.h"
@@ -71,13 +71,13 @@ python demo.py
 #include <span>
 #include <vector>
 
-factor_compute::InitArgs args(3, 2, 4);
+factor_compute::InitArgs args(3, 4);
 factor_compute::FactorTree tree(args);
 tree.Build("@open + @close", {"open", "close"});
 
-std::vector<double> open = {1, 2, 3, 4, 5, 6};
-std::vector<double> close = {10, 20, 30, 40, 50, 60};
-std::vector<double> result(6);
+std::vector<double> open = {1, 2, 3};
+std::vector<double> close = {10, 20, 30};
+std::vector<double> result(3);
 
 tree.SetInput(factor_compute::FactorTreeInput({
     std::span<const double>(open),
@@ -87,20 +87,15 @@ tree.SetOutput(factor_compute::FactorTreeOutput(std::span<double>(result)));
 tree.Execute();
 ```
 
-`batch_size` 个截面按输入内存中的先后顺序执行，因此时序算子状态会连续推进
-`batch_size` 次。`Input` 和 `Output` 不拥有内存，底层数组必须至少存活到
-`Execute()` 返回。
+每次 `Execute()` 计算一个截面，时序算子状态随调用推进一次。`Input` 和
+`Output` 不拥有内存，底层数组必须至少存活到 `Execute()` 返回。
+`thread_num` 是可同时执行的算子或因子子图上限；设为 1 时使用顺序执行器。
 
-执行策略由 `batch_size` 自动选择：实盘模式（`batch_size == 1`）按照拓扑
-顺序同步执行，避免线程池调度开销；回测模式（`batch_size > 1`）把就绪节点
-提交到线程池，互不依赖的分支可以并行执行。第三个参数 `thread_num` 是回测
-模式下同时执行的算子节点上限。单个算子内部的 `batch_size` 个截面仍保持
-顺序，以保证时序状态正确。
-
-`FactorTree::Build()` 和 `FactorGraph::Build()` 会把拓扑执行序列传给
-`Executor::Build()`，执行器在这里生成并保存执行计划；之后每次
-`Execute()` 只运行已有计划，不再分析节点依赖。后续增加子图并行策略时，
-只需扩展内部 Executor 工厂，无需修改 FactorTree 或 FactorGraph 的公开接口。
+`FactorTree::Build()` 和 `FactorGraph::Build()` 生成逻辑 DAG，并把它交给
+`Executor::Build()`。执行器保存节点依赖并生成执行计划；算子本身只保存输入
+绑定、输出绑定和自身计算状态，不保存子节点。节点输出缓存和结果 span 由
+Executor 持有并管理。`FactorTree::ToString()` 也由逻辑 DAG 递归生成，不
+依赖运行时算子。
 
 ## 5. FactorGraph
 
@@ -119,9 +114,9 @@ graph.Build(
 
 `FactorGraphInput` 和 `FactorGraphOutput` 都按列接收 span 数组。输入列按照
 `fields` 排列，输出列按照 `factor_expressions` 排列；每列包含
-`batch_size * stock_num` 个值。`SetOutput()` 会将每个根算子的输出缓存直接
-绑定到对应输出列，`Execute()` 不会再统一复制因子结果。规范化后完全相同的
-重复因子表达式会在 `Build()` 时被拒绝。
+`stock_num` 个值。`SetOutput()` 会将每个根算子的输出缓存直接绑定到对应
+输出列，`Execute()` 不会再统一复制因子结果。规范化后完全相同的重复因子
+表达式会在 `Build()` 时被拒绝。
 
 ## 6. Benchmark
 
@@ -149,10 +144,9 @@ FactorTree 执行性能基准：
 Executor 对比基准：
 
 ```bash
-# 参数依次为迭代次数、采样次数、预热次数，以及线程数、batch size、
-# stock 数和 factor 数的逗号分隔列表
+# 参数依次为迭代次数、采样次数、预热次数、线程数、stock 数和 factor 数
 ./build_release/build/Release/benchmark/executor_bench \
-  20 3 5 1,2,4,8 1,8,32 256,2048 4,16,64 > executor_results.csv
+  20 3 5 2 5000 1000 > executor_results.csv
 ```
 
 该基准在相同 DAG 和输入上比较 `SequentialExecutor`、

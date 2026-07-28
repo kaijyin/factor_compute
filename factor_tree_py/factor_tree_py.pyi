@@ -9,12 +9,6 @@ class InitArgs:
     stock_num: int
     """Number of stocks to process."""
 
-    nstock: int
-    """Deprecated alias for stock_num."""
-
-    batch_size: int
-    """Cross-sections processed by one execute call."""
-
     thread_num: int
     """Configured worker thread count."""
 
@@ -28,9 +22,7 @@ class InitArgs:
     def __init__(self, stock_num: int) -> None: ...
 
     @overload
-    def __init__(
-        self, stock_num: int, batch_size: int, thread_num: int = 1
-    ) -> None: ...
+    def __init__(self, stock_num: int, thread_num: int) -> None: ...
 
 class ParsedExpression:
     normalized_expression: str
@@ -95,7 +87,7 @@ class FactorGraph:
     def execute(
         self, input_columns: List[NDArray[np.float64]]
     ) -> NDArray[np.float64]:
-        """Return an array shaped (factor_count, batch_size * stock_num)."""
+        """Return an array shaped (factor_count, stock_num)."""
 
     def on_day_begin(self) -> None:
         """Signal the beginning of a trading day."""

@@ -17,7 +17,7 @@ struct ParsedExpression {
 };
 
 // Non-owning column-major input. Column order must match the fields passed to
-// FactorTree::Build(). Each column contains batch_size * stock_num values.
+// FactorTree::Build(). Each column contains stock_num values.
 class FactorTreeInput {
 public:
   FactorTreeInput() = default;
@@ -32,7 +32,7 @@ private:
   std::vector<std::span<const double>> columns_;
 };
 
-// Non-owning output for one factor in batch-major order.
+// Non-owning output for one factor and one cross-section.
 class FactorTreeOutput {
 public:
   FactorTreeOutput() = default;
@@ -65,9 +65,7 @@ public:
   std::string ToString() const;
 
   const std::vector<std::string> &GetFields() const { return fields_; }
-  size_t GetOutputSize() const {
-    return init_args_->batch_size * init_args_->stock_num;
-  }
+  size_t GetOutputSize() const { return init_args_->stock_num; }
 
   void OnDayBegin();
   void OnDayEnd();
@@ -82,7 +80,6 @@ private:
   std::unique_ptr<Executor> executor_;
   std::shared_ptr<const DagGraph> graph_;
   std::vector<std::string> fields_;
-  std::string normalized_expression_;
   bool built_ = false;
 };
 

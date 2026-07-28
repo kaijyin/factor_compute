@@ -44,7 +44,7 @@ private:
 };
 
 // Executes multiple factor expressions as one graph. Each output column
-// contains batch_size * stock_num values in batch-major order.
+// contains stock_num values.
 class FactorGraph {
 public:
   explicit FactorGraph(const InitArgs &init_args);
@@ -71,6 +71,7 @@ public:
   const std::vector<std::string> &GetFactorExpressions() const {
     return factor_expressions_;
   }
+
 private:
   InitArgsPtr init_args_;
   std::unique_ptr<Executor> executor_;

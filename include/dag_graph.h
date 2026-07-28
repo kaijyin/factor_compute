@@ -29,26 +29,26 @@ struct DagNode {
 
 // Immutable logical description of a factor DAG.
 class DagGraph final {
- public:
+public:
   DagGraph(std::vector<std::string> fields, std::vector<DagNode> nodes = {},
            std::vector<DagNodeId> factor_roots = {})
-      : fields_(std::move(fields)),
-        nodes_(std::move(nodes)),
+      : fields_(std::move(fields)), nodes_(std::move(nodes)),
         factor_roots_(std::move(factor_roots)) {}
 
-  const std::vector<std::string>& GetFields() const { return fields_; }
+  const std::vector<std::string> &GetFields() const { return fields_; }
   size_t GetFactorCount() const { return factor_roots_.size(); }
-  const std::vector<DagNode>& GetNodes() const { return nodes_; }
-  const std::vector<DagNodeId>& GetFactorRoots() const {
-    return factor_roots_;
-  }
+  const std::vector<DagNode> &GetNodes() const { return nodes_; }
+  const std::vector<DagNodeId> &GetFactorRoots() const { return factor_roots_; }
+  std::vector<std::string> GetFactorExpressions() const;
 
- private:
+private:
+  std::string BuildExpression(DagNodeId node_id) const;
+
   std::vector<std::string> fields_;
   std::vector<DagNode> nodes_;
   std::vector<DagNodeId> factor_roots_;
 };
 
-}  // namespace factor_compute
+} // namespace factor_compute
 
-#endif  // FACTOR_COMPUTE_DAG_GRAPH_H_
+#endif // FACTOR_COMPUTE_DAG_GRAPH_H_

@@ -1,6 +1,7 @@
 #include "executor.h"
 #include "factor_graph.h"
 
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <memory>
@@ -15,32 +16,30 @@ namespace factor_compute {
 namespace {
 
 TEST(FactorGraphTest, DefaultExecutorMatchesRuntimeMode) {
-  std::unique_ptr<Executor> live_executor =
-      CreateDefaultExecutor(InitArgs(1, 1, 4));
-  std::unique_ptr<Executor> backtest_executor =
-      CreateDefaultExecutor(InitArgs(1, 2, 4));
+  std::unique_ptr<Executor> live_executor = CreateDefaultExecutor(InitArgs(1));
+  std::unique_ptr<Executor> parallel_executor =
+      CreateDefaultExecutor(InitArgs(1, 4));
 
   EXPECT_NE(dynamic_cast<SequentialExecutor *>(live_executor.get()), nullptr);
-  EXPECT_NE(dynamic_cast<ParallelExecutor *>(backtest_executor.get()),
-            nullptr);
+  EXPECT_NE(dynamic_cast<ParallelExecutor *>(parallel_executor.get()), nullptr);
 }
 
-TEST(FactorGraphTest, FactorGraphExecutorUsesStaticSubgraphsForBatchMode) {
-  const auto config = std::make_shared<InitArgs>(1, 2, 2);
+TEST(FactorGraphTest, FactorGraphExecutorUsesConfiguredThreads) {
+  const auto config = std::make_shared<InitArgs>(1, 2);
   std::unique_ptr<Executor> executor = CreateFactorGraphExecutor(config);
 
   EXPECT_NE(dynamic_cast<SubgraphExecutor *>(executor.get()), nullptr);
 }
 
 TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
-  FactorGraph graph(InitArgs(2, 2, 1));
+  FactorGraph graph(InitArgs(2));
   graph.Build({"amount", "volume"}, {"vwap", "vwap + 1"},
               {{"vwap", "amount / volume"}});
 
-  std::vector<double> amount = {10.0, 40.0, 30.0, 80.0};
-  std::vector<double> volume = {2.0, 4.0, 3.0, 8.0};
-  std::vector<double> vwap_output(4, 0.0);
-  std::vector<double> shifted_output(4, 0.0);
+  std::vector<double> amount = {10.0, 40.0};
+  std::vector<double> volume = {2.0, 4.0};
+  std::vector<double> vwap_output(2, 0.0);
+  std::vector<double> shifted_output(2, 0.0);
 
   graph.SetInput(FactorGraphInput(
       {std::span<const double>(amount), std::span<const double>(volume)}));
@@ -49,57 +48,59 @@ TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
 
   graph.Execute();
 
-  EXPECT_EQ(vwap_output, (std::vector<double>{5.0, 10.0, 10.0, 10.0}));
-  EXPECT_EQ(shifted_output, (std::vector<double>{6.0, 11.0, 11.0, 11.0}));
+  EXPECT_EQ(vwap_output, (std::vector<double>{5.0, 10.0}));
+  EXPECT_EQ(shifted_output, (std::vector<double>{6.0, 11.0}));
 }
 
 TEST(FactorGraphTest, RejectsDuplicateFactorExpressions) {
-  FactorGraph graph(InitArgs(2, 2, 1));
+  FactorGraph graph(InitArgs(2));
   EXPECT_THROW(graph.Build({"open"}, {"open + 1", "add(open,1)"}),
                std::invalid_argument);
 }
 
 TEST(FactorGraphTest, ReusesStatefulNicknameAcrossFactors) {
-  FactorGraph graph(InitArgs(1, 3, 1));
+  FactorGraph graph(InitArgs(1));
   graph.Build({"price"}, {"delta", "delta + 1"},
               {{"delta", "ts_diff(price,1)"}});
 
-  std::vector<double> price = {1.0, 3.0, 8.0};
-  std::vector<double> delta_output(3, 0.0);
-  std::vector<double> shifted_output(3, 0.0);
-  graph.SetInput(FactorGraphInput({std::span<const double>(price)}));
-  graph.SetOutput(FactorGraphOutput(
-      {std::span<double>(delta_output), std::span<double>(shifted_output)}));
-  graph.Execute();
-
-  EXPECT_TRUE(std::isnan(delta_output[0]));
-  EXPECT_DOUBLE_EQ(delta_output[1], 2.0);
-  EXPECT_DOUBLE_EQ(delta_output[2], 5.0);
-  EXPECT_TRUE(std::isnan(shifted_output[0]));
-  EXPECT_DOUBLE_EQ(shifted_output[1], 3.0);
-  EXPECT_DOUBLE_EQ(shifted_output[2], 6.0);
+  std::vector<double> delta_output(1, 0.0);
+  std::vector<double> shifted_output(1, 0.0);
+  const std::vector<double> prices = {1.0, 3.0, 8.0};
+  for (size_t execute = 0; execute < prices.size(); ++execute) {
+    const std::array<double, 1> price = {prices[execute]};
+    graph.SetInput(FactorGraphInput({std::span<const double>(price)}));
+    graph.SetOutput(FactorGraphOutput(
+        {std::span<double>(delta_output), std::span<double>(shifted_output)}));
+    graph.Execute();
+    if (execute == 0) {
+      EXPECT_TRUE(std::isnan(delta_output[0]));
+      EXPECT_TRUE(std::isnan(shifted_output[0]));
+    } else {
+      EXPECT_DOUBLE_EQ(delta_output[0], prices[execute] - prices[execute - 1]);
+      EXPECT_DOUBLE_EQ(shifted_output[0], delta_output[0] + 1.0);
+    }
+  }
 }
 
 TEST(FactorGraphTest, SubgraphsPreserveFactorOrderAndStatefulResults) {
-  FactorGraph graph(InitArgs(1, 3, 2));
-  graph.Build({"price"},
-              {"ts_mean(price,2)", "ts_mean(price,2) + 1",
-               "ts_mean(price,2) + 2", "ts_mean(price,2) + 3"});
+  FactorGraph graph(InitArgs(1, 2));
+  graph.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1",
+                          "ts_mean(price,2) + 2", "ts_mean(price,2) + 3"});
 
-  std::vector<double> price = {1.0, 3.0, 8.0};
-  std::vector<std::vector<double>> outputs(
-      4, std::vector<double>(price.size(), 0.0));
-  graph.SetInput(FactorGraphInput({std::span<const double>(price)}));
-  graph.SetOutput(FactorGraphOutput(
-      {std::span<double>(outputs[0]), std::span<double>(outputs[1]),
-       std::span<double>(outputs[2]), std::span<double>(outputs[3])}));
-  graph.Execute();
-
-  for (size_t batch = 0; batch < price.size(); ++batch) {
+  const std::vector<double> prices = {1.0, 3.0, 8.0};
+  std::vector<std::vector<double>> outputs(4, std::vector<double>(1, 0.0));
+  for (size_t execute = 0; execute < prices.size(); ++execute) {
+    const std::array<double, 1> price = {prices[execute]};
+    graph.SetInput(FactorGraphInput({std::span<const double>(price)}));
+    graph.SetOutput(FactorGraphOutput(
+        {std::span<double>(outputs[0]), std::span<double>(outputs[1]),
+         std::span<double>(outputs[2]), std::span<double>(outputs[3])}));
+    graph.Execute();
     const double expected_mean =
-        batch == 0 ? price[batch] : (price[batch - 1] + price[batch]) / 2.0;
+        execute == 0 ? prices[execute]
+                     : (prices[execute - 1] + prices[execute]) / 2.0;
     for (size_t factor = 0; factor < outputs.size(); ++factor) {
-      EXPECT_DOUBLE_EQ(outputs[factor][batch],
+      EXPECT_DOUBLE_EQ(outputs[factor][0],
                        expected_mean + static_cast<double>(factor));
     }
   }
@@ -127,26 +128,29 @@ TEST(FactorGraphTest, RestoresSharedGraphCheckpoint) {
       "factor_graph_checkpoint_test.bin";
   std::filesystem::remove(checkpoint);
 
-  FactorGraph graph(InitArgs(1, 2, 2));
+  FactorGraph graph(InitArgs(1, 2));
   graph.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1"});
-  std::vector<double> first_input = {1.0, 3.0};
-  std::vector<double> first_mean_output(2, 0.0);
-  std::vector<double> first_shifted_output(2, 0.0);
-  graph.SetInput(FactorGraphInput({std::span<const double>(first_input)}));
-  graph.SetOutput(FactorGraphOutput({std::span<double>(first_mean_output),
-                                     std::span<double>(first_shifted_output)}));
-  graph.Execute();
+  std::vector<double> first_mean_output(1, 0.0);
+  std::vector<double> first_shifted_output(1, 0.0);
+  for (const double value : {1.0, 3.0}) {
+    const std::array<double, 1> first_input = {value};
+    graph.SetInput(FactorGraphInput({std::span<const double>(first_input)}));
+    graph.SetOutput(
+        FactorGraphOutput({std::span<double>(first_mean_output),
+                           std::span<double>(first_shifted_output)}));
+    graph.Execute();
+  }
   graph.SaveCheckpoint(checkpoint.string());
 
-  FactorGraph restored(InitArgs(1, 2, 2));
+  FactorGraph restored(InitArgs(1, 2));
   restored.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1"});
   restored.LoadCheckpoint(checkpoint.string());
 
-  std::vector<double> second_input = {5.0, 7.0};
-  std::vector<double> expected_mean(2, 0.0);
-  std::vector<double> expected_shifted(2, 0.0);
-  std::vector<double> actual_mean(2, 0.0);
-  std::vector<double> actual_shifted(2, 0.0);
+  std::vector<double> second_input = {5.0};
+  std::vector<double> expected_mean(1, 0.0);
+  std::vector<double> expected_shifted(1, 0.0);
+  std::vector<double> actual_mean(1, 0.0);
+  std::vector<double> actual_shifted(1, 0.0);
   graph.SetInput(FactorGraphInput({std::span<const double>(second_input)}));
   graph.SetOutput(FactorGraphOutput(
       {std::span<double>(expected_mean), std::span<double>(expected_shifted)}));
@@ -162,7 +166,7 @@ TEST(FactorGraphTest, RestoresSharedGraphCheckpoint) {
 }
 
 TEST(FactorGraphTest, RejectsInvalidBuildAndBufferSizes) {
-  FactorGraph graph(InitArgs(2, 2, 1));
+  FactorGraph graph(InitArgs(2));
   EXPECT_THROW(graph.Build({"open"}, {"first"},
                            {{"first", "second"}, {"second", "first"}}),
                std::invalid_argument);
@@ -171,14 +175,14 @@ TEST(FactorGraphTest, RejectsInvalidBuildAndBufferSizes) {
   EXPECT_THROW(graph.Build({"open"}, {}), std::invalid_argument);
 
   graph.Build({"open"}, {"open + 1", "open + 2"});
-  std::vector<double> short_input(3, 0.0);
+  std::vector<double> short_input(1, 0.0);
   EXPECT_THROW(
       graph.SetInput(FactorGraphInput({std::span<const double>(short_input)})),
       std::invalid_argument);
 
-  std::vector<double> input(4, 0.0);
-  std::vector<double> output(4, 0.0);
-  std::vector<double> short_output(3, 0.0);
+  std::vector<double> input(2, 0.0);
+  std::vector<double> output(2, 0.0);
+  std::vector<double> short_output(1, 0.0);
   graph.SetInput(FactorGraphInput({std::span<const double>(input)}));
   EXPECT_THROW(
       graph.SetOutput(FactorGraphOutput(

@@ -45,12 +45,10 @@ struct TsUnaryState : public BaseState {
 };
 
 template <typename RealOp, typename State>
-class TsUnaryOp : public StatefulUnaryOp<RealOp, State> {
+class TsUnaryOp : public StatefulOperator<State> {
 public:
-  TsUnaryOp(OperatorPtr child, State &&state, size_t window,
-            const OpInitArgs &init_args)
-      : StatefulUnaryOp<RealOp, State>(child, std::move(state), init_args),
-        window_(window) {}
+  TsUnaryOp(State &&state, size_t window, const OpInitArgs &init_args)
+      : StatefulOperator<State>(std::move(state), init_args), window_(window) {}
 
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(const std::vector<Arg> &args,
@@ -60,10 +58,9 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   " operator should have 2 arguments");
     }
-    auto child = args[0].GetOperator();
     int window = args[1].GetInteger();
-    return OperatorPtr(new RealOp(
-        child, State(window, init_args.config->nstock), window, init_args));
+    return OperatorPtr(new RealOp(State(window, init_args.config->stock_num),
+                                  window, init_args));
   }
 
   static std::vector<ArgType> ArgTypes() {
@@ -93,13 +90,10 @@ struct TsBinaryState : public BaseState {
 };
 
 template <typename RealOp, typename State>
-class TsBinaryOp : public StatefulBinaryOp<RealOp, State> {
+class TsBinaryOp : public StatefulOperator<State> {
 public:
-  TsBinaryOp(OperatorPtr &left_child, OperatorPtr &right_child, State &&state,
-             size_t window, const OpInitArgs &init_args)
-      : StatefulBinaryOp<RealOp, State>(left_child, right_child,
-                                        std::move(state), init_args),
-        window_(window) {}
+  TsBinaryOp(State &&state, size_t window, const OpInitArgs &init_args)
+      : StatefulOperator<State>(std::move(state), init_args), window_(window) {}
 
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(const std::vector<Arg> &args,
@@ -110,11 +104,8 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   " operator should have 3 arguments");
     }
-    auto left_child = args[0].GetOperator();
-    auto right_child = args[1].GetOperator();
     int window = args[2].GetInteger();
-    return OperatorPtr(new RealOp(left_child, right_child,
-                                  State(window, init_args.config->nstock),
+    return OperatorPtr(new RealOp(State(window, init_args.config->stock_num),
                                   window, init_args));
   }
 
@@ -134,7 +125,7 @@ struct TsDelayOpState : public TsUnaryState {
 
 class TsDelayOp : public TsUnaryOp<TsDelayOp, TsDelayOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -149,11 +140,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_delay(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -163,7 +149,7 @@ struct TsDiffOpState : public TsUnaryState {
 
 class TsDiffOp : public TsUnaryOp<TsDiffOp, TsDiffOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -178,12 +164,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_diff(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -193,7 +173,7 @@ struct TsRetOpState : public TsUnaryState {
 
 class TsRetOp : public TsUnaryOp<TsRetOp, TsRetOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -210,12 +190,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_ret(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -236,7 +210,7 @@ struct TsSumOpState : public TsUnaryState {
 
 class TsSumOp : public TsUnaryOp<TsSumOp, TsSumOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -263,12 +237,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_sum(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -292,7 +260,7 @@ struct TsMeanState : public TsUnaryState {
 };
 class TsMeanOp : public TsUnaryOp<TsMeanOp, TsMeanState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -325,12 +293,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_mean(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -356,7 +318,7 @@ struct TsDemeanOpState : public TsUnaryState {
 
 class TsDemeanOp : public TsUnaryOp<TsDemeanOp, TsDemeanOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -392,12 +354,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_demean(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -425,7 +381,7 @@ struct TsStdOpState : public TsUnaryState {
 
 class TsStdOp : public TsUnaryOp<TsStdOp, TsStdOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -470,12 +426,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_std(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -506,7 +456,7 @@ struct TsSkewOpState : public TsUnaryState {
 
 class TsSkewOp : public TsUnaryOp<TsSkewOp, TsSkewOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto input_data = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -570,12 +520,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_skew(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -604,7 +548,7 @@ struct TsNeoSkewOpState : public TsUnaryState {
 
 class TsNeoSkewOp : public TsUnaryOp<TsNeoSkewOp, TsNeoSkewOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto input_data = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -682,12 +626,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_neoskew(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -721,9 +659,9 @@ struct TsKurtOpState : public TsUnaryState {
 
 class TsKurtOp : public TsUnaryOp<TsKurtOp, TsKurtOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto input = inputs.GetColumnData();
+    const auto input = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &state = GetState();
@@ -791,12 +729,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_kurt(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -822,9 +754,9 @@ struct TsConcentOpState : public TsUnaryState {
 
 class TsConcentOp : public TsUnaryOp<TsConcentOp, TsConcentOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum_abs = GetState().sum_abs;
@@ -883,12 +815,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_concent(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -917,9 +843,9 @@ struct TsMeanstdOpState : public TsUnaryState {
 
 class TsMeanstdOp : public TsUnaryOp<TsMeanstdOp, TsMeanstdOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -964,12 +890,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_meanstd(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -995,9 +915,9 @@ struct TsMomOpState : public TsUnaryState {
 
 class TsMomOp : public TsUnaryOp<TsMomOp, TsMomOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &count = GetState().count;
@@ -1032,12 +952,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_mom(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -1063,9 +977,9 @@ struct TsEmaOpState : public BaseState {
 
 class TsEmaOp : public TsUnaryOp<TsEmaOp, TsEmaOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
 
     auto &nan_counts = GetState().nan_counts;
     auto &has_value = GetState().has_value;
@@ -1113,12 +1027,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_ema(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
   // Forgetting window length - if we see this many consecutive NaNs, forget
   // previous values
@@ -1159,9 +1067,9 @@ struct TsRankOpState : public TsUnaryState {
 
 class TsRankOp : public TsUnaryOp<TsRankOp, TsRankOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &rank_trees = GetState().rank_trees;
 
@@ -1217,12 +1125,6 @@ public:
     }
   }
 
-  std::string ToString() const override final {
-    return "ts_rank(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -1232,9 +1134,9 @@ struct TsAccelerateOpState : public TsUnaryState {
 };
 class TsAccelerateOp : public TsUnaryOp<TsAccelerateOp, TsAccelerateOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     // 初始化结果向量，用NaN填充
@@ -1280,12 +1182,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_accelerate(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -1308,9 +1204,9 @@ struct TsMaxOpState : public BaseState {
 
 class TsMaxOp : public TsUnaryOp<TsMaxOp, TsMaxOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
 
     auto &deques = GetState().deques;
     auto &current_index = GetState().current_index;
@@ -1340,12 +1236,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_max(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 struct TsMinOpState : public BaseState {
@@ -1367,9 +1257,9 @@ struct TsMinOpState : public BaseState {
 };
 class TsMinOp : public TsUnaryOp<TsMinOp, TsMinOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
 
     auto &deques = GetState().deques;
     auto &current_index = GetState().current_index;
@@ -1399,12 +1289,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_min(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 struct TsZscoreOpState : public TsUnaryState {
@@ -1429,9 +1313,9 @@ struct TsZscoreOpState : public TsUnaryState {
 };
 class TsZscoreOp : public TsUnaryOp<TsZscoreOp, TsZscoreOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     auto &sum = GetState().sum;
@@ -1476,12 +1360,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_zscore(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 struct TsTcorrOpState : public TsUnaryState {
@@ -1490,9 +1368,9 @@ struct TsTcorrOpState : public TsUnaryState {
 
 class TsTcorrOp : public TsUnaryOp<TsTcorrOp, TsTcorrOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     // Add new values to buffer
@@ -1568,12 +1446,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_tcorr(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -1609,10 +1481,10 @@ struct TsCorrOpState : public TsBinaryState {
 
 class TsCorrOp : public TsBinaryOp<TsCorrOp, TsCorrOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -1686,69 +1558,22 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_corr(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
-struct TsRankCorrOpState : public TsBinaryState {
-  xt::xtensor<int, 1> count; // Count of valid pairs
-
-  TsRankCorrOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), count(xt::zeros<int>({nstock})) {}
-
-  template <class Archive> void serialize(Archive &ar) {
-    TsBinaryState::serialize(ar);
-    ar(count);
-  }
-
-  void ExpandStockNumber(size_t nstock) override final {
-    TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(count, nstock, 0);
-  }
-};
-
-class TsRankCorrOp : public TsBinaryOp<TsRankCorrOp, TsRankCorrOpState> {
+class TsRankCorrOp : public TsBinaryOp<TsRankCorrOp, TsBinaryState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
-    auto &count = GetState().count;
 
     // Update buffers
     left_buffer.push(left_output);
     right_buffer.push(right_output);
-
-    // 更新计数
-    for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        if (!left_buffer.is_full()) {
-          count(i)++;
-        }
-      }
-    }
-
-    // Remove old values from count if buffer is full
-    if (left_buffer.is_full()) {
-      auto left_old = left_buffer.data(left_buffer.oldest_index());
-      auto right_old = right_buffer.data(right_buffer.oldest_index());
-
-      for (size_t i = 0; i < left_old.size(); ++i) {
-        if (!std::isnan(left_old(i)) && !std::isnan(right_old(i))) {
-          // 注意：因为是环形缓冲区，在is_full时已经覆盖了最旧的值
-          // 所以count保持不变
-        }
-      }
-    }
 
     if (!left_buffer.is_full()) { // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
@@ -1867,13 +1692,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_rankcorr(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -1904,10 +1722,10 @@ struct TsCovOpState : public TsBinaryState {
 
 class TsCovOp : public TsBinaryOp<TsCovOp, TsCovOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &sum_x = GetState().sum_x;
@@ -1961,13 +1779,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_cov(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2000,10 +1811,10 @@ struct TsOLSBetaOpState : public TsBinaryState {
 
 class TsOLSBetaOp : public TsBinaryOp<TsOLSBetaOp, TsOLSBetaOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2071,13 +1882,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_ols_beta(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2109,10 +1913,10 @@ struct TsOLSAlphaOpState : public TsBinaryState {
 
 class TsOLSAlphaOp : public TsBinaryOp<TsOLSAlphaOp, TsOLSAlphaOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2181,13 +1985,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_ols_alpha(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2222,10 +2019,10 @@ struct TsOlsResStdOpState : public TsBinaryState {
 
 class TsOlsResStdOp : public TsBinaryOp<TsOlsResStdOp, TsOlsResStdOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2303,13 +2100,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_ols_res_std(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2341,10 +2131,10 @@ struct TsOlsYhatStdOpState : public TsBinaryState {
 
 class TsOlsYhatStdOp : public TsBinaryOp<TsOlsYhatStdOp, TsOlsYhatStdOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2417,13 +2207,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_ols_yhat_std(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2448,10 +2231,10 @@ struct TsWmeanOpState : public TsBinaryState {
 
 class TsWmeanOp : public TsBinaryOp<TsWmeanOp, TsWmeanOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &sum_y = GetState().sum_y;
@@ -2487,13 +2270,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_wmean(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2521,10 +2297,10 @@ struct TsWstdOpState : public TsBinaryState {
 
 class TsWstdOp : public TsBinaryOp<TsWstdOp, TsWstdOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2579,13 +2355,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_wstd(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2616,10 +2385,10 @@ struct TsWskewOpState : public TsBinaryState {
 
 class TsWskewOp : public TsBinaryOp<TsWskewOp, TsWskewOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2688,13 +2457,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_wskew(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2732,10 +2494,10 @@ struct TsCoskewnessOpState : public TsBinaryState {
 
 class TsCoskewnessOp : public TsBinaryOp<TsCoskewnessOp, TsCoskewnessOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto x = inputs.GetLeftColumnData();
-    const auto y = inputs.GetRightColumnData();
+    const auto x = this->input.GetLeftColumnData();
+    const auto y = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2823,13 +2585,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_coskewness(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2855,10 +2610,10 @@ struct TsConvOpState : public TsBinaryState {
 
 class TsConvOp : public TsBinaryOp<TsConvOp, TsConvOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
@@ -2895,13 +2650,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_conv(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -2936,10 +2684,10 @@ struct TsYwapOpState : public TsBinaryState {
 };
 class TsYwapOp : public TsBinaryOp<TsYwapOp, TsYwapOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -2995,13 +2743,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_ywap(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -3036,10 +2777,10 @@ struct TsTwapywapOpState : public TsBinaryState {
 
 class TsTwapywapOp : public TsBinaryOp<TsTwapywapOp, TsTwapywapOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -3104,13 +2845,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_twapywap(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -3146,9 +2880,9 @@ struct InTsEmaOpState : public BaseState {
 
 class InTsEmaOp : public TsUnaryOp<InTsEmaOp, InTsEmaOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
 
     auto &nan_counts = GetState().nan_counts;
     auto &has_value = GetState().has_value;
@@ -3196,12 +2930,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "in_ts_ema(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
   // Forgetting window length - if we see this many consecutive NaNs, forget
   // previous values
@@ -3236,9 +2964,9 @@ struct InTsMeanState : public TsUnaryState {
 
 class InTsMeanOp : public TsUnaryOp<InTsMeanOp, InTsMeanState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &count = GetState().count;
@@ -3269,12 +2997,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "in_ts_mean(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
@@ -3309,9 +3031,9 @@ struct InTsStdState : public TsUnaryState {
 
 class InTsStdOp : public TsUnaryOp<InTsStdOp, InTsStdState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
     auto &sum = GetState().sum;
     auto &sum_of_squares = GetState().sum_of_squares;
@@ -3354,24 +3076,16 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "in_ts_std(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
-
-
   using TsUnaryOp::TsUnaryOp;
 };
 
 template <typename RealOp, typename State>
-class TsBinaryTwoParamOp : public StatefulBinaryOp<RealOp, State> {
+class TsBinaryTwoParamOp : public StatefulOperator<State> {
 public:
-  TsBinaryTwoParamOp(OperatorPtr &left_child, OperatorPtr &right_child,
-                     State &&state, size_t window, double ratio,
+  TsBinaryTwoParamOp(State &&state, size_t window, double ratio,
                      const OpInitArgs &init_args)
-      : StatefulBinaryOp<RealOp, State>(left_child, right_child,
-                                        std::move(state), init_args),
-        window_(window), ratio_(ratio) {}
+      : StatefulOperator<State>(std::move(state), init_args), window_(window),
+        ratio_(ratio) {}
 
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(const std::vector<Arg> &args,
@@ -3383,13 +3097,11 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   " operator should have 4 arguments");
     }
-    auto left_child = args[0].GetOperator();
-    auto right_child = args[1].GetOperator();
     int window = args[2].GetInteger();
     double ratio = args[3].GetDouble();
-    return OperatorPtr(new RealOp(
-        left_child, right_child, State(window, ratio, init_args.config->nstock),
-        window, ratio, init_args));
+    return OperatorPtr(
+        new RealOp(State(window, ratio, init_args.config->stock_num), window,
+                   ratio, init_args));
   }
 
   static std::vector<ArgType> ArgTypes() {
@@ -3477,19 +3189,18 @@ public:
 };
 
 // template <typename RealOp, typename State>
-// class TsBinaryTwoParamOp : public StatefulBinaryOp<RealOp, State> {};
+// class TsBinaryTwoParamOp : public StatefulOperator<State> {};
 template <typename RealOp, typename State>
 class TsTopkOp : public TsBinaryTwoParamOp<RealOp, State> {
 public:
-  TsTopkOp(OperatorPtr &left_child, OperatorPtr &right_child, State &&state,
-           size_t window, double ratio, const OpInitArgs &init_args)
-      : TsBinaryTwoParamOp<RealOp, State>(left_child, right_child,
-                                          std::move(state), window, ratio,
+  TsTopkOp(State &&state, size_t window, double ratio,
+           const OpInitArgs &init_args)
+      : TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
                                           init_args) {}
 
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+  FACTOR_INLINE void Update() override {
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
     auto &right_buffer = this->GetState().right_buffer;
     auto &value_map = this->GetState().value_map;
@@ -3606,7 +3317,7 @@ public:
         }
       }
     }
-    static_cast<RealOp *>(this)->CalculateResult(output);
+    static_cast<RealOp *>(this)->CalculateResult(this->output);
   }
 };
 
@@ -3681,15 +3392,14 @@ public:
 template <typename RealOp, typename State>
 class TsBotkOp : public TsBinaryTwoParamOp<RealOp, State> {
 public:
-  TsBotkOp(OperatorPtr &left_child, OperatorPtr &right_child, State &&state,
-           size_t window, double ratio, const OpInitArgs &init_args)
-      : TsBinaryTwoParamOp<RealOp, State>(left_child, right_child,
-                                          std::move(state), window, ratio,
+  TsBotkOp(State &&state, size_t window, double ratio,
+           const OpInitArgs &init_args)
+      : TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
                                           init_args) {}
 
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+  FACTOR_INLINE void Update() override {
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
     auto &right_buffer = this->GetState().right_buffer;
     auto &value_map = this->GetState().value_map;
@@ -3804,7 +3514,7 @@ public:
       }
     }
 
-    static_cast<RealOp *>(this)->CalculateResult(output);
+    static_cast<RealOp *>(this)->CalculateResult(this->output);
   }
 };
 
@@ -3858,13 +3568,6 @@ public:
       }
     }
   }
-
-  std::string ToString() const override {
-    return "ts_topk_mean(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsBotkMeanOpState : public TsBotkState {
@@ -3915,12 +3618,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_botk_mean(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsTopkStdOpState : public TsTopkState {
@@ -3988,12 +3685,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_topk_std(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsBotkStdOpState : public TsBotkState {
@@ -4061,12 +3752,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_botk_std(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsTopkRmsOpState : public TsTopkState {
@@ -4124,12 +3809,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_topk_rms(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsBotkRmsOpState : public TsBotkState {
@@ -4188,12 +3867,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_botk_rms(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsFilterTopRatioOpState : public TsBinaryState {
@@ -4232,10 +3905,10 @@ struct TsFilterTopRatioOpState : public TsBinaryState {
 class TsFilterTopRatioOp
     : public TsBinaryTwoParamOp<TsFilterTopRatioOp, TsFilterTopRatioOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &rank_trees = GetState().rank_trees;
@@ -4288,13 +3961,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_filter_top_ratio(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
-
   using TsBinaryTwoParamOp::TsBinaryTwoParamOp;
 };
 
@@ -4335,10 +4001,10 @@ struct TsFilterBotRatioOpState : public TsBinaryState {
 class TsFilterBotRatioOp
     : public TsBinaryTwoParamOp<TsFilterBotRatioOp, TsFilterBotRatioOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
     auto &left_buffer = GetState().left_buffer;
     auto &right_buffer = GetState().right_buffer;
     auto &rank_trees = GetState().rank_trees;
@@ -4390,13 +4056,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_filter_bot_ratio(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
-
   using TsBinaryTwoParamOp::TsBinaryTwoParamOp;
 };
 
@@ -4408,10 +4067,10 @@ struct TsFilterUpOpState : public TsBinaryState {
 // TsFilterUpOp: Filter X values if Y is bigger than previous window value
 class TsFilterUpOp : public TsBinaryOp<TsFilterUpOp, TsFilterUpOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -4451,13 +4110,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_filter_up(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 struct TsFilterDownOpState : public TsBinaryState {
@@ -4468,10 +4120,10 @@ struct TsFilterDownOpState : public TsBinaryState {
 // TsFilterDownOp: Filter X values if Y is smaller than previous window value
 class TsFilterDownOp : public TsBinaryOp<TsFilterDownOp, TsFilterDownOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto left_output = inputs.GetLeftColumnData();
-    const auto right_output = inputs.GetRightColumnData();
+    const auto left_output = this->input.GetLeftColumnData();
+    const auto right_output = this->input.GetRightColumnData();
 
     auto &state = GetState();
     auto &left_buffer = state.left_buffer;
@@ -4511,13 +4163,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "ts_filter_down(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           ")";
-  }
-
-
   using TsBinaryOp::TsBinaryOp;
 };
 
@@ -4526,15 +4171,6 @@ public:
 class TsMinMaxCpsOp : public UnaryCombOp2<TsMinMaxCpsOp> {
 public:
   using UnaryCombOp2::UnaryCombOp2;
-  std::string ToString() const override {
-    return "ts_min_max_cps(" + GetChildOp()->ToString() + "," +
-           std::to_string(GetParam()) + ")";
-  }
-
-  std::string GetOpExpression() const override {
-    return "divide(subtract(ts_max(@child_data, {param}), "
-           "ts_min(@child_data, {param})), @child_data)";
-  }
 };
 
 // 定义宏，用于生成 UnaryCombOp2 类型的算子
@@ -4542,12 +4178,6 @@ public:
   class OpName : public UnaryCombOp2<OpName> {                                 \
   public:                                                                      \
     using UnaryCombOp2::UnaryCombOp2;                                          \
-    std::string ToString() const override {                                    \
-      return UsageName "(" + GetChildOp()->ToString() + "," +                  \
-             std::to_string(GetParam()) + ")";                                 \
-    }                                                                          \
-                                                                               \
-    std::string GetOpExpression() const override { return Expression; }        \
   };
 
 // 定义宏，用于生成 BinaryCombOp2 类型的算子
@@ -4555,13 +4185,6 @@ public:
   class OpName : public BinaryCombOp2<OpName> {                                \
   public:                                                                      \
     using BinaryCombOp2::BinaryCombOp2;                                        \
-    std::string ToString() const override {                                    \
-      return UsageName "(" + GetLeftChild()->ToString() + "," +                \
-             GetRightChild()->ToString() + "," + std::to_string(GetParam()) +  \
-             ")";                                                              \
-    }                                                                          \
-                                                                               \
-    std::string GetOpExpression() const override { return Expression; }        \
   };
 
 // clang-format off
@@ -4701,12 +4324,6 @@ public:
       }
     }
   }
-  std::string ToString() const override {
-    return "ts_topk_squaremean(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsBotkSquareMeanOpState : public TsBotkState {
@@ -4758,12 +4375,6 @@ public:
       }
     }
   }
-  std::string ToString() const override {
-    return "ts_botk_squaremean(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsTopkSkewOpState : public TsTopkState {
@@ -4851,12 +4462,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_topk_skew(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsBotkSkewOpState : public TsBotkState {
@@ -4944,12 +4549,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_botk_skew(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsTopkRawSkewOpState : public TsTopkState {
@@ -5035,12 +4634,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_topk_rawskew(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 struct TsBotkRawSkewOpState : public TsBotkState {
@@ -5126,12 +4719,6 @@ public:
   }
 
 public:
-  std::string ToString() const override {
-    return "ts_botk_rawskew(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + "," + std::to_string(GetWindow()) +
-           "," + StringUtils::ToString(GetRatio()) + ")";
-  }
-
 };
 
 } // namespace factor_compute

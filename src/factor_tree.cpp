@@ -37,12 +37,12 @@ void FactorTree::Build(const std::string &expression,
       FactorUtils::BuildDagGraph(fields, {converted_expression}));
   const std::unordered_set<std::string> field_names(fields.begin(),
                                                     fields.end());
-  for (const DagNode& node : graph->GetNodes()) {
+  for (const DagNode &node : graph->GetNodes()) {
     if (node.operator_type != OperatorType::Data ||
         node.arguments.size() != 1) {
       continue;
     }
-    const auto* field = std::get_if<std::string>(&node.arguments.front());
+    const auto *field = std::get_if<std::string>(&node.arguments.front());
     if (field == nullptr || !field_names.contains(*field)) {
       throw std::invalid_argument(
           "missing field in Build(): " +
@@ -54,7 +54,6 @@ void FactorTree::Build(const std::string &expression,
 
   graph_ = std::move(graph);
   fields_ = fields;
-  normalized_expression_ = converted_expression;
   built_ = true;
 }
 
@@ -68,11 +67,7 @@ void FactorTree::SetInput(FactorTreeInput input) {
     throw std::invalid_argument("input field count does not match Build()");
   }
 
-  if (init_args_->stock_num >
-      std::numeric_limits<size_t>::max() / init_args_->batch_size) {
-    throw std::overflow_error("batch_size * stock_num overflows size_t");
-  }
-  const size_t expected_size = init_args_->batch_size * init_args_->stock_num;
+  const size_t expected_size = init_args_->stock_num;
   for (size_t i = 0; i < columns.size(); ++i) {
     if (columns[i].size() != expected_size) {
       throw std::invalid_argument("input column size mismatch for field: " +
@@ -88,8 +83,7 @@ void FactorTree::SetOutput(FactorTreeOutput output) {
     throw std::runtime_error("FactorTree is not built");
   }
   if (output.GetValues().size() != GetOutputSize()) {
-    throw std::invalid_argument(
-        "output size must equal batch_size * stock_num");
+    throw std::invalid_argument("output size must equal stock_num");
   }
 
   executor_->SetOutput({output.GetValues()});
@@ -105,7 +99,7 @@ std::string FactorTree::ToString() const {
   if (!built_) {
     throw std::runtime_error("FactorTree is not built");
   }
-  return normalized_expression_;
+  return graph_->GetFactorExpressions().at(0);
 }
 
 void FactorTree::OnDayBegin() {
@@ -149,8 +143,7 @@ void FactorTree::LoadCheckpoint(const std::string &filename) {
 ParsedExpression FactorTree::ParseExpression(const std::string &expression) {
   const std::string normalized_expression =
       FactorUtils::NormalizeExpression(expression);
-  static_cast<void>(
-      FactorUtils::BuildDagGraph({}, {normalized_expression}));
+  static_cast<void>(FactorUtils::BuildDagGraph({}, {normalized_expression}));
   return ParsedExpression{
       .normalized_expression = normalized_expression,
       .fields = FactorUtils::ExtractInputFields(normalized_expression),

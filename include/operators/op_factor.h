@@ -38,7 +38,7 @@ bool IsNumber(const std::string &str) {
   // 确保字符串包含至少一个数字（不仅仅是 "-" 或 "."）
   return has_digit;
 }
-}  // namespace
+} // namespace
 
 // (枚举类型，算子类，算子名称)
 #define OPERATOR_REGISTRY(ENTRY)                                               \
@@ -161,6 +161,19 @@ bool IsNumber(const std::string &str) {
 
 class OperatorFactor {
 public:
+  static std::string OpToStr(OperatorType type) {
+    switch (type) {
+#define OP_TOSTR_CASE(op_type, op_class, str_name)                             \
+  case OperatorType::op_type:                                                  \
+    return str_name;
+
+      OPERATOR_REGISTRY(OP_TOSTR_CASE)
+#undef OP_TOSTR_CASE
+    default:
+      throw std::runtime_error("Unknown operator type in OpToStr()");
+    }
+  }
+
   static std::vector<ArgType> GetArgTypes(OperatorType type) {
     switch (type) {
 #define OP_GETARG_CASE(op_type, op_class, str_name)                            \
@@ -174,8 +187,8 @@ public:
     }
   }
 
-  static OperatorPtr Create(std::vector<Arg> args,
-                            const OpInitArgs &init_args, OperatorType type) {
+  static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args,
+                            OperatorType type) {
     switch (type) {
 #define OP_CREATE_CASE(op_type, op_class, str_name)                            \
   case OperatorType::op_type:                                                  \
@@ -206,4 +219,4 @@ public:
     return it->second;
   }
 };
-}  // namespace factor_compute
+} // namespace factor_compute

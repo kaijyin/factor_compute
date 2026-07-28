@@ -21,8 +21,7 @@ FactorGraph::FactorGraph(const InitArgs &init_args)
 FactorGraph::FactorGraph(const InitArgs &init_args,
                          SubgraphPartitionOptions partition_options)
     : init_args_(std::make_shared<InitArgs>(init_args)),
-      executor_(
-          CreateFactorGraphExecutor(init_args_, partition_options)) {
+      executor_(CreateFactorGraphExecutor(init_args_, partition_options)) {
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 
@@ -47,24 +46,23 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
         FactorUtils::NormalizeExpression(expanded));
   }
 
-  auto graph = std::make_shared<const DagGraph>(FactorUtils::BuildDagGraph(
-      fields, normalized_factor_expressions));
+  auto graph = std::make_shared<const DagGraph>(
+      FactorUtils::BuildDagGraph(fields, normalized_factor_expressions));
   std::unordered_set<DagNodeId> unique_factor_roots;
   for (size_t factor = 0; factor < graph->GetFactorRoots().size(); ++factor) {
     if (!unique_factor_roots.insert(graph->GetFactorRoots()[factor]).second) {
-      throw std::invalid_argument(
-          "duplicate factor expression: " +
-          normalized_factor_expressions[factor]);
+      throw std::invalid_argument("duplicate factor expression: " +
+                                  normalized_factor_expressions[factor]);
     }
   }
   const std::unordered_set<std::string> field_names(fields.begin(),
                                                     fields.end());
-  for (const DagNode& node : graph->GetNodes()) {
+  for (const DagNode &node : graph->GetNodes()) {
     if (node.operator_type != OperatorType::Data ||
         node.arguments.size() != 1) {
       continue;
     }
-    const auto* field = std::get_if<std::string>(&node.arguments.front());
+    const auto *field = std::get_if<std::string>(&node.arguments.front());
     if (field == nullptr || !field_names.contains(*field)) {
       throw std::invalid_argument(
           "missing field in Build(): " +
@@ -75,7 +73,7 @@ void FactorGraph::Build(const std::vector<std::string> &fields,
   executor_->Build(graph);
 
   fields_ = fields;
-  factor_expressions_ = factor_expressions;
+  factor_expressions_ = graph->GetFactorExpressions();
   graph_ = std::move(graph);
   built_ = true;
 }
@@ -89,8 +87,7 @@ void FactorGraph::SetInput(FactorGraphInput input) {
     throw std::invalid_argument("input field count does not match Build()");
   }
 
-  const size_t factor_size =
-      init_args_->batch_size * init_args_->stock_num;
+  const size_t factor_size = init_args_->stock_num;
   for (size_t index = 0; index < columns.size(); ++index) {
     if (columns[index].size() != factor_size) {
       throw std::invalid_argument("input column size mismatch for field: " +
@@ -178,7 +175,7 @@ size_t FactorGraph::GetOutputSize() const {
 }
 
 size_t FactorGraph::GetOutputColumnSize() const {
-  return init_args_->batch_size * init_args_->stock_num;
+  return init_args_->stock_num;
 }
 
 } // namespace factor_compute

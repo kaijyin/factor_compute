@@ -15,8 +15,5 @@ target_link_libraries(performance_bench PRIVATE FactorTree)
 add_executable(executor_bench executor_bench.cpp)
 target_link_libraries(executor_bench PRIVATE FactorTree)
 
-add_executable(batch_bench batch_bench.cpp)
-target_link_libraries(batch_bench PRIVATE FactorTree)
-
 add_executable(operator_bench operator_bench.cpp)
 target_link_libraries(operator_bench PRIVATE FactorTree)

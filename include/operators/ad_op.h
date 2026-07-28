@@ -18,7 +18,7 @@ struct AdOpState : public BaseState {
   RingBuffer buffer;
   //   buffer的形状:<窗口*批次,股票数>
   AdOpState(size_t window, const InitArgs &init_args)
-      : buffer(window * init_args.batch_per_day, init_args.nstock) {}
+      : buffer(window * init_args.batch_per_day, init_args.stock_num) {}
   template <class Archive> void serialize(Archive &ar) { ar(buffer); }
 
   void ExpandStockNumber(size_t nstock) override {
@@ -27,12 +27,10 @@ struct AdOpState : public BaseState {
 };
 
 template <typename RealOp, typename State>
-class AdUnaryOp : public StatefulUnaryOp<RealOp, State> {
+class AdUnaryOp : public StatefulOperator<State> {
 public:
-  AdUnaryOp(OperatorPtr &child, State &&state, int window,
-            const OpInitArgs &init_args)
-      : StatefulUnaryOp<RealOp, State>(child, std::move(state), init_args),
-        window_(window) {}
+  AdUnaryOp(State &&state, int window, const OpInitArgs &init_args)
+      : StatefulOperator<State>(std::move(state), init_args), window_(window) {}
 
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
@@ -41,10 +39,9 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   "::Create: invalid args");
     }
-    OperatorPtr child = args[0].GetOperator();
     int window = args[1].GetInteger();
     return OperatorPtr(
-        new RealOp(child, State(window, *init_args.config), window, init_args));
+        new RealOp(State(window, *init_args.config), window, init_args));
   }
 
   static std::vector<ArgType> ArgTypes() {
@@ -64,8 +61,10 @@ struct AdMeanOpState : public AdOpState {
   xt::xtensor<double, 2> count;
   AdMeanOpState(size_t window, const InitArgs &init_args)
       : AdOpState(window, init_args),
-        sum(xt::zeros<double>({init_args.batch_per_day, init_args.nstock})),
-        count(xt::zeros<double>({init_args.batch_per_day, init_args.nstock})) {}
+        sum(xt::zeros<double>({init_args.batch_per_day, init_args.stock_num})),
+        count(
+            xt::zeros<double>({init_args.batch_per_day, init_args.stock_num})) {
+  }
   template <class Archive> void serialize(Archive &ar) {
     AdOpState::serialize(ar);
     ar(sum, count);
@@ -79,9 +78,9 @@ struct AdMeanOpState : public AdOpState {
 
 class AdMeanOp : public AdUnaryOp<AdMeanOp, AdMeanOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     size_t nstock = Nstock();
@@ -118,11 +117,6 @@ public:
 
 public:
   using AdUnaryOp::AdUnaryOp;
-
-  std::string ToString() const override final {
-    return "ad_mean(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
 };
 
 struct AdSumOpState : public AdOpState {
@@ -131,7 +125,8 @@ struct AdSumOpState : public AdOpState {
 
   AdSumOpState(size_t window, const InitArgs &init_args)
       : AdOpState(window, init_args),
-        sum(xt::zeros<double>({init_args.batch_per_day, init_args.nstock})) {}
+        sum(xt::zeros<double>({init_args.batch_per_day, init_args.stock_num})) {
+  }
   template <class Archive> void serialize(Archive &ar) {
     AdOpState::serialize(ar);
     ar(sum);
@@ -144,9 +139,9 @@ struct AdSumOpState : public AdOpState {
 
 class AdSumOp : public AdUnaryOp<AdSumOp, AdSumOpState> {
 public:
-  FACTOR_INLINE void Update(OpInput &inputs, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
-    const auto child_output = inputs.GetColumnData();
+    const auto child_output = this->input.GetColumnData();
     auto &buffer = GetState().buffer;
 
     size_t nstock = Nstock();
@@ -174,11 +169,6 @@ public:
 
 public:
   using AdUnaryOp::AdUnaryOp;
-
-  std::string ToString() const override final {
-    return "ad_sum(" + GetChild()->ToString() + "," +
-           std::to_string(GetWindow()) + ")";
-  }
 };
 
 } // namespace factor_compute

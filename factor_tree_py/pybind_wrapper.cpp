@@ -30,17 +30,10 @@ PYBIND11_MODULE(factor_tree_py, m) {
       .def(py::init<>(), "Default constructor")
       .def(py::init<size_t>(), py::arg("stock_num"),
            "Constructor with stock_num parameter")
-      .def(py::init<size_t, size_t, size_t>(), py::arg("stock_num"),
-           py::arg("batch_size"), py::arg("thread_num") = 1,
-           "Constructor with stock_num, batch_size and thread_num")
+      .def(py::init<size_t, size_t>(), py::arg("stock_num"),
+           py::arg("thread_num"), "Constructor with stock_num and thread_num")
       .def_readwrite("stock_num", &InitArgs::stock_num,
                      "Number of stocks to process")
-      .def_property(
-          "nstock", [](const InitArgs &args) { return args.stock_num; },
-          [](InitArgs &args, size_t value) { args.stock_num = value; },
-          "Deprecated alias for stock_num")
-      .def_readwrite("batch_size", &InitArgs::batch_size,
-                     "Cross-sections processed by one Execute call")
       .def_readwrite("thread_num", &InitArgs::thread_num,
                      "Configured worker thread count")
       .def_readwrite("batch_per_day", &InitArgs::batch_per_day,
@@ -48,7 +41,7 @@ PYBIND11_MODULE(factor_tree_py, m) {
 
   // 定义FactorTree类
   py::class_<FactorTree>(m, "FactorTree")
-      .def(py::init<size_t>(), py::arg("nstock"),
+      .def(py::init<size_t>(), py::arg("stock_num"),
            "Create a factor tree with specified number of stocks")
       .def(py::init<const InitArgs &>(), py::arg("init_args"),
            "Create a factor tree with initialization arguments")
@@ -106,9 +99,8 @@ PYBIND11_MODULE(factor_tree_py, m) {
       .def(py::init<const InitArgs &>(), py::arg("init_args"),
            "Create a factor graph with initialization arguments")
       .def("build", &FactorGraph::Build, py::arg("fields"),
-           py::arg("factor_expressions"), py::arg("nicknames") =
-                                                  std::map<std::string,
-                                                           std::string>{},
+           py::arg("factor_expressions"),
+           py::arg("nicknames") = std::map<std::string, std::string>{},
            "Build multiple factor expressions with shared subexpressions")
       .def(
           "execute",
@@ -123,16 +115,14 @@ PYBIND11_MODULE(factor_tree_py, m) {
               if (info.ndim != 1) {
                 throw std::invalid_argument("input columns must be 1-D");
               }
-              input_columns.emplace_back(
-                  static_cast<const double *>(info.ptr),
-                  static_cast<size_t>(info.size));
+              input_columns.emplace_back(static_cast<const double *>(info.ptr),
+                                         static_cast<size_t>(info.size));
             }
 
             const size_t column_size = self.GetOutputColumnSize();
             const size_t factor_count = self.GetFactorExpressions().size();
-            py::array_t<double> output(
-                {static_cast<py::ssize_t>(factor_count),
-                 static_cast<py::ssize_t>(column_size)});
+            py::array_t<double> output({static_cast<py::ssize_t>(factor_count),
+                                        static_cast<py::ssize_t>(column_size)});
             py::buffer_info output_info = output.request();
             auto *output_data = static_cast<double *>(output_info.ptr);
 
@@ -159,9 +149,9 @@ PYBIND11_MODULE(factor_tree_py, m) {
            "Called at the beginning of a trading day")
       .def("on_day_end", &FactorGraph::OnDayEnd,
            "Called at the end of a trading day")
-      .def("save_checkpoint", &FactorGraph::SaveCheckpoint,
-           py::arg("filename"), "Save the current state to a checkpoint file")
-      .def("load_checkpoint", &FactorGraph::LoadCheckpoint,
-           py::arg("filename"), "Load state from a checkpoint file");
+      .def("save_checkpoint", &FactorGraph::SaveCheckpoint, py::arg("filename"),
+           "Save the current state to a checkpoint file")
+      .def("load_checkpoint", &FactorGraph::LoadCheckpoint, py::arg("filename"),
+           "Load state from a checkpoint file");
 }
 } // namespace factor_compute

@@ -14,10 +14,10 @@
 
 namespace factor_compute {
 
-template <typename RealOp> class StatelessUnaryOp : public UnaryOp<RealOp> {
+template <typename RealOp> class StatelessUnaryOp : public BaseOperator {
 public:
-  StatelessUnaryOp(OperatorPtr child, const OpInitArgs &init_args)
-      : UnaryOp<RealOp>(child, init_args) {}
+  explicit StatelessUnaryOp(const OpInitArgs &init_args)
+      : BaseOperator(init_args) {}
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
@@ -25,19 +25,17 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   "::Create: invalid args");
     }
-    OperatorPtr child = args[0].GetOperator();
-    return OperatorPtr(new RealOp(child, init_args));
+    return OperatorPtr(new RealOp(init_args));
   }
 
   // Static method for argument types that derived classes will inherit
   static std::vector<ArgType> ArgTypes() { return {ArgType::Operator}; }
 };
 
-template <typename RealOp> class StatelessBinaryOp : public BinaryOp<RealOp> {
+template <typename RealOp> class StatelessBinaryOp : public BaseOperator {
 public:
-  StatelessBinaryOp(OperatorPtr &left_child, OperatorPtr &right_child,
-                    const OpInitArgs &init_args)
-      : BinaryOp<RealOp>(left_child, right_child, init_args) {}
+  explicit StatelessBinaryOp(const OpInitArgs &init_args)
+      : BaseOperator(init_args) {}
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
@@ -46,9 +44,7 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   "::Create: invalid args");
     }
-    OperatorPtr left_child = args[0].GetOperator();
-    OperatorPtr right_child = args[1].GetOperator();
-    return OperatorPtr(new RealOp(left_child, right_child, init_args));
+    return OperatorPtr(new RealOp(init_args));
   }
 
   // Static method for argument types that derived classes will inherit
@@ -57,11 +53,10 @@ public:
   }
 };
 
-template <typename RealOp> class StatelessTernaryOp : public TernaryOp<RealOp> {
+template <typename RealOp> class StatelessTernaryOp : public BaseOperator {
 public:
-  StatelessTernaryOp(OperatorPtr &first_child, OperatorPtr &second_child,
-                     OperatorPtr &third_child, const OpInitArgs &init_args)
-      : TernaryOp<RealOp>(first_child, second_child, third_child, init_args) {}
+  explicit StatelessTernaryOp(const OpInitArgs &init_args)
+      : BaseOperator(init_args) {}
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
@@ -71,11 +66,7 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   "::Create: invalid args");
     }
-    OperatorPtr first_child = args[0].GetOperator();
-    OperatorPtr second_child = args[1].GetOperator();
-    OperatorPtr third_child = args[2].GetOperator();
-    return OperatorPtr(
-        new RealOp(first_child, second_child, third_child, init_args));
+    return OperatorPtr(new RealOp(init_args));
   }
 
   // Static method for argument types that derived classes will inherit
@@ -86,11 +77,10 @@ public:
 
 // Stateless unary operator with one double parameter.
 template <typename RealOp>
-class StatelessUnaryDoubleParamOp : public UnaryOp<RealOp> {
+class StatelessUnaryDoubleParamOp : public BaseOperator {
 public:
-  StatelessUnaryDoubleParamOp(OperatorPtr &child, double param,
-                              const OpInitArgs &init_args)
-      : UnaryOp<RealOp>(child, init_args), param_(param) {}
+  StatelessUnaryDoubleParamOp(double param, const OpInitArgs &init_args)
+      : BaseOperator(init_args), param_(param) {}
   static OperatorPtr Create(std::vector<Arg> args,
                             const OpInitArgs &init_args) {
     if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
@@ -98,9 +88,8 @@ public:
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   "::Create: invalid args");
     }
-    OperatorPtr child = args[0].GetOperator();
     double param = args[1].GetDouble();
-    return OperatorPtr(new RealOp(child, param, init_args));
+    return OperatorPtr(new RealOp(param, init_args));
   }
 
   static std::vector<ArgType> ArgTypes() {
@@ -115,22 +104,17 @@ private:
 
 class NullOp : public StatelessUnaryOp<NullOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     std::copy(child_output.begin(), child_output.end(), result.begin());
   }
   using StatelessUnaryOp::StatelessUnaryOp;
-
-  std::string ToString() const override final {
-    return "null(" + GetChild()->ToString() + ")";
-  }
-
 };
 
 class InverseOp : public StatelessUnaryOp<InverseOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::xtensor<double, 1> ones = xt::ones_like(child_output);
@@ -138,16 +122,11 @@ public:
     xt::noalias(result) = MathUtils::safe_divide(ones, child_output);
   }
   using StatelessUnaryOp::StatelessUnaryOp;
-
-  std::string ToString() const override final {
-    return "inverse(" + GetChild()->ToString() + ")";
-  }
-
 };
 
 class PositiveOp : public StatelessUnaryOp<PositiveOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -164,16 +143,11 @@ public:
 
 public:
   using StatelessUnaryOp::StatelessUnaryOp;
-
-  std::string ToString() const override final {
-    return "positive(" + GetChild()->ToString() + ")";
-  }
-
 };
 
 class NegativeOp : public StatelessUnaryOp<NegativeOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -189,17 +163,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "negative(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class ReluOp : public StatelessUnaryOp<ReluOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     for (size_t i = 0; i < child_output.size(); ++i) {
@@ -214,17 +183,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "relu(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class IfOp : public StatelessTernaryOp<IfOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto first_output = input.GetColumnData(0);
     const auto second_output = input.GetColumnData(1);
     const auto third_output = input.GetColumnData(2);
@@ -242,152 +206,108 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "if(" + GetFirstChild()->ToString() + "," +
-           GetSecondChild()->ToString() + "," + GetThirdChild()->ToString() +
-           ")";
-  }
-
-
   using StatelessTernaryOp::StatelessTernaryOp;
 };
 
 class AbsOp : public StatelessUnaryOp<AbsOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::abs(child_output);
   }
 
 public:
-  std::string ToString() const override final {
-    return "abs(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class Log1pOp : public StatelessUnaryOp<Log1pOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::log1p(child_output);
   }
 
 public:
-  std::string ToString() const override final {
-    return "log1p(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class Power2Op : public StatelessUnaryOp<Power2Op> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<2>(child_output);
   }
 
 public:
-  std::string ToString() const override final {
-    return "power2(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class Power3Op : public StatelessUnaryOp<Power3Op> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<3>(child_output);
   }
 
 public:
-  std::string ToString() const override final {
-    return "power3(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class Power4Op : public StatelessUnaryOp<Power4Op> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<4>(child_output);
   }
 
 public:
-  std::string ToString() const override final {
-    return "power4(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class SqrtOp : public StatelessUnaryOp<SqrtOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::sqrt(child_output);
   }
 
 public:
-  std::string ToString() const override final {
-    return "sqrt(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class Expm1Op : public StatelessUnaryOp<Expm1Op> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::expm1(child_output);
   }
 
 public:
-  std::string ToString() const override final {
-    return "expm1(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class MinusOp : public StatelessUnaryOp<MinusOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = -child_output;
   }
 
 public:
-  std::string ToString() const override final {
-    return "minus(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsRankOp : public StatelessUnaryOp<CsRankOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     double exp = 1.0;
@@ -396,16 +316,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_rank(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsZscoreOp : public StatelessUnaryOp<CsZscoreOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = child_output;
@@ -413,16 +329,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_zscore(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsDemeanOp : public StatelessUnaryOp<CsDemeanOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -450,16 +362,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_demean(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsMeanOp : public StatelessUnaryOp<CsMeanOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     // Calculate mean manually without using xt::nanmean
@@ -489,16 +397,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_mean(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsStdOp : public StatelessUnaryOp<CsStdOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -540,17 +444,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_std(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsSumOp : public StatelessUnaryOp<CsSumOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -576,16 +475,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_sum(" + GetChild()->ToString() + ")";
-  }
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsMinMaxOp : public StatelessUnaryOp<CsMinMaxOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -627,35 +522,24 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_minmax(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsWinsorizeOp : public StatelessUnaryDoubleParamOp<CsWinsorizeOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = MathUtils::winsorize(child_output, GetParam());
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_winsorize(" + GetChild()->ToString() + "," +
-           std::to_string(GetParam()) + ")";
-  }
-
-
   using StatelessUnaryDoubleParamOp::StatelessUnaryDoubleParamOp;
 };
 
 class GreaterOp : public StatelessBinaryOp<GreaterOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -663,18 +547,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "greater(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class LessOp : public StatelessBinaryOp<LessOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -682,18 +560,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "less(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class AddOp : public StatelessBinaryOp<AddOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -701,18 +573,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "add(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class SubtractOp : public StatelessBinaryOp<SubtractOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -720,18 +586,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "subtract(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class MultiplyOp : public StatelessBinaryOp<MultiplyOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -739,18 +599,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "multiply(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class DivideOp : public StatelessBinaryOp<DivideOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -758,18 +612,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "divide(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class ImbalanceOp : public StatelessBinaryOp<ImbalanceOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -779,18 +627,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "imbalance(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsOLSResOp : public StatelessBinaryOp<CsOLSResOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x = input.GetLeftColumnData();
     const auto y = input.GetRightColumnData();
@@ -853,18 +695,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_ols_res(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsGroupDemeanOp : public StatelessBinaryOp<CsGroupDemeanOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -909,18 +745,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_group_demean(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsGroupRankOp : public StatelessBinaryOp<CsGroupRankOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -972,18 +802,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_group_rank(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsGroupMinMaxOp : public StatelessBinaryOp<CsGroupMinMaxOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -1044,18 +868,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_group_minmax(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsGroupZscoreOp : public StatelessBinaryOp<CsGroupZscoreOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -1121,18 +939,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_group_zscore(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsGroupMeanOp : public StatelessBinaryOp<CsGroupMeanOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -1178,18 +990,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_group_mean(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsGroupSumOp : public StatelessBinaryOp<CsGroupSumOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -1235,18 +1041,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_group_sum(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsGroupStdOp : public StatelessBinaryOp<CsGroupStdOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -1305,18 +1105,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_group_std(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class CsMaskOp : public StatelessBinaryOp<CsMaskOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto mask_output = input.GetRightColumnData();
@@ -1336,17 +1130,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "mask(" + GetLeftChild()->ToString() + "," +
-           GetRightChild()->ToString() + ")";
-  }
-
   using StatelessBinaryOp::StatelessBinaryOp;
 };
 
 class Symlog1pOp : public StatelessUnaryOp<Symlog1pOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -1369,17 +1158,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "symlog1p(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class SignOp : public StatelessUnaryOp<SignOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -1397,17 +1181,12 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "sign(" + GetChild()->ToString() + ")";
-  }
-
-
   using StatelessUnaryOp::StatelessUnaryOp;
 };
 
 class CsQuantilizeOp : public StatelessUnaryDoubleParamOp<CsQuantilizeOp> {
 public:
-  FACTOR_INLINE void Update(OpInput &input, OpOutput &output) {
+  FACTOR_INLINE void Update() override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -1450,12 +1229,6 @@ public:
   }
 
 public:
-  std::string ToString() const override final {
-    return "cs_quantilize(" + GetChild()->ToString() + "," +
-           std::to_string(static_cast<int>(GetParam())) + ")";
-  }
-
-
   using StatelessUnaryDoubleParamOp::StatelessUnaryDoubleParamOp;
 };
 
@@ -1465,11 +1238,6 @@ public:
   class OpName : public BinaryCombOp<OpName> {                                 \
   public:                                                                      \
     using BinaryCombOp::BinaryCombOp;                                          \
-    std::string ToString() const override final {                              \
-      return UsageName "(" + GetLeftChild()->ToString() + "," +                \
-             GetRightChild()->ToString() + ")";                                \
-    }                                                                          \
-    std::string GetOpExpression() const override final { return Expression; }  \
   };
 
 // 使用宏定义生成算子
