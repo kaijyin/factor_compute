@@ -127,7 +127,7 @@ graph.Build(
 
 ```bash
 # 参数依次为元素数量和迭代次数；省略时使用 1048576 和 20
-./build_release/build/Release/xtensor_bench [elements] [iterations]
+./build_release/build/Release/benchmark/xtensor_bench [elements] [iterations]
 ```
 
 该基准比较 xtensor 表达式、直接 xsimd 和相同编译选项下的直接循环，并在
@@ -137,8 +137,8 @@ FactorTree 执行性能基准：
 
 ```bash
 # 参数依次为股票数、迭代次数、采样次数和预热次数
-./build_release/build/Release/performance_bench [stock_num] [iterations] \
-  [samples] [warmup_iterations]
+./build_release/build/Release/benchmark/performance_bench \
+  [stock_num] [iterations] [samples] [warmup_iterations]
 ```
 
 该基准比较连续矩阵、固定独立列和每次重新分配独立列三种输入内存模式，
@@ -146,18 +146,19 @@ FactorTree 执行性能基准：
 `Execute()` 耗时、单股票平均耗时、动态内存准备耗时和执行吞吐量。固定矩阵
  和固定列模式的内存准备耗时记为 0。
 
-多线程执行基准：
+Executor 对比基准：
 
 ```bash
-# 参数依次为迭代次数、采样次数、预热次数、线程列表、batch 列表和股票数列表
-./build_release/build/Release/parallel_execution_bench \
-  20 3 5 1,2,4,8 1,8,32 256,2048 > parallel_results.csv
+# 参数依次为迭代次数、采样次数、预热次数，以及线程数、batch size、
+# stock 数和 factor 数的逗号分隔列表
+./build_release/build/Release/benchmark/executor_bench \
+  20 3 5 1,2,4,8 1,8,32 256,2048 4,16,64 > executor_results.csv
 ```
 
-该基准覆盖串行链、四分支平衡树和八分支截面树。输出包含平均 `Execute()`
-延迟、每秒执行次数、每秒百万条 `batch_size * stock_num` 观测吞吐量、节点值
-吞吐量，以及相同树和数据规模下相对单线程的加速比。构树、分配和输入绑定不
-计入执行时间；以 `#` 开头的行为运行元数据。
+该基准在相同 DAG 和输入上比较 `SequentialExecutor`、
+`ParallelExecutor` 与 `SubgraphExecutor`。输出每次 `Execute()` 的耗时、
+每个输出值耗时以及相对顺序执行器的加速比。构图、内存分配、输入输出绑定和
+子图划分不计入执行时间。
 
 ## 6. 测试
 
