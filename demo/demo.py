@@ -11,5 +11,9 @@ graph = factor_compute.BuildFactorGraph(
     factor_expressions=["ts_mean(open, 5)"],
 )
 executor = factor_compute.CreateExecutor(graph, config)
-result = executor.Execute([np.full(5, 100.0)])
+input_column = np.full(5, 100.0)
+result = np.empty(5)
+executor.SetInput([input_column])
+executor.SetOutput([result])
+executor.Execute()
 print(result)

@@ -118,31 +118,7 @@ PYBIND11_MODULE(factor_tree_py, module)
           [](Executor &self, const std::vector<OutputArray> &arrays)
           { self.SetOutput(MakeOutputColumns(arrays)); }, py::arg("columns"),
           py::keep_alive<1, 2>())
-      .def(
-          "Execute",
-          [](Executor &self, const std::vector<InputArray> &input_arrays)
-          {
-            const InputColumns input_columns = MakeInputColumns(input_arrays);
-            const size_t column_size = self.GetOutputColumnSize();
-            const size_t factor_count = self.GetGraph().GetFactorCount();
-            py::array_t<double> output({static_cast<py::ssize_t>(factor_count),
-                                        static_cast<py::ssize_t>(column_size)});
-            py::buffer_info output_info = output.request();
-            auto *output_data = static_cast<double *>(output_info.ptr);
-
-            OutputColumns output_columns;
-            output_columns.reserve(factor_count);
-            for (size_t factor = 0; factor < factor_count; ++factor) {
-              output_columns.emplace_back(output_data + factor * column_size,
-                                          column_size);
-            }
-
-            self.SetInput(input_columns);
-            self.SetOutput(output_columns);
-            self.Execute();
-            return output;
-          },
-          py::arg("input_columns"))
+      .def("Execute", &Executor::Execute)
       .def("OnDayBegin", &Executor::OnDayBegin)
       .def("OnDayEnd", &Executor::OnDayEnd)
       .def("SaveCheckpoint",

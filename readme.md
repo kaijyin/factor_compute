@@ -118,7 +118,7 @@ auto graph = factor_compute::BuildFactorGraph(
 `stock_num` 个值。规范化后完全相同的重复因子表达式会在构图时被拒绝。
 
 Python 使用同名的 `BuildFactorGraph`、`CreateExecutor` 和 Executor
-方法；只有 `Execute` 接受 numpy 输入并直接返回二维输出数组：
+方法；输入和输出通过 `SetInput`、`SetOutput` 绑定，`Execute` 不接受参数：
 
 ```python
 config = factor_compute.ExecutorConfig()
@@ -127,7 +127,10 @@ graph = factor_compute.BuildFactorGraph(
     ["open", "close"], ["open + close"]
 )
 executor = factor_compute.CreateExecutor(graph, config)
-result = executor.Execute([open, close])
+result = np.empty((graph.GetFactorCount(), config.init_args.stock_num))
+executor.SetInput([open, close])
+executor.SetOutput(list(result))
+executor.Execute()
 ```
 
 ## 6. Benchmark
