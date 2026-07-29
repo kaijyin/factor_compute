@@ -13,7 +13,7 @@
 namespace factor_compute {
 class DataOp : public BaseOperator {
 private:
-  void Update() override final {}
+  void Update(const OpInput &input, OpOutput &output) override final {}
 
 public:
   static OperatorPtr Create(std::vector<Arg> args,
@@ -34,7 +34,7 @@ private:
 
 class ConstantOp : public BaseOperator {
 private:
-  void Update() override final { output.GetColumn().fill(constant_value_); }
+  void Update(const OpInput &input, OpOutput &output) override final { output.GetColumn().fill(constant_value_); }
 
 public:
   static OperatorPtr Create(std::vector<Arg> args,

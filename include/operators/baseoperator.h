@@ -282,9 +282,7 @@ public:
 
   explicit BaseOperator(const OpInitArgs &init_args) : op_config_(init_args) {}
 
-  void BindInput(const std::vector<ConstColumn> &inputs) { input.Set(inputs); }
-  void BindOutput(Column result) { output.Set(result); }
-  virtual void Update() = 0;
+  virtual void Update(const OpInput &input, OpOutput &output) = 0;
 
   inline size_t Nstock() const { return op_config_.config->stock_num; }
   inline size_t BatchPerDay() const { return op_config_.config->batch_per_day; }
@@ -299,10 +297,6 @@ public:
 
   //   股票池数量变化时，扩展缓存空间
   inline virtual void ExpandStockNumber(size_t nstock) {}
-
-protected:
-  OpInput input;
-  OpOutput output;
 
 private:
   OpInitArgs op_config_;

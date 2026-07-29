@@ -81,7 +81,6 @@ RuntimeGraph BuildRuntimeGraph(const DagGraph &graph,
     if (node.operator_type != OperatorType::Data) {
       runtime_graph.output_buffers[node_id].Resize(init_args->stock_num);
       const Column output = runtime_graph.output_buffers[node_id].Get();
-      op->BindOutput(output);
       runtime_graph.results[node_id] = output;
     }
     return op;
@@ -176,20 +175,26 @@ void BindRuntimeOutputs(RuntimeGraph &graph, const OutputColumns &columns) {
     const DagNodeId root_id = graph.root_ids[local_factor];
     const Column output = columns.at(factor_index);
     graph.bound_outputs[root_id] = output;
-    graph.runtime_nodes[root_id]->BindOutput(output);
     graph.results[root_id] = output;
   }
 }
 
 void ExecuteRuntimeNode(RuntimeGraph &graph, size_t execution_index) {
   const DagNodeId node_id = graph.execution_node_ids[execution_index];
-  std::vector<ConstColumn> inputs;
-  inputs.reserve(graph.dependencies[node_id].size());
+  std::vector<ConstColumn> input_columns;
+  input_columns.reserve(graph.dependencies[node_id].size());
   for (const DagNodeId dependency : graph.dependencies[node_id]) {
-    inputs.push_back(graph.results[dependency]);
+    input_columns.push_back(graph.results[dependency]);
   }
-  graph.execution_nodes[execution_index]->BindInput(inputs);
-  graph.execution_nodes[execution_index]->Update();
+  OpInput input;
+  input.Set(input_columns);
+  OpOutput output;
+  Column output_column = graph.bound_outputs[node_id];
+  if (output_column.empty()) {
+    output_column = graph.output_buffers[node_id].Get();
+  }
+  output.Set(output_column);
+  graph.execution_nodes[execution_index]->Update(input, output);
 }
 
 void OnRuntimeDayBegin(RuntimeGraph &graph) {
@@ -236,7 +241,6 @@ void ExpandRuntimeGraph(RuntimeGraph &graph, size_t stock_num) {
       graph.bound_outputs[node_id] = {};
       output = graph.output_buffers[node_id].Get();
     }
-    node->BindOutput(output);
     graph.results[node_id] = output;
   }
 }

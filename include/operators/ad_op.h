@@ -79,7 +79,7 @@ struct AdMeanOpState : public AdOpState {
 
 class AdMeanOp : public AdUnaryOp<AdMeanOp, AdMeanOpState> {
 public:
-  FACTOR_INLINE void Update() override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -140,7 +140,7 @@ struct AdSumOpState : public AdOpState {
 
 class AdSumOp : public AdUnaryOp<AdSumOp, AdSumOpState> {
 public:
-  FACTOR_INLINE void Update() override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
