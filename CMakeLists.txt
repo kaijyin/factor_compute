@@ -79,6 +79,9 @@ endif()
 # 添加源文件
 set(SOURCES
     src/executor.cpp
+    src/executors/parallel_executor.cpp
+    src/executors/sequential_executor.cpp
+    src/executors/subgraph_executor.cpp
     src/factor_graph.cpp
     src/graph_partition/subgraph_partitioner.cpp
     src/utils/factor_utils.cpp

@@ -118,7 +118,7 @@ public:
 
 private:
   InitArgs init_args_;
-  std::shared_ptr<const FactorGraph> graph_;
+  FactorGraphPtr graph_;
   std::unique_ptr<Executor> executor_;
 };
 

@@ -21,6 +21,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 using factor_compute::FactorGraph;
+using factor_compute::FactorGraphPtr;
 using factor_compute::InitArgs;
 using factor_compute::InputColumns;
 using factor_compute::OutputColumns;
@@ -41,7 +42,7 @@ struct Config {
 
 struct GraphCase {
   std::string name;
-  std::shared_ptr<const FactorGraph> graph;
+  FactorGraphPtr graph;
   size_t node_count;
   size_t factor_depth;
 };

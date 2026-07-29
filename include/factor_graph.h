@@ -63,6 +63,8 @@ private:
   std::vector<FactorNodeId> factor_roots_;
 };
 
+using FactorGraphPtr = std::shared_ptr<const FactorGraph>;
+
 // Compiles expressions and returns their immutable logical graph.
 std::shared_ptr<FactorGraph> BuildFactorGraph(
     const std::vector<std::string> &fields,

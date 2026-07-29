@@ -15,19 +15,32 @@
 
 namespace factor_compute {
 
+enum class ExecutorStrategy {
+  kAuto,
+  kSequential,
+  kParallel,
+  kSubgraph,
+};
+
+struct ExecutorConfig {
+  InitArgs init_args;
+  ExecutorStrategy strategy = ExecutorStrategy::kAuto;
+  std::optional<SubgraphPartitionOptions> subgraph_partition_options;
+};
+
 using InputColumns = std::vector<std::span<const double>>;
 using OutputColumns = std::vector<std::span<double>>;
 
-struct ExecutorConfig;
+
 
 // Owns the runtime operators created from a logical DAG and its execution plan.
 class Executor {
 public:
-  explicit Executor(InitArgsPtr init_args);
+  Executor(FactorGraphPtr graph, InitArgsPtr init_args);
   virtual ~Executor() = default;
 
-  static std::unique_ptr<Executor> Create(
-      std::shared_ptr<const FactorGraph> graph, const ExecutorConfig &config);
+  static std::unique_ptr<Executor> Create(FactorGraphPtr graph,
+                                          const ExecutorConfig &config);
 
   virtual void SetInput(const InputColumns &columns) = 0;
   virtual void SetOutput(const OutputColumns &columns) = 0;
@@ -46,32 +59,17 @@ public:
   const FactorGraph &GetGraph() const;
 
 private:
-  virtual void Build(std::shared_ptr<const FactorGraph> graph) = 0;
+  virtual void Build() = 0;
   virtual void SaveCheckpointToArchive(
       cereal::BinaryOutputArchive &archive) const = 0;
   virtual void LoadCheckpointFromArchive(
       cereal::BinaryInputArchive &archive) = 0;
-  void SetGraph(std::shared_ptr<const FactorGraph> graph);
-
   InitArgsPtr init_args_;
-  std::shared_ptr<const FactorGraph> graph_;
+  FactorGraphPtr graph_;
 };
 
-enum class ExecutorStrategy {
-  kAuto,
-  kSequential,
-  kParallel,
-  kSubgraph,
-};
-
-struct ExecutorConfig {
-  InitArgs init_args;
-  ExecutorStrategy strategy = ExecutorStrategy::kAuto;
-  std::optional<SubgraphPartitionOptions> subgraph_partition_options;
-};
-
-std::unique_ptr<Executor> CreateExecutor(
-    std::shared_ptr<const FactorGraph> graph, const ExecutorConfig &config);
+std::unique_ptr<Executor> CreateExecutor(FactorGraphPtr graph,
+                                         const ExecutorConfig &config);
 
 }  // namespace factor_compute
 

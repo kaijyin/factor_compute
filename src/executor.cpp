@@ -1,5 +1,10 @@
 #include "executor.h"
 
+#include "executors/executor_runtime.h"
+#include "executors/parallel_executor.h"
+#include "executors/sequential_executor.h"
+#include "executors/subgraph_executor.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cassert>
@@ -21,32 +26,7 @@
 #include "utils/thread_pool.h"
 
 namespace factor_compute {
-namespace {
-
-struct RuntimeInputBinding {
-  size_t column_index;
-  FactorNodeId node_id;
-};
-
-struct RuntimeGraph {
-  InitArgsPtr init_args;
-  std::vector<OperatorPtr> runtime_nodes;
-  std::vector<OperatorType> node_types;
-  std::vector<Buffer> output_buffers;
-  std::vector<ConstColumn> results;
-  std::vector<Column> bound_outputs;
-  std::vector<OpInput> node_inputs;
-  std::vector<OpOutput> node_outputs;
-  std::vector<OperatorPtr> execution_nodes;
-  std::vector<FactorNodeId> execution_node_ids;
-  std::vector<std::vector<FactorNodeId>> input_dependencies;
-  std::vector<std::vector<FactorNodeId>> output_dependents;
-  std::vector<FactorNodeId> root_ids;
-  std::vector<RuntimeInputBinding> input_bindings;
-  std::vector<size_t> factor_indices;
-  size_t input_column_count = 0;
-  size_t factor_count = 0;
-};
+namespace executors_internal {
 
 void BindRuntimeNodeInput(RuntimeGraph &graph, FactorNodeId node_id)
 {
@@ -330,102 +310,19 @@ void ExpandRuntimeGraph(RuntimeGraph &graph, size_t stock_num)
   }
 }
 
-}  // namespace
+}  // namespace executors_internal
 
-class SequentialExecutor final : public Executor {
-public:
-  SequentialExecutor();
-  explicit SequentialExecutor(InitArgsPtr init_args);
-  ~SequentialExecutor() override;
-
-  void SetInput(const InputColumns &columns) override;
-  void SetOutput(const OutputColumns &columns) override;
-  void Execute() override;
-  void OnDayBegin() override;
-  void OnDayEnd() override;
-  void ExpandStockNumber(size_t stock_num) override;
-
-private:
-  void Build(std::shared_ptr<const FactorGraph> graph) override;
-  void SaveCheckpointToArchive(
-      cereal::BinaryOutputArchive &archive) const override;
-  void LoadCheckpointFromArchive(cereal::BinaryInputArchive &archive) override;
-
-  class Impl;
-  std::unique_ptr<Impl> impl_;
-};
-
-class ParallelExecutor final : public Executor {
-public:
-  explicit ParallelExecutor(size_t thread_num);
-  ParallelExecutor(InitArgsPtr init_args, size_t thread_num);
-  ~ParallelExecutor() override;
-
-  ParallelExecutor(const ParallelExecutor &) = delete;
-  ParallelExecutor &operator=(const ParallelExecutor &) = delete;
-
-  void SetInput(const InputColumns &columns) override;
-  void SetOutput(const OutputColumns &columns) override;
-  void Execute() override;
-  void OnDayBegin() override;
-  void OnDayEnd() override;
-  void ExpandStockNumber(size_t stock_num) override;
-  size_t GetThreadNum() const;
-
-private:
-  void Build(std::shared_ptr<const FactorGraph> graph) override;
-  void SaveCheckpointToArchive(
-      cereal::BinaryOutputArchive &archive) const override;
-  void LoadCheckpointFromArchive(cereal::BinaryInputArchive &archive) override;
-
-  class Impl;
-  std::unique_ptr<Impl> impl_;
-};
-
-class SubgraphExecutor final : public Executor {
-public:
-  SubgraphExecutor(InitArgsPtr init_args, size_t thread_num);
-  SubgraphExecutor(InitArgsPtr init_args, size_t thread_num,
-                   SubgraphPartitionOptions partition_options);
-  ~SubgraphExecutor() override;
-
-  SubgraphExecutor(const SubgraphExecutor &) = delete;
-  SubgraphExecutor &operator=(const SubgraphExecutor &) = delete;
-
-  void SetInput(const InputColumns &columns) override;
-  void SetOutput(const OutputColumns &columns) override;
-  void Execute() override;
-  void OnDayBegin() override;
-  void OnDayEnd() override;
-  void ExpandStockNumber(size_t stock_num) override;
-  size_t GetThreadNum() const;
-  SubgraphPartitionResult GetPartitionResult() const;
-
-private:
-  void Build(std::shared_ptr<const FactorGraph> graph) override;
-  void SaveCheckpointToArchive(
-      cereal::BinaryOutputArchive &archive) const override;
-  void LoadCheckpointFromArchive(cereal::BinaryInputArchive &archive) override;
-
-  class Impl;
-  std::unique_ptr<Impl> impl_;
-};
-
-Executor::Executor(InitArgsPtr init_args) : init_args_(std::move(init_args))
+Executor::Executor(FactorGraphPtr graph, InitArgsPtr init_args) :
+    init_args_(std::move(init_args)), graph_(std::move(graph))
 {
+  if (graph_ == nullptr || graph_->GetFactorCount() == 0) {
+    throw std::invalid_argument("executor requires at least one factor");
+  }
   FactorUtils::ValidateInitArgs(*init_args_);
 }
 
-void Executor::SetGraph(std::shared_ptr<const FactorGraph> graph)
-{
-  if (graph == nullptr || graph->GetFactorCount() == 0) {
-    throw std::invalid_argument("executor requires at least one factor");
-  }
-  graph_ = std::move(graph);
-}
-
-std::unique_ptr<Executor> Executor::Create(
-    std::shared_ptr<const FactorGraph> graph, const ExecutorConfig &config)
+std::unique_ptr<Executor> Executor::Create(FactorGraphPtr graph,
+                                           const ExecutorConfig &config)
 {
   if (graph == nullptr || graph->GetFactorCount() == 0) {
     throw std::invalid_argument("executor requires at least one factor");
@@ -449,25 +346,24 @@ std::unique_ptr<Executor> Executor::Create(
     case ExecutorStrategy::kAuto:
       throw std::logic_error("auto executor strategy was not resolved");
     case ExecutorStrategy::kSequential:
-      executor = std::make_unique<SequentialExecutor>(init_args);
+      executor = std::make_unique<SequentialExecutor>(graph, init_args);
       break;
     case ExecutorStrategy::kParallel:
-      executor =
-          std::make_unique<ParallelExecutor>(init_args, init_args->thread_num);
+      executor = std::make_unique<ParallelExecutor>(graph, init_args,
+                                                    init_args->thread_num);
       break;
     case ExecutorStrategy::kSubgraph:
       if (config.subgraph_partition_options.has_value()) {
         executor = std::make_unique<SubgraphExecutor>(
-            init_args, init_args->thread_num,
+            graph, init_args, init_args->thread_num,
             *config.subgraph_partition_options);
       } else {
-        executor = std::make_unique<SubgraphExecutor>(init_args,
+        executor = std::make_unique<SubgraphExecutor>(graph, init_args,
                                                       init_args->thread_num);
       }
       break;
   }
-  executor->SetGraph(graph);
-  executor->Build(std::move(graph));
+  executor->Build();
   return executor;
 }
 
@@ -524,482 +420,8 @@ std::vector<std::string> Executor::GetFactorExpressions() const
 
 const FactorGraph &Executor::GetGraph() const { return *graph_; }
 
-class SequentialExecutor::Impl {
-public:
-  explicit Impl(InitArgsPtr init_args) : init_args(std::move(init_args)) {}
-
-  InitArgsPtr init_args;
-  RuntimeGraph runtime_graph;
-  bool built = false;
-};
-
-SequentialExecutor::SequentialExecutor(InitArgsPtr init_args) :
-    Executor(init_args), impl_(std::make_unique<Impl>(std::move(init_args)))
-{
-}
-
-SequentialExecutor::SequentialExecutor() :
-    SequentialExecutor(std::make_shared<InitArgs>(1))
-{
-}
-
-SequentialExecutor::~SequentialExecutor() = default;
-
-void SequentialExecutor::Build(std::shared_ptr<const FactorGraph> graph)
-{
-  impl_->runtime_graph = BuildRuntimeGraph(*graph, impl_->init_args);
-  impl_->built = true;
-}
-
-void SequentialExecutor::SetInput(const InputColumns &columns)
-{
-  assert(impl_->built);
-  SetRuntimeInput(impl_->runtime_graph, columns);
-}
-
-void SequentialExecutor::SetOutput(const OutputColumns &columns)
-{
-  assert(impl_->built);
-  BindRuntimeOutputs(impl_->runtime_graph, columns);
-}
-
-void SequentialExecutor::Execute()
-{
-  assert(impl_->built);
-  for (size_t index = 0; index < impl_->runtime_graph.execution_nodes.size();
-       ++index) {
-    ExecuteRuntimeNode(impl_->runtime_graph, index);
-  }
-}
-
-void SequentialExecutor::OnDayBegin()
-{
-  assert(impl_->built);
-  OnRuntimeDayBegin(impl_->runtime_graph);
-}
-
-void SequentialExecutor::OnDayEnd()
-{
-  assert(impl_->built);
-  OnRuntimeDayEnd(impl_->runtime_graph);
-}
-
-void SequentialExecutor::SaveCheckpointToArchive(
-    cereal::BinaryOutputArchive &archive) const
-{
-  SaveRuntimeGraph(impl_->runtime_graph, archive);
-}
-
-void SequentialExecutor::LoadCheckpointFromArchive(
-    cereal::BinaryInputArchive &archive)
-{
-  LoadRuntimeGraph(impl_->runtime_graph, archive);
-}
-
-void SequentialExecutor::ExpandStockNumber(size_t stock_num)
-{
-  impl_->init_args->stock_num = stock_num;
-  ExpandRuntimeGraph(impl_->runtime_graph, stock_num);
-}
-
-class ParallelExecutor::Impl {
-public:
-  Impl(InitArgsPtr init_args, size_t thread_num) :
-      init_args(std::move(init_args)), thread_pool(thread_num)
-  {
-  }
-
-  InitArgsPtr init_args;
-  ThreadPool thread_pool;
-  RuntimeGraph runtime_graph;
-  std::vector<std::vector<size_t>> dependents;
-  std::vector<size_t> dependency_counts;
-  std::vector<size_t> ready_nodes;
-  std::vector<std::atomic<size_t>> remaining_dependencies;
-  bool built = false;
-};
-
-ParallelExecutor::ParallelExecutor(InitArgsPtr init_args, size_t thread_num) :
-    Executor(init_args),
-    impl_(std::make_unique<Impl>(std::move(init_args), thread_num))
-{
-}
-
-ParallelExecutor::ParallelExecutor(size_t thread_num) :
-    ParallelExecutor(std::make_shared<InitArgs>(1, thread_num), thread_num)
-{
-}
-
-ParallelExecutor::~ParallelExecutor() = default;
-
-void ParallelExecutor::Build(std::shared_ptr<const FactorGraph> graph)
-{
-  impl_->runtime_graph = BuildRuntimeGraph(*graph, impl_->init_args);
-  const size_t execution_node_count =
-      impl_->runtime_graph.execution_nodes.size();
-  std::unordered_map<FactorNodeId, size_t> node_indices;
-  node_indices.reserve(execution_node_count);
-  for (size_t index = 0; index < execution_node_count; ++index) {
-    node_indices.emplace(impl_->runtime_graph.execution_node_ids[index], index);
-  }
-
-  std::vector<std::vector<size_t>> dependents(execution_node_count);
-  std::vector<size_t> dependency_counts(execution_node_count, 0);
-  for (size_t parent_index = 0; parent_index < execution_node_count;
-       ++parent_index) {
-    const FactorNodeId parent_id =
-        impl_->runtime_graph.execution_node_ids[parent_index];
-    std::unordered_set<size_t> unique_dependencies;
-    for (const FactorNodeId dependency :
-         impl_->runtime_graph.input_dependencies[parent_id]) {
-      const auto child_index = node_indices.find(dependency);
-      if (child_index == node_indices.end() ||
-          !unique_dependencies.insert(child_index->second).second) {
-        continue;
-      }
-      dependents[child_index->second].push_back(parent_index);
-      ++dependency_counts[parent_index];
-    }
-  }
-
-  impl_->dependents = std::move(dependents);
-  impl_->dependency_counts = std::move(dependency_counts);
-  impl_->ready_nodes.clear();
-  impl_->ready_nodes.reserve(execution_node_count);
-  for (size_t index = 0; index < execution_node_count; ++index) {
-    if (impl_->dependency_counts[index] == 0) {
-      impl_->ready_nodes.push_back(index);
-    }
-  }
-  impl_->remaining_dependencies =
-      std::vector<std::atomic<size_t>>(execution_node_count);
-  impl_->built = true;
-}
-
-void ParallelExecutor::SetInput(const InputColumns &columns)
-{
-  assert(impl_->built);
-  SetRuntimeInput(impl_->runtime_graph, columns);
-}
-
-void ParallelExecutor::SetOutput(const OutputColumns &columns)
-{
-  assert(impl_->built);
-  BindRuntimeOutputs(impl_->runtime_graph, columns);
-}
-
-void ParallelExecutor::Execute()
-{
-  assert(impl_->built);
-
-  for (size_t index = 0; index < impl_->runtime_graph.execution_nodes.size();
-       ++index) {
-    impl_->remaining_dependencies[index].store(impl_->dependency_counts[index],
-                                               std::memory_order_relaxed);
-  }
-
-  std::function<void(size_t)> submit;
-  submit = [&](size_t index)
-  {
-    impl_->thread_pool.SubmitVoid(
-        [&, index]()
-        {
-          ExecuteRuntimeNode(impl_->runtime_graph, index);
-          for (const size_t dependent : impl_->dependents[index]) {
-            if (impl_->remaining_dependencies[dependent].fetch_sub(
-                    1, std::memory_order_acq_rel) == 1) {
-              submit(dependent);
-            }
-          }
-        });
-  };
-
-  for (const size_t index : impl_->ready_nodes) {
-    submit(index);
-  }
-  impl_->thread_pool.WaitAll();
-}
-
-void ParallelExecutor::OnDayBegin()
-{
-  assert(impl_->built);
-  OnRuntimeDayBegin(impl_->runtime_graph);
-}
-
-void ParallelExecutor::OnDayEnd()
-{
-  assert(impl_->built);
-  OnRuntimeDayEnd(impl_->runtime_graph);
-}
-
-void ParallelExecutor::SaveCheckpointToArchive(
-    cereal::BinaryOutputArchive &archive) const
-{
-  SaveRuntimeGraph(impl_->runtime_graph, archive);
-}
-
-void ParallelExecutor::LoadCheckpointFromArchive(
-    cereal::BinaryInputArchive &archive)
-{
-  LoadRuntimeGraph(impl_->runtime_graph, archive);
-}
-
-void ParallelExecutor::ExpandStockNumber(size_t stock_num)
-{
-  impl_->init_args->stock_num = stock_num;
-  ExpandRuntimeGraph(impl_->runtime_graph, stock_num);
-}
-
-size_t ParallelExecutor::GetThreadNum() const
-{
-  return impl_->thread_pool.GetThreadNum();
-}
-
-class SubgraphExecutor::Impl {
-public:
-  Impl(InitArgsPtr init_args, size_t thread_num,
-       SubgraphPartitionOptions partition_options) :
-      init_args(std::move(init_args)), thread_num(thread_num),
-      partition_options(partition_options)
-  {
-  }
-
-  ~Impl() { StopWorkers(); }
-
-  struct alignas(64) WorkerState {
-    RuntimeGraph *graph = nullptr;
-    std::atomic<uint64_t> requested_epoch{0};
-    std::atomic<uint64_t> completed_epoch{0};
-  };
-
-  uint64_t WaitForRequest(WorkerState &state, uint64_t observed_epoch) const
-  {
-    uint64_t requested_epoch =
-        state.requested_epoch.load(std::memory_order_acquire);
-    while (requested_epoch == observed_epoch &&
-           !stopping.load(std::memory_order_acquire)) {
-      state.requested_epoch.wait(observed_epoch, std::memory_order_acquire);
-      requested_epoch = state.requested_epoch.load(std::memory_order_acquire);
-    }
-    return requested_epoch;
-  }
-
-  void WorkerLoop(WorkerState &state)
-  {
-    uint64_t observed_epoch = 0;
-    while (true) {
-      const uint64_t requested_epoch = WaitForRequest(state, observed_epoch);
-      if (stopping.load(std::memory_order_acquire)) {
-        return;
-      }
-
-      RuntimeGraph &graph = *state.graph;
-      for (size_t index = 0; index < graph.execution_nodes.size(); ++index) {
-        ExecuteRuntimeNode(graph, index);
-      }
-
-      state.completed_epoch.store(requested_epoch, std::memory_order_release);
-      observed_epoch = requested_epoch;
-    }
-  }
-
-  void StartWorkers()
-  {
-    execute_epoch = 0;
-    stopping.store(false, std::memory_order_release);
-    worker_states.clear();
-    worker_states.reserve(runtime_graphs.size());
-    for (RuntimeGraph &graph : runtime_graphs) {
-      auto state = std::make_unique<WorkerState>();
-      state->graph = &graph;
-      worker_states.push_back(std::move(state));
-    }
-
-    workers.clear();
-    workers.reserve(worker_states.size());
-    try {
-      for (const std::unique_ptr<WorkerState> &state : worker_states) {
-        workers.emplace_back(&Impl::WorkerLoop, this, std::ref(*state));
-      }
-    }
-    catch (...) {
-      StopWorkers();
-      throw;
-    }
-  }
-
-  void StopWorkers()
-  {
-    if (workers.empty()) {
-      worker_states.clear();
-      return;
-    }
-
-    stopping.store(true, std::memory_order_release);
-    for (const std::unique_ptr<WorkerState> &state : worker_states) {
-      state->requested_epoch.fetch_add(1, std::memory_order_release);
-      state->requested_epoch.notify_one();
-    }
-    for (std::thread &worker : workers) {
-      if (worker.joinable()) {
-        worker.join();
-      }
-    }
-    workers.clear();
-    worker_states.clear();
-  }
-
-  void WaitForCompletion(WorkerState &state, uint64_t epoch) const
-  {
-    while (state.completed_epoch.load(std::memory_order_acquire) < epoch) {
-    }
-  }
-
-  InitArgsPtr init_args;
-  size_t thread_num;
-  SubgraphPartitionOptions partition_options;
-  SubgraphPartitionResult partition_result;
-  std::vector<RuntimeGraph> runtime_graphs;
-  std::vector<std::unique_ptr<WorkerState>> worker_states;
-  std::vector<std::thread> workers;
-  std::atomic<bool> stopping{false};
-  uint64_t execute_epoch = 0;
-  size_t field_count = 0;
-  size_t factor_count = 0;
-  bool built = false;
-};
-
-SubgraphExecutor::SubgraphExecutor(InitArgsPtr init_args, size_t thread_num) :
-    SubgraphExecutor(std::move(init_args), thread_num,
-                     SubgraphPartitionOptions{
-                         .partition_count = thread_num,
-                     })
-{
-}
-
-SubgraphExecutor::SubgraphExecutor(InitArgsPtr init_args, size_t thread_num,
-                                   SubgraphPartitionOptions partition_options) :
-    Executor(init_args),
-    impl_(std::make_unique<Impl>(std::move(init_args), thread_num,
-                                 partition_options))
-{
-}
-
-SubgraphExecutor::~SubgraphExecutor() = default;
-
-void SubgraphExecutor::Build(std::shared_ptr<const FactorGraph> graph)
-{
-  if (graph == nullptr || graph->GetFactorCount() == 0) {
-    throw std::invalid_argument(
-        "SubgraphExecutor requires at least one factor");
-  }
-  impl_->built = false;
-  impl_->StopWorkers();
-  impl_->partition_options.partition_count =
-      std::min({impl_->partition_options.partition_count, impl_->thread_num,
-                graph->GetFactorCount()});
-  impl_->partition_result =
-      OptimizeSubgraphPartition(*graph, impl_->partition_options);
-  const FactorPartitions &partitions = impl_->partition_result.partitions;
-
-  impl_->runtime_graphs.clear();
-  impl_->runtime_graphs.reserve(partitions.size());
-  for (const std::vector<size_t> &partition : partitions) {
-    impl_->runtime_graphs.push_back(
-        BuildRuntimeGraph(*graph, partition, impl_->init_args));
-  }
-  impl_->field_count = graph->GetFields().size();
-  impl_->factor_count = graph->GetFactorCount();
-  impl_->StartWorkers();
-  impl_->built = true;
-}
-
-void SubgraphExecutor::SetInput(const InputColumns &columns)
-{
-  assert(impl_->built);
-  if (columns.size() != impl_->field_count) {
-    throw std::invalid_argument(
-        "input column count does not match FactorGraph");
-  }
-  for (RuntimeGraph &graph : impl_->runtime_graphs) {
-    SetRuntimeInput(graph, columns);
-  }
-}
-
-void SubgraphExecutor::SetOutput(const OutputColumns &columns)
-{
-  assert(impl_->built);
-  if (columns.size() != impl_->factor_count) {
-    throw std::invalid_argument(
-        "output column count does not match FactorGraph");
-  }
-  for (RuntimeGraph &graph : impl_->runtime_graphs) {
-    BindRuntimeOutputs(graph, columns);
-  }
-}
-
-void SubgraphExecutor::Execute()
-{
-  assert(impl_->built);
-  const uint64_t epoch = ++impl_->execute_epoch;
-  for (const std::unique_ptr<Impl::WorkerState> &state : impl_->worker_states) {
-    state->requested_epoch.store(epoch, std::memory_order_release);
-    state->requested_epoch.notify_one();
-  }
-  for (const std::unique_ptr<Impl::WorkerState> &state : impl_->worker_states) {
-    impl_->WaitForCompletion(*state, epoch);
-  }
-}
-
-void SubgraphExecutor::OnDayBegin()
-{
-  assert(impl_->built);
-  for (RuntimeGraph &graph : impl_->runtime_graphs) {
-    OnRuntimeDayBegin(graph);
-  }
-}
-
-void SubgraphExecutor::OnDayEnd()
-{
-  assert(impl_->built);
-  for (RuntimeGraph &graph : impl_->runtime_graphs) {
-    OnRuntimeDayEnd(graph);
-  }
-}
-
-void SubgraphExecutor::SaveCheckpointToArchive(
-    cereal::BinaryOutputArchive &archive) const
-{
-  for (const RuntimeGraph &graph : impl_->runtime_graphs) {
-    SaveRuntimeGraph(graph, archive);
-  }
-}
-
-void SubgraphExecutor::LoadCheckpointFromArchive(
-    cereal::BinaryInputArchive &archive)
-{
-  for (RuntimeGraph &graph : impl_->runtime_graphs) {
-    LoadRuntimeGraph(graph, archive);
-  }
-}
-
-void SubgraphExecutor::ExpandStockNumber(size_t stock_num)
-{
-  impl_->init_args->stock_num = stock_num;
-  for (RuntimeGraph &graph : impl_->runtime_graphs) {
-    ExpandRuntimeGraph(graph, stock_num);
-  }
-}
-
-size_t SubgraphExecutor::GetThreadNum() const { return impl_->thread_num; }
-
-SubgraphPartitionResult SubgraphExecutor::GetPartitionResult() const
-{
-  return impl_->partition_result;
-}
-
-std::unique_ptr<Executor> CreateExecutor(
-    std::shared_ptr<const FactorGraph> graph, const ExecutorConfig &config)
+std::unique_ptr<Executor> CreateExecutor(FactorGraphPtr graph,
+                                         const ExecutorConfig &config)
 {
   return Executor::Create(std::move(graph), config);
 }

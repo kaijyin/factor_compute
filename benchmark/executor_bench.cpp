@@ -22,6 +22,7 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using factor_compute::Executor;
 using factor_compute::FactorGraph;
+using factor_compute::FactorGraphPtr;
 using factor_compute::InitArgs;
 using factor_compute::InputColumns;
 using factor_compute::OutputColumns;
@@ -93,7 +94,7 @@ struct Config {
 
 struct GraphCase {
   std::string name;
-  std::shared_ptr<const FactorGraph> graph;
+  FactorGraphPtr graph;
   size_t node_count;
   size_t factor_count;
 };
@@ -249,9 +250,10 @@ std::string ExecutorName(ExecutorKind kind)
   throw std::invalid_argument("unknown executor kind");
 }
 
-std::unique_ptr<Executor> MakeExecutor(
-    ExecutorKind kind, const std::shared_ptr<const FactorGraph> &graph,
-    const InitArgs &init_args, size_t thread_count)
+std::unique_ptr<Executor> MakeExecutor(ExecutorKind kind,
+                                       const FactorGraphPtr &graph,
+                                       const InitArgs &init_args,
+                                       size_t thread_count)
 {
   factor_compute::ExecutorConfig config{
       .init_args = init_args,
