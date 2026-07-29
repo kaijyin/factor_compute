@@ -75,6 +75,20 @@ struct Config {
           .stock_count = 500,
           .factor_count = 1000,
       },
+      {
+          .name = "branched_single_stock",
+          .graph_shape = GraphShape::kBranchedFactor,
+          .thread_count = 2,
+          .stock_count = 1,
+          .factor_count = 1,
+      },
+      {
+          .name = "independent_many_factors_single_stock",
+          .graph_shape = GraphShape::kIndependentFactors,
+          .thread_count = 2,
+          .stock_count = 1,
+          .factor_count = 10000,
+      },
   };
 };
 
@@ -113,14 +127,29 @@ size_t ParsePositiveSize(const std::string &value, const std::string &name) {
 }
 
 Config ParseConfig(int argc, char **argv) {
-  if (argc != 1 && argc != 7) {
+  if (argc != 1 && argc != 3 && argc != 7) {
     throw std::invalid_argument(
-        "usage: executor_bench [iterations samples warmup threads "
-        "stock_count factor_count]");
+        "usage: executor_bench [--case case_name | iterations samples warmup "
+        "threads stock_count factor_count]");
   }
 
   Config config;
-  if (argc == 7) {
+  if (argc == 3) {
+    if (std::string(argv[1]) != "--case") {
+      throw std::invalid_argument(
+          "two-argument mode requires --case case_name");
+    }
+    const std::string case_name = argv[2];
+    const auto selected_case =
+        std::find_if(config.cases.begin(), config.cases.end(),
+                     [&case_name](const BenchmarkCase &benchmark_case) {
+                       return benchmark_case.name == case_name;
+                     });
+    if (selected_case == config.cases.end()) {
+      throw std::invalid_argument("unknown benchmark case: " + case_name);
+    }
+    config.cases = {*selected_case};
+  } else if (argc == 7) {
     config.iterations = ParsePositiveSize(argv[1], "iterations");
     config.samples = ParsePositiveSize(argv[2], "samples");
     config.warmup_iterations = ParsePositiveSize(argv[3], "warmup");

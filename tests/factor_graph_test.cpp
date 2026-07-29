@@ -106,6 +106,35 @@ TEST(FactorGraphTest, SubgraphsPreserveFactorOrderAndStatefulResults) {
   }
 }
 
+TEST(FactorGraphTest, SubgraphWorkersSupportRepeatedBuildAndExecute) {
+  FactorGraph graph(
+      InitArgs(1, 2),
+      SubgraphPartitionOptions{
+          .partition_count = 2,
+          .solver_time_limit_seconds = 0.0,
+      });
+  std::array<double, 1> input = {3.0};
+  std::vector<std::vector<double>> outputs(4, std::vector<double>(1, 0.0));
+
+  for (size_t build = 0; build < 2; ++build) {
+    graph.Build({"value"}, {"value + 1", "value + 2", "value + 3",
+                            "value + 4"});
+    graph.SetInput(FactorGraphInput({std::span<const double>(input)}));
+    graph.SetOutput(FactorGraphOutput(
+        {std::span<double>(outputs[0]), std::span<double>(outputs[1]),
+         std::span<double>(outputs[2]), std::span<double>(outputs[3])}));
+
+    for (size_t execute = 0; execute < 100; ++execute) {
+      graph.Execute();
+    }
+    for (size_t factor = 0; factor < outputs.size(); ++factor) {
+      EXPECT_DOUBLE_EQ(outputs[factor][0],
+                       input[0] + static_cast<double>(factor + 1));
+    }
+    input[0] += 1.0;
+  }
+}
+
 TEST(FactorGraphTest, SupportsNicknamesDependingOnNicknames) {
   FactorGraph graph(InitArgs(2));
   graph.Build({"amount", "volume"}, {"scaled"},

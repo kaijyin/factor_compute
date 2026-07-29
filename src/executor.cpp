@@ -9,9 +9,11 @@
 #include <atomic>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -20,19 +22,59 @@
 namespace factor_compute {
 namespace {
 
+struct RuntimeInputBinding {
+  size_t column_index;
+  DagNodeId node_id;
+};
+
 struct RuntimeGraph {
   std::vector<OperatorPtr> runtime_nodes;
   std::vector<OperatorType> node_types;
   std::vector<Buffer> output_buffers;
   std::vector<ConstColumn> results;
   std::vector<Column> bound_outputs;
+  std::vector<OpInput> node_inputs;
+  std::vector<OpOutput> node_outputs;
   std::vector<OperatorPtr> execution_nodes;
   std::vector<DagNodeId> execution_node_ids;
-  std::vector<std::vector<DagNodeId>> dependencies;
+  std::vector<std::vector<DagNodeId>> input_dependencies;
+  std::vector<std::vector<DagNodeId>> output_dependents;
   std::vector<DagNodeId> root_ids;
-  std::vector<DagNodeId> input_node_ids;
+  std::vector<RuntimeInputBinding> input_bindings;
   std::vector<size_t> factor_indices;
+  size_t input_column_count = 0;
 };
+
+void BindRuntimeNodeInput(RuntimeGraph &graph, DagNodeId node_id) {
+  std::vector<ConstColumn> input_columns;
+  input_columns.reserve(graph.input_dependencies[node_id].size());
+  for (const DagNodeId dependency : graph.input_dependencies[node_id]) {
+    input_columns.push_back(graph.results[dependency]);
+  }
+  graph.node_inputs[node_id].Set(input_columns);
+}
+
+void BindRuntimeNodeOutput(RuntimeGraph &graph, DagNodeId node_id) {
+  Column output = graph.bound_outputs[node_id];
+  if (output.empty()) {
+    output = graph.output_buffers[node_id].Get();
+  }
+  graph.node_outputs[node_id].Set(output);
+}
+
+void BindRuntimeNode(RuntimeGraph &graph, DagNodeId node_id) {
+  BindRuntimeNodeInput(graph, node_id);
+  BindRuntimeNodeOutput(graph, node_id);
+}
+
+void BindRuntimeDependents(RuntimeGraph &graph, DagNodeId node_id) {
+  for (const DagNodeId dependent : graph.output_dependents[node_id]) {
+    if (graph.runtime_nodes[dependent] == nullptr) {
+      continue;
+    }
+    BindRuntimeNodeInput(graph, dependent);
+  }
+}
 
 RuntimeGraph BuildRuntimeGraph(const DagGraph &graph,
                                const std::vector<size_t> &factor_indices,
@@ -46,6 +88,8 @@ RuntimeGraph BuildRuntimeGraph(const DagGraph &graph,
   runtime_graph.output_buffers.resize(nodes.size());
   runtime_graph.results.resize(nodes.size());
   runtime_graph.bound_outputs.resize(nodes.size());
+  runtime_graph.node_inputs.resize(nodes.size());
+  runtime_graph.node_outputs.resize(nodes.size());
   runtime_graph.node_types.reserve(nodes.size());
   for (const DagNode &node : nodes) {
     runtime_graph.node_types.push_back(node.operator_type);
@@ -126,22 +170,34 @@ RuntimeGraph BuildRuntimeGraph(const DagGraph &graph,
     input_node_ids.emplace(*field, node_id);
   }
 
-  runtime_graph.input_node_ids.reserve(graph.GetFields().size());
-  for (const std::string &field : graph.GetFields()) {
+  runtime_graph.input_column_count = graph.GetFields().size();
+  runtime_graph.input_bindings.reserve(input_node_ids.size());
+  for (size_t column_index = 0; column_index < graph.GetFields().size();
+       ++column_index) {
+    const std::string &field = graph.GetFields()[column_index];
     const auto input = input_node_ids.find(field);
-    runtime_graph.input_node_ids.push_back(
-        input == input_node_ids.end() ? kInvalidDagNodeId : input->second);
+    if (input != input_node_ids.end()) {
+      runtime_graph.input_bindings.push_back({
+          .column_index = column_index,
+          .node_id = input->second,
+      });
+    }
   }
   runtime_graph.runtime_nodes = std::move(runtime_nodes);
-  runtime_graph.dependencies.resize(nodes.size());
+  runtime_graph.input_dependencies.resize(nodes.size());
+  runtime_graph.output_dependents.resize(nodes.size());
   for (DagNodeId node_id = 0; node_id < nodes.size(); ++node_id) {
-    runtime_graph.dependencies[node_id] = nodes[node_id].dependencies;
+    runtime_graph.input_dependencies[node_id] = nodes[node_id].dependencies;
+    for (const DagNodeId dependency : nodes[node_id].dependencies) {
+      runtime_graph.output_dependents[dependency].push_back(node_id);
+    }
   }
   runtime_graph.execution_nodes.reserve(
       runtime_graph.execution_node_ids.size());
   for (const DagNodeId node_id : runtime_graph.execution_node_ids) {
     runtime_graph.execution_nodes.push_back(
         runtime_graph.runtime_nodes[node_id]);
+    BindRuntimeNode(runtime_graph, node_id);
   }
   return runtime_graph;
 }
@@ -156,15 +212,12 @@ RuntimeGraph BuildRuntimeGraph(const DagGraph &graph,
 }
 
 void SetRuntimeInput(RuntimeGraph &graph, const InputColumns &columns) {
-  if (columns.size() != graph.input_node_ids.size()) {
+  if (columns.size() != graph.input_column_count) {
     throw std::invalid_argument("input column count does not match DagGraph");
   }
-  for (size_t field = 0; field < columns.size(); ++field) {
-    const DagNodeId node_id = graph.input_node_ids[field];
-    if (node_id == kInvalidDagNodeId) {
-      continue;
-    }
-    graph.results[node_id] = columns[field];
+  for (const RuntimeInputBinding &binding : graph.input_bindings) {
+    graph.results[binding.node_id] = columns[binding.column_index];
+    BindRuntimeDependents(graph, binding.node_id);
   }
 }
 
@@ -176,25 +229,15 @@ void BindRuntimeOutputs(RuntimeGraph &graph, const OutputColumns &columns) {
     const Column output = columns.at(factor_index);
     graph.bound_outputs[root_id] = output;
     graph.results[root_id] = output;
+    BindRuntimeNodeOutput(graph, root_id);
+    BindRuntimeDependents(graph, root_id);
   }
 }
 
 void ExecuteRuntimeNode(RuntimeGraph &graph, size_t execution_index) {
   const DagNodeId node_id = graph.execution_node_ids[execution_index];
-  std::vector<ConstColumn> input_columns;
-  input_columns.reserve(graph.dependencies[node_id].size());
-  for (const DagNodeId dependency : graph.dependencies[node_id]) {
-    input_columns.push_back(graph.results[dependency]);
-  }
-  OpInput input;
-  input.Set(input_columns);
-  OpOutput output;
-  Column output_column = graph.bound_outputs[node_id];
-  if (output_column.empty()) {
-    output_column = graph.output_buffers[node_id].Get();
-  }
-  output.Set(output_column);
-  graph.execution_nodes[execution_index]->Update(input, output);
+  graph.execution_nodes[execution_index]->Update(graph.node_inputs[node_id],
+                                                 graph.node_outputs[node_id]);
 }
 
 void OnRuntimeDayBegin(RuntimeGraph &graph) {
@@ -242,6 +285,9 @@ void ExpandRuntimeGraph(RuntimeGraph &graph, size_t stock_num) {
       output = graph.output_buffers[node_id].Get();
     }
     graph.results[node_id] = output;
+  }
+  for (const DagNodeId node_id : graph.execution_node_ids) {
+    BindRuntimeNode(graph, node_id);
   }
 }
 
@@ -352,7 +398,7 @@ void ParallelExecutor::Build(std::shared_ptr<const DagGraph> graph) {
         impl_->runtime_graph.execution_node_ids[parent_index];
     std::unordered_set<size_t> unique_dependencies;
     for (const DagNodeId dependency :
-         impl_->runtime_graph.dependencies[parent_id]) {
+         impl_->runtime_graph.input_dependencies[parent_id]) {
       const auto child_index = node_indices.find(dependency);
       if (child_index == node_indices.end() ||
           !unique_dependencies.insert(child_index->second).second) {
@@ -447,14 +493,107 @@ class SubgraphExecutor::Impl {
 public:
   Impl(InitArgsPtr init_args, size_t thread_num,
        SubgraphPartitionOptions partition_options)
-      : init_args(std::move(init_args)), thread_pool(thread_num),
+      : init_args(std::move(init_args)), thread_num(thread_num),
         partition_options(partition_options) {}
 
+  ~Impl() { StopWorkers(); }
+
+  struct alignas(64) WorkerState {
+    RuntimeGraph *graph = nullptr;
+    std::atomic<uint64_t> requested_epoch{0};
+    std::atomic<uint64_t> completed_epoch{0};
+  };
+
+  uint64_t WaitForRequest(WorkerState &state,
+                          uint64_t observed_epoch) const {
+    uint64_t requested_epoch =
+        state.requested_epoch.load(std::memory_order_acquire);
+    while (requested_epoch == observed_epoch &&
+           !stopping.load(std::memory_order_acquire)) {
+      state.requested_epoch.wait(observed_epoch, std::memory_order_acquire);
+      requested_epoch =
+          state.requested_epoch.load(std::memory_order_acquire);
+    }
+    return requested_epoch;
+  }
+
+  void WorkerLoop(WorkerState &state) {
+    uint64_t observed_epoch = 0;
+    while (true) {
+      const uint64_t requested_epoch =
+          WaitForRequest(state, observed_epoch);
+      if (stopping.load(std::memory_order_acquire)) {
+        return;
+      }
+
+      RuntimeGraph &graph = *state.graph;
+      for (size_t index = 0; index < graph.execution_nodes.size(); ++index) {
+        ExecuteRuntimeNode(graph, index);
+      }
+
+      state.completed_epoch.store(requested_epoch,
+                                  std::memory_order_release);
+      observed_epoch = requested_epoch;
+    }
+  }
+
+  void StartWorkers() {
+    execute_epoch = 0;
+    stopping.store(false, std::memory_order_release);
+    worker_states.clear();
+    worker_states.reserve(runtime_graphs.size());
+    for (RuntimeGraph &graph : runtime_graphs) {
+      auto state = std::make_unique<WorkerState>();
+      state->graph = &graph;
+      worker_states.push_back(std::move(state));
+    }
+
+    workers.clear();
+    workers.reserve(worker_states.size());
+    try {
+      for (const std::unique_ptr<WorkerState> &state : worker_states) {
+        workers.emplace_back(&Impl::WorkerLoop, this, std::ref(*state));
+      }
+    } catch (...) {
+      StopWorkers();
+      throw;
+    }
+  }
+
+  void StopWorkers() {
+    if (workers.empty()) {
+      worker_states.clear();
+      return;
+    }
+
+    stopping.store(true, std::memory_order_release);
+    for (const std::unique_ptr<WorkerState> &state : worker_states) {
+      state->requested_epoch.fetch_add(1, std::memory_order_release);
+      state->requested_epoch.notify_one();
+    }
+    for (std::thread &worker : workers) {
+      if (worker.joinable()) {
+        worker.join();
+      }
+    }
+    workers.clear();
+    worker_states.clear();
+  }
+
+  void WaitForCompletion(WorkerState &state, uint64_t epoch) const {
+    while (state.completed_epoch.load(std::memory_order_acquire) < epoch) {
+    }
+  }
+
   InitArgsPtr init_args;
-  ThreadPool thread_pool;
+  size_t thread_num;
   SubgraphPartitionOptions partition_options;
   SubgraphPartitionResult partition_result;
   std::vector<RuntimeGraph> runtime_graphs;
+  std::vector<std::unique_ptr<WorkerState>> worker_states;
+  std::vector<std::thread> workers;
+  std::atomic<bool> stopping{false};
+  uint64_t execute_epoch = 0;
   size_t field_count = 0;
   size_t factor_count = 0;
   bool built = false;
@@ -478,9 +617,11 @@ void SubgraphExecutor::Build(std::shared_ptr<const DagGraph> graph) {
     throw std::invalid_argument(
         "SubgraphExecutor requires at least one factor");
   }
+  impl_->built = false;
+  impl_->StopWorkers();
   impl_->partition_options.partition_count =
       std::min({impl_->partition_options.partition_count,
-                impl_->thread_pool.GetThreadNum(), graph->GetFactorCount()});
+                impl_->thread_num, graph->GetFactorCount()});
   impl_->partition_result =
       OptimizeSubgraphPartition(*graph, impl_->partition_options);
   const FactorPartitions &partitions = impl_->partition_result.partitions;
@@ -493,6 +634,7 @@ void SubgraphExecutor::Build(std::shared_ptr<const DagGraph> graph) {
   }
   impl_->field_count = graph->GetFields().size();
   impl_->factor_count = graph->GetFactorCount();
+  impl_->StartWorkers();
   impl_->built = true;
 }
 
@@ -518,14 +660,16 @@ void SubgraphExecutor::SetOutput(const OutputColumns &columns) {
 
 void SubgraphExecutor::Execute() {
   assert(impl_->built);
-  for (RuntimeGraph &graph : impl_->runtime_graphs) {
-    impl_->thread_pool.SubmitVoid([&graph]() {
-      for (size_t index = 0; index < graph.execution_nodes.size(); ++index) {
-        ExecuteRuntimeNode(graph, index);
-      }
-    });
+  const uint64_t epoch = ++impl_->execute_epoch;
+  for (const std::unique_ptr<Impl::WorkerState> &state :
+       impl_->worker_states) {
+    state->requested_epoch.store(epoch, std::memory_order_release);
+    state->requested_epoch.notify_one();
   }
-  impl_->thread_pool.WaitAll();
+  for (const std::unique_ptr<Impl::WorkerState> &state :
+       impl_->worker_states) {
+    impl_->WaitForCompletion(*state, epoch);
+  }
 }
 
 void SubgraphExecutor::OnDayBegin() {
@@ -563,7 +707,7 @@ void SubgraphExecutor::ExpandStockNumber(size_t stock_num) {
 }
 
 size_t SubgraphExecutor::GetThreadNum() const {
-  return impl_->thread_pool.GetThreadNum();
+  return impl_->thread_num;
 }
 
 SubgraphPartitionResult SubgraphExecutor::GetPartitionResult() const {
