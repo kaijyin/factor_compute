@@ -164,16 +164,16 @@ if(BUILD_PYTHON_BINDINGS)
     message(STATUS "Python modules will be installed to: ${PYTHON_SITE_PACKAGES}")
 
     # 尝试静态链接更多库（但不包括 glibc）
-    pybind11_add_module(factor_tree_py factor_tree_py/pybind_wrapper.cpp)
-    target_link_libraries(factor_tree_py PRIVATE FactorTree )
+    pybind11_add_module(factor_compute factor_compute/pybind_wrapper.cpp)
+    target_link_libraries(factor_compute PRIVATE FactorTree)
 
     # 安装Python模块到指定目录
-    install(TARGETS factor_tree_py
+    install(TARGETS factor_compute
         LIBRARY DESTINATION "${PYTHON_SITE_PACKAGES}"
         COMPONENT python)
 
     # 安装类型存根文件
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/factor_tree_py/factor_tree_py.pyi"
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/factor_compute/factor_compute.pyi"
         DESTINATION "${PYTHON_SITE_PACKAGES}"
         COMPONENT python)
 else()

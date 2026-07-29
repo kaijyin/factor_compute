@@ -15,7 +15,6 @@
 #include <utility>
 #include <vector>
 
-#include "executor_internal.h"
 #include "operators/op_factory.h"
 #include "utils/buffer.h"
 #include "utils/factor_utils.h"
@@ -151,8 +150,7 @@ RuntimeGraph BuildRuntimeGraph(const FactorGraph &graph,
       return;
     }
     visited[node_id] = true;
-    for (const FactorNodeId dependency :
-         nodes[node_id].input_dependencies) {
+    for (const FactorNodeId dependency : nodes[node_id].input_dependencies) {
       collect_execution_nodes(dependency);
     }
     if (nodes[node_id].is_executable) {
@@ -205,8 +203,7 @@ RuntimeGraph BuildRuntimeGraph(const FactorGraph &graph,
   for (FactorNodeId node_id = 0; node_id < nodes.size(); ++node_id) {
     runtime_graph.input_dependencies[node_id] =
         nodes[node_id].input_dependencies;
-    for (const FactorNodeId dependency :
-         nodes[node_id].input_dependencies) {
+    for (const FactorNodeId dependency : nodes[node_id].input_dependencies) {
       runtime_graph.output_dependents[dependency].push_back(node_id);
     }
   }
@@ -334,6 +331,85 @@ void ExpandRuntimeGraph(RuntimeGraph &graph, size_t stock_num)
 }
 
 }  // namespace
+
+class SequentialExecutor final : public Executor {
+public:
+  SequentialExecutor();
+  explicit SequentialExecutor(InitArgsPtr init_args);
+  ~SequentialExecutor() override;
+
+  void SetInput(const InputColumns &columns) override;
+  void SetOutput(const OutputColumns &columns) override;
+  void Execute() override;
+  void OnDayBegin() override;
+  void OnDayEnd() override;
+  void ExpandStockNumber(size_t stock_num) override;
+
+private:
+  void Build(std::shared_ptr<const FactorGraph> graph) override;
+  void SaveCheckpointToArchive(
+      cereal::BinaryOutputArchive &archive) const override;
+  void LoadCheckpointFromArchive(cereal::BinaryInputArchive &archive) override;
+
+  class Impl;
+  std::unique_ptr<Impl> impl_;
+};
+
+class ParallelExecutor final : public Executor {
+public:
+  explicit ParallelExecutor(size_t thread_num);
+  ParallelExecutor(InitArgsPtr init_args, size_t thread_num);
+  ~ParallelExecutor() override;
+
+  ParallelExecutor(const ParallelExecutor &) = delete;
+  ParallelExecutor &operator=(const ParallelExecutor &) = delete;
+
+  void SetInput(const InputColumns &columns) override;
+  void SetOutput(const OutputColumns &columns) override;
+  void Execute() override;
+  void OnDayBegin() override;
+  void OnDayEnd() override;
+  void ExpandStockNumber(size_t stock_num) override;
+  size_t GetThreadNum() const;
+
+private:
+  void Build(std::shared_ptr<const FactorGraph> graph) override;
+  void SaveCheckpointToArchive(
+      cereal::BinaryOutputArchive &archive) const override;
+  void LoadCheckpointFromArchive(cereal::BinaryInputArchive &archive) override;
+
+  class Impl;
+  std::unique_ptr<Impl> impl_;
+};
+
+class SubgraphExecutor final : public Executor {
+public:
+  SubgraphExecutor(InitArgsPtr init_args, size_t thread_num);
+  SubgraphExecutor(InitArgsPtr init_args, size_t thread_num,
+                   SubgraphPartitionOptions partition_options);
+  ~SubgraphExecutor() override;
+
+  SubgraphExecutor(const SubgraphExecutor &) = delete;
+  SubgraphExecutor &operator=(const SubgraphExecutor &) = delete;
+
+  void SetInput(const InputColumns &columns) override;
+  void SetOutput(const OutputColumns &columns) override;
+  void Execute() override;
+  void OnDayBegin() override;
+  void OnDayEnd() override;
+  void ExpandStockNumber(size_t stock_num) override;
+  size_t GetThreadNum() const;
+  SubgraphPartitionResult GetPartitionResult() const;
+
+private:
+  void Build(std::shared_ptr<const FactorGraph> graph) override;
+  void SaveCheckpointToArchive(
+      cereal::BinaryOutputArchive &archive) const override;
+  void LoadCheckpointFromArchive(cereal::BinaryInputArchive &archive) override;
+
+  class Impl;
+  std::unique_ptr<Impl> impl_;
+};
 
 Executor::Executor(InitArgsPtr init_args) : init_args_(std::move(init_args))
 {

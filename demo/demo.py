@@ -1,6 +1,6 @@
 import numpy as np
 
-import factor_tree_py as factor_compute
+import factor_compute
 
 
 args = factor_compute.InitArgs(5, 1)

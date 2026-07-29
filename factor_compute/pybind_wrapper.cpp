@@ -51,7 +51,7 @@ OutputColumns MakeOutputColumns(const std::vector<OutputArray> &arrays)
 
 }  // namespace
 
-PYBIND11_MODULE(factor_tree_py, module)
+PYBIND11_MODULE(factor_compute, module)
 {
   module.doc() = "Python bindings for factor graph executors";
 

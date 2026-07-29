@@ -92,8 +92,8 @@ echo -e "  C++库安装位置:"
 echo -e "    • 库文件: ${GREEN}${INSTALL_PREFIX}/lib/libFactorTree.a${NC}"
 echo -e "    • 头文件: ${GREEN}${INSTALL_PREFIX}/include/factor_tree/${NC}"
 echo -e "  Python模块安装位置:"
-echo -e "    • 模块文件: ${GREEN}${PYTHON_SITE_PACKAGES}/factor_tree_py.*.so${NC}"
-echo -e "    • 类型提示: ${GREEN}${PYTHON_SITE_PACKAGES}/factor_tree_py.pyi${NC}"
+echo -e "    • 模块文件: ${GREEN}${PYTHON_SITE_PACKAGES}/factor_compute.*.so${NC}"
+echo -e "    • 类型提示: ${GREEN}${PYTHON_SITE_PACKAGES}/factor_compute.pyi${NC}"
 echo
 
 # 设置构建目录
@@ -156,9 +156,13 @@ echo -e "${YELLOW}使用Python解释器: ${CURRENT_PYTHON_PATH}${NC}"
 # 在 install.sh 中的安装部分之前添加
 echo -e "${YELLOW}删除旧的Python模块...${NC}"
 if [ "$NEED_SUDO" = true ]; then
+    sudo rm -f "${PYTHON_SITE_PACKAGES}/factor_compute*.so"
+    sudo rm -f "${PYTHON_SITE_PACKAGES}/factor_compute.pyi"
     sudo rm -f "${PYTHON_SITE_PACKAGES}/factor_tree_py*.so"
     sudo rm -f "${PYTHON_SITE_PACKAGES}/factor_tree_py.pyi"
 else
+    rm -f "${PYTHON_SITE_PACKAGES}/factor_compute*.so"
+    rm -f "${PYTHON_SITE_PACKAGES}/factor_compute.pyi"
     rm -f "${PYTHON_SITE_PACKAGES}/factor_tree_py*.so"
     rm -f "${PYTHON_SITE_PACKAGES}/factor_tree_py.pyi"
 fi
@@ -216,7 +220,7 @@ echo
 # 显示使用说明
 echo -e "${YELLOW}使用说明:${NC}"
 echo "在 Python 中导入模块:"
-echo -e "${GREEN}import factor_tree_py as ft${NC}"
+echo -e "${GREEN}import factor_compute as ft${NC}"
 echo
 
 # 如果不是系统安装，添加环境变量设置说明

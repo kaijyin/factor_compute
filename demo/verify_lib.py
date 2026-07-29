@@ -1,4 +1,4 @@
-import factor_tree_py as ft
+import factor_compute as ft
 import inspect
 import os
 import time
@@ -6,7 +6,7 @@ from datetime import datetime
 
 
 def print_module_info():
-    """打印 factor_tree_py 模块的地址和信息"""
+    """打印 factor_compute 模块的地址和信息"""
     print("Factor Tree Python 模块信息")
     print("=" * 50)
 

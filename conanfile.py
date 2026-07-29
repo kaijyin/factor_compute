@@ -27,7 +27,7 @@ class FactorComputeConan(ConanFile):
     exports_sources = (
         "CMakeLists.txt",
         "benchmark/**",
-        "factor_tree_py/**",
+        "factor_compute/**",
         "include/**",
         "src/**",
         "tests/**",
