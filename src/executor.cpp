@@ -151,7 +151,8 @@ RuntimeGraph BuildRuntimeGraph(const FactorGraph &graph,
       return;
     }
     visited[node_id] = true;
-    for (const FactorNodeId dependency : nodes[node_id].dependencies) {
+    for (const FactorNodeId dependency :
+         nodes[node_id].input_dependencies) {
       collect_execution_nodes(dependency);
     }
     if (nodes[node_id].is_executable) {
@@ -202,8 +203,10 @@ RuntimeGraph BuildRuntimeGraph(const FactorGraph &graph,
   runtime_graph.input_dependencies.resize(nodes.size());
   runtime_graph.output_dependents.resize(nodes.size());
   for (FactorNodeId node_id = 0; node_id < nodes.size(); ++node_id) {
-    runtime_graph.input_dependencies[node_id] = nodes[node_id].dependencies;
-    for (const FactorNodeId dependency : nodes[node_id].dependencies) {
+    runtime_graph.input_dependencies[node_id] =
+        nodes[node_id].input_dependencies;
+    for (const FactorNodeId dependency :
+         nodes[node_id].input_dependencies) {
       runtime_graph.output_dependents[dependency].push_back(node_id);
     }
   }

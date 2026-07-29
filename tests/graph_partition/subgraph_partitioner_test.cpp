@@ -36,7 +36,7 @@ FactorGraph MakeGraph(
   for (size_t factor = 0; factor < factor_inputs.size(); ++factor) {
     factor_roots.push_back(nodes.size());
     nodes.push_back(FactorNode{
-        .dependencies = factor_inputs[factor],
+        .input_dependencies = factor_inputs[factor],
         .estimated_cost = 0,
         .is_executable = false,
     });
@@ -48,12 +48,12 @@ FactorGraph MakeSharedNodeGraph()
 {
   std::vector<FactorNode> nodes = {
       FactorNode{
-          .dependencies = {},
+          .input_dependencies = {},
           .estimated_cost = 10,
           .is_executable = true,
       },
       FactorNode{
-          .dependencies = {},
+          .input_dependencies = {},
           .estimated_cost = 10,
           .is_executable = true,
       },
@@ -86,8 +86,8 @@ PartitionObjective Evaluate(const FactorGraph &graph,
       if (node.is_executable) {
         load += node.estimated_cost;
       }
-      pending.insert(pending.end(), node.dependencies.begin(),
-                     node.dependencies.end());
+      pending.insert(pending.end(), node.input_dependencies.begin(),
+                     node.input_dependencies.end());
     }
     objective.max_load = std::max(objective.max_load, load);
     objective.total_load += load;
@@ -145,14 +145,14 @@ FactorGraph MakeRandomGraph(uint32_t seed, size_t node_count,
   std::vector<FactorNode> nodes;
   nodes.reserve(node_count + factor_count);
   for (FactorNodeId node = 0; node < node_count; ++node) {
-    std::vector<FactorNodeId> dependencies;
+    std::vector<FactorNodeId> input_dependencies;
     for (FactorNodeId candidate = 0; candidate < node; ++candidate) {
       if (dependency_distribution(generator)) {
-        dependencies.push_back(candidate);
+        input_dependencies.push_back(candidate);
       }
     }
     nodes.push_back(FactorNode{
-        .dependencies = std::move(dependencies),
+        .input_dependencies = std::move(input_dependencies),
         .estimated_cost = cost_distribution(generator),
         .is_executable = true,
     });
@@ -186,7 +186,7 @@ TEST(SubgraphPartitionerTest, EqualPartitionIsDeterministic)
 TEST(SubgraphPartitionerTest, SingleFactorCapsPartitionCount)
 {
   const FactorGraph graph = MakeGraph({FactorNode{
-                                          .dependencies = {},
+                                          .input_dependencies = {},
                                           .estimated_cost = 7,
                                           .is_executable = true,
                                       }},
@@ -203,17 +203,17 @@ TEST(SubgraphPartitionerTest, MultiLevelDagCountsEachNodeOncePerPartition)
   const FactorGraph graph = MakeGraph(
       {
           FactorNode{
-              .dependencies = {},
+              .input_dependencies = {},
               .estimated_cost = 2,
               .is_executable = true,
           },
           FactorNode{
-              .dependencies = {0},
+              .input_dependencies = {0},
               .estimated_cost = 3,
               .is_executable = true,
           },
           FactorNode{
-              .dependencies = {0},
+              .input_dependencies = {0},
               .estimated_cost = 5,
               .is_executable = true,
           },
@@ -236,17 +236,17 @@ TEST(SubgraphPartitionerTest, IgnoresZeroCostAndNonExecutableNodes)
   const FactorGraph graph = MakeGraph(
       {
           FactorNode{
-              .dependencies = {},
+              .input_dependencies = {},
               .estimated_cost = 0,
               .is_executable = true,
           },
           FactorNode{
-              .dependencies = {},
+              .input_dependencies = {},
               .estimated_cost = 100,
               .is_executable = false,
           },
           FactorNode{
-              .dependencies = {0, 1},
+              .input_dependencies = {0, 1},
               .estimated_cost = 6,
               .is_executable = true,
           },
@@ -266,7 +266,7 @@ TEST(SubgraphPartitionerTest, RejectsInvalidInputs)
                std::invalid_argument);
 
   const FactorGraph negative_cost = MakeGraph({FactorNode{
-                                                  .dependencies = {},
+                                                  .input_dependencies = {},
                                                   .estimated_cost = -1,
                                                   .is_executable = true,
                                               }},
@@ -275,7 +275,7 @@ TEST(SubgraphPartitionerTest, RejectsInvalidInputs)
                std::invalid_argument);
 
   const FactorGraph bad_dependency = MakeGraph({FactorNode{
-                                                   .dependencies = {99},
+                                                   .input_dependencies = {99},
                                                    .estimated_cost = 1,
                                                    .is_executable = true,
                                                }},

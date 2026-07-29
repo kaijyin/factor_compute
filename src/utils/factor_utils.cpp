@@ -500,7 +500,7 @@ FactorGraph CompileFactorGraph(
     }
 
     std::vector<FactorArgument> arguments;
-    std::vector<FactorNodeId> dependencies;
+    std::vector<FactorNodeId> input_dependencies;
     std::string structural_key =
         std::to_string(static_cast<int>(operator_type)) + "(";
     for (const ArgType argument_type :
@@ -512,7 +512,7 @@ FactorGraph CompileFactorGraph(
       if (argument_type == ArgType::Operator) {
         auto [dependency, dependency_key] = parse(values, index);
         arguments.emplace_back(dependency);
-        dependencies.push_back(dependency);
+        input_dependencies.push_back(dependency);
         structural_key += "o" + dependency_key;
       } else if (argument_type == ArgType::Integer) {
         const int value = std::stoi(values[index++]);
@@ -546,7 +546,7 @@ FactorGraph CompileFactorGraph(
     nodes.push_back(FactorNode{
         .operator_type = operator_type,
         .arguments = std::move(arguments),
-        .dependencies = std::move(dependencies),
+        .input_dependencies = std::move(input_dependencies),
         .estimated_cost = is_executable ? 1 : 0,
         .is_executable = is_executable,
     });

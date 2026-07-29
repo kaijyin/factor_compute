@@ -46,7 +46,7 @@ FactorNodeUsage BuildFactorNodeUsage(const FactorGraph &graph)
     if (node.is_executable) {
       usage.global_load = CheckedAdd(usage.global_load, node.estimated_cost);
     }
-    for (const FactorNodeId dependency : node.dependencies) {
+    for (const FactorNodeId dependency : node.input_dependencies) {
       if (dependency >= nodes.size()) {
         throw std::invalid_argument(
             "FactorGraph dependency index is out of range");
@@ -74,8 +74,8 @@ FactorNodeUsage BuildFactorNodeUsage(const FactorGraph &graph)
         usage.factor_nodes[factor].push_back(node_id);
         usage.node_factors[node_id].push_back(factor);
       }
-      pending.insert(pending.end(), node.dependencies.begin(),
-                     node.dependencies.end());
+      pending.insert(pending.end(), node.input_dependencies.begin(),
+                     node.input_dependencies.end());
     }
   }
   return usage;

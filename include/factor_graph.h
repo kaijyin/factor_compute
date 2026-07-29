@@ -24,7 +24,7 @@ using FactorArgument = std::variant<FactorNodeId, int, double, std::string>;
 struct FactorNode {
   OperatorType operator_type = OperatorType::Constant;
   std::vector<FactorArgument> arguments;
-  std::vector<FactorNodeId> dependencies;
+  std::vector<FactorNodeId> input_dependencies;
   int64_t estimated_cost = 1;
   bool is_executable = true;
 };
