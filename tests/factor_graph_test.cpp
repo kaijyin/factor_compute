@@ -1,38 +1,120 @@
-#include "executor.h"
 #include "factor_graph.h"
 
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include <gtest/gtest.h>
+#include "executor.h"
 
 namespace factor_compute {
 namespace {
 
-TEST(FactorGraphTest, DefaultExecutorMatchesRuntimeMode) {
-  std::unique_ptr<Executor> live_executor = CreateDefaultExecutor(InitArgs(1));
+class FactorGraphInput {
+public:
+  explicit FactorGraphInput(InputColumns columns) : columns_(std::move(columns))
+  {
+  }
+  const InputColumns &GetColumns() const { return columns_; }
+
+private:
+  InputColumns columns_;
+};
+
+class FactorGraphOutput {
+public:
+  explicit FactorGraphOutput(OutputColumns columns) :
+      columns_(std::move(columns))
+  {
+  }
+  const OutputColumns &GetColumns() const { return columns_; }
+
+private:
+  OutputColumns columns_;
+};
+
+class TestFactorGraph {
+public:
+  explicit TestFactorGraph(const InitArgs &init_args) :
+      config_{.init_args = init_args}
+  {
+  }
+
+  TestFactorGraph(const InitArgs &init_args,
+                  SubgraphPartitionOptions partition_options) :
+      config_{
+          .init_args = init_args,
+          .subgraph_partition_options = partition_options,
+      }
+  {
+  }
+
+  void Build(const std::vector<std::string> &fields,
+             const std::vector<std::string> &factor_expressions,
+             const std::map<std::string, std::string> &nicknames = {})
+  {
+    graph_ = BuildFactorGraph(fields, factor_expressions, nicknames);
+    executor_ = CreateExecutor(graph_, config_);
+  }
+
+  void SetInput(FactorGraphInput input)
+  {
+    executor_->SetInput(input.GetColumns());
+  }
+
+  void SetOutput(FactorGraphOutput output)
+  {
+    executor_->SetOutput(output.GetColumns());
+  }
+
+  void Execute() { executor_->Execute(); }
+  void SaveCheckpoint(const std::string &filepath)
+  {
+    executor_->SaveCheckpoint(filepath);
+  }
+  void LoadCheckpoint(const std::string &filepath)
+  {
+    executor_->LoadCheckpoint(filepath);
+  }
+
+private:
+  ExecutorConfig config_;
+  std::shared_ptr<const FactorGraph> graph_;
+  std::unique_ptr<Executor> executor_;
+};
+
+TEST(FactorGraphTest, CreatesSingleFactorExecutors)
+{
+  const auto graph = BuildFactorGraph({"value"}, {"value + 1"});
+  std::unique_ptr<Executor> live_executor =
+      Executor::Create(graph, ExecutorConfig{.init_args = InitArgs(1)});
   std::unique_ptr<Executor> parallel_executor =
-      CreateDefaultExecutor(InitArgs(1, 4));
+      CreateExecutor(graph, ExecutorConfig{.init_args = InitArgs(1, 4)});
 
-  EXPECT_NE(dynamic_cast<SequentialExecutor *>(live_executor.get()), nullptr);
-  EXPECT_NE(dynamic_cast<ParallelExecutor *>(parallel_executor.get()), nullptr);
+  EXPECT_EQ(live_executor->GetFactorExpressions(),
+            (std::vector<std::string>{"add(@value,1)"}));
+  EXPECT_EQ(parallel_executor->GetFactorExpressions(),
+            live_executor->GetFactorExpressions());
 }
 
-TEST(FactorGraphTest, FactorGraphExecutorUsesConfiguredThreads) {
-  const auto config = std::make_shared<InitArgs>(1, 2);
-  std::unique_ptr<Executor> executor = CreateFactorGraphExecutor(config);
+TEST(FactorGraphTest, CreatesMultiFactorExecutor)
+{
+  const auto graph = BuildFactorGraph({"value"}, {"value + 1", "value + 2"});
+  std::unique_ptr<Executor> executor =
+      CreateExecutor(graph, ExecutorConfig{.init_args = InitArgs(1, 2)});
 
-  EXPECT_NE(dynamic_cast<SubgraphExecutor *>(executor.get()), nullptr);
+  EXPECT_EQ(executor->GetFactorExpressions().size(), 2);
 }
 
-TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
-  FactorGraph graph(InitArgs(2));
+TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname)
+{
+  TestFactorGraph graph(InitArgs(2));
   graph.Build({"amount", "volume"}, {"vwap", "vwap + 1"},
               {{"vwap", "amount / volume"}});
 
@@ -52,14 +134,16 @@ TEST(FactorGraphTest, ExecutesFactorsInInputOrderWithNickname) {
   EXPECT_EQ(shifted_output, (std::vector<double>{6.0, 11.0}));
 }
 
-TEST(FactorGraphTest, RejectsDuplicateFactorExpressions) {
-  FactorGraph graph(InitArgs(2));
+TEST(FactorGraphTest, RejectsDuplicateFactorExpressions)
+{
+  TestFactorGraph graph(InitArgs(2));
   EXPECT_THROW(graph.Build({"open"}, {"open + 1", "add(open,1)"}),
                std::invalid_argument);
 }
 
-TEST(FactorGraphTest, ReusesStatefulNicknameAcrossFactors) {
-  FactorGraph graph(InitArgs(1));
+TEST(FactorGraphTest, ReusesStatefulNicknameAcrossFactors)
+{
+  TestFactorGraph graph(InitArgs(1));
   graph.Build({"price"}, {"delta", "delta + 1"},
               {{"delta", "ts_diff(price,1)"}});
 
@@ -82,10 +166,12 @@ TEST(FactorGraphTest, ReusesStatefulNicknameAcrossFactors) {
   }
 }
 
-TEST(FactorGraphTest, SubgraphsPreserveFactorOrderAndStatefulResults) {
-  FactorGraph graph(InitArgs(1, 2));
-  graph.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1",
-                          "ts_mean(price,2) + 2", "ts_mean(price,2) + 3"});
+TEST(FactorGraphTest, SubgraphsPreserveFactorOrderAndStatefulResults)
+{
+  TestFactorGraph graph(InitArgs(1, 2));
+  graph.Build({"price"},
+              {"ts_mean(price,2)", "ts_mean(price,2) + 1",
+               "ts_mean(price,2) + 2", "ts_mean(price,2) + 3"});
 
   const std::vector<double> prices = {1.0, 3.0, 8.0};
   std::vector<std::vector<double>> outputs(4, std::vector<double>(1, 0.0));
@@ -96,9 +182,9 @@ TEST(FactorGraphTest, SubgraphsPreserveFactorOrderAndStatefulResults) {
         {std::span<double>(outputs[0]), std::span<double>(outputs[1]),
          std::span<double>(outputs[2]), std::span<double>(outputs[3])}));
     graph.Execute();
-    const double expected_mean =
-        execute == 0 ? prices[execute]
-                     : (prices[execute - 1] + prices[execute]) / 2.0;
+    const double expected_mean = execute == 0
+        ? prices[execute]
+        : (prices[execute - 1] + prices[execute]) / 2.0;
     for (size_t factor = 0; factor < outputs.size(); ++factor) {
       EXPECT_DOUBLE_EQ(outputs[factor][0],
                        expected_mean + static_cast<double>(factor));
@@ -106,19 +192,19 @@ TEST(FactorGraphTest, SubgraphsPreserveFactorOrderAndStatefulResults) {
   }
 }
 
-TEST(FactorGraphTest, SubgraphWorkersSupportRepeatedBuildAndExecute) {
-  FactorGraph graph(
-      InitArgs(1, 2),
-      SubgraphPartitionOptions{
-          .partition_count = 2,
-          .solver_time_limit_seconds = 0.0,
-      });
+TEST(FactorGraphTest, SubgraphWorkersSupportRepeatedBuildAndExecute)
+{
+  TestFactorGraph graph(InitArgs(1, 2),
+                        SubgraphPartitionOptions{
+                            .partition_count = 2,
+                            .solver_time_limit_seconds = 0.0,
+                        });
   std::array<double, 1> input = {3.0};
   std::vector<std::vector<double>> outputs(4, std::vector<double>(1, 0.0));
 
   for (size_t build = 0; build < 2; ++build) {
-    graph.Build({"value"}, {"value + 1", "value + 2", "value + 3",
-                            "value + 4"});
+    graph.Build({"value"},
+                {"value + 1", "value + 2", "value + 3", "value + 4"});
     graph.SetInput(FactorGraphInput({std::span<const double>(input)}));
     graph.SetOutput(FactorGraphOutput(
         {std::span<double>(outputs[0]), std::span<double>(outputs[1]),
@@ -135,8 +221,9 @@ TEST(FactorGraphTest, SubgraphWorkersSupportRepeatedBuildAndExecute) {
   }
 }
 
-TEST(FactorGraphTest, SupportsNicknamesDependingOnNicknames) {
-  FactorGraph graph(InitArgs(2));
+TEST(FactorGraphTest, SupportsNicknamesDependingOnNicknames)
+{
+  TestFactorGraph graph(InitArgs(2));
   graph.Build({"amount", "volume"}, {"scaled"},
               {{"vwap", "amount / volume"}, {"scaled", "vwap * 2"}});
 
@@ -151,13 +238,14 @@ TEST(FactorGraphTest, SupportsNicknamesDependingOnNicknames) {
   EXPECT_EQ(output, (std::vector<double>{10.0, 20.0}));
 }
 
-TEST(FactorGraphTest, RestoresSharedGraphCheckpoint) {
+TEST(FactorGraphTest, RestoresSharedGraphCheckpoint)
+{
   const std::filesystem::path checkpoint =
       std::filesystem::temp_directory_path() /
       "factor_graph_checkpoint_test.bin";
   std::filesystem::remove(checkpoint);
 
-  FactorGraph graph(InitArgs(1, 2));
+  TestFactorGraph graph(InitArgs(1, 2));
   graph.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1"});
   std::vector<double> first_mean_output(1, 0.0);
   std::vector<double> first_shifted_output(1, 0.0);
@@ -171,7 +259,7 @@ TEST(FactorGraphTest, RestoresSharedGraphCheckpoint) {
   }
   graph.SaveCheckpoint(checkpoint.string());
 
-  FactorGraph restored(InitArgs(1, 2));
+  TestFactorGraph restored(InitArgs(1, 2));
   restored.Build({"price"}, {"ts_mean(price,2)", "ts_mean(price,2) + 1"});
   restored.LoadCheckpoint(checkpoint.string());
 
@@ -194,8 +282,9 @@ TEST(FactorGraphTest, RestoresSharedGraphCheckpoint) {
   std::filesystem::remove(checkpoint);
 }
 
-TEST(FactorGraphTest, RejectsInvalidBuildAndBufferSizes) {
-  FactorGraph graph(InitArgs(2));
+TEST(FactorGraphTest, RejectsInvalidBuildAndBufferSizes)
+{
+  TestFactorGraph graph(InitArgs(2));
   EXPECT_THROW(graph.Build({"open"}, {"first"},
                            {{"first", "second"}, {"second", "first"}}),
                std::invalid_argument);
@@ -219,5 +308,5 @@ TEST(FactorGraphTest, RejectsInvalidBuildAndBufferSizes) {
       std::invalid_argument);
 }
 
-} // namespace
-} // namespace factor_compute
+}  // namespace
+}  // namespace factor_compute

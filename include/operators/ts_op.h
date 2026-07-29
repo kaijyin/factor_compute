@@ -1,27 +1,9 @@
 #pragma once
-#include "baseoperator.h"
-#include "utils/floatutils.h"
-#include "utils/mathutils.h"
-#include "utils/rank_red_black_tree.h"
-#include "utils/ringbuffer.h"
-#include "utils/stringutils.h"
-
 #include <cereal/archives/binary.hpp>
 #include <cereal/types/deque.hpp>
 #include <cereal/types/map.hpp>
 #include <cereal/types/unordered_set.hpp>
 #include <cereal/types/vector.hpp>
-#include <cmath>
-#include <cstdlib>
-#include <functional>
-#include <xtensor/xbuilder.hpp>
-#include <xtensor/xmath.hpp>
-#include <xtensor/xnoalias.hpp>
-#include <xtensor/xpad.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xtensor_forward.hpp>
-#include <xtensor/xview.hpp>
-
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
@@ -32,15 +14,34 @@
 #include <typeinfo>
 #include <unordered_set>
 #include <vector>
+#include <xtensor/xbuilder.hpp>
+#include <xtensor/xmath.hpp>
+#include <xtensor/xnoalias.hpp>
+#include <xtensor/xpad.hpp>
+#include <xtensor/xtensor.hpp>
+#include <xtensor/xtensor_forward.hpp>
+#include <xtensor/xview.hpp>
+
+#include "baseoperator.h"
+#include "utils/floatutils.h"
+#include "utils/mathutils.h"
+#include "utils/rank_red_black_tree.h"
+#include "utils/ringbuffer.h"
+#include "utils/stringutils.h"
 
 namespace factor_compute {
 struct TsUnaryState : public BaseState {
   RingBuffer buffer;
   TsUnaryState(int window, size_t nstock) : buffer(window, nstock) {}
 
-  template <class Archive> void serialize(Archive &ar) { ar(buffer); }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
+    ar(buffer);
+  }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     buffer.expand_stock_number(nstock);
   }
 };
@@ -48,12 +49,15 @@ struct TsUnaryState : public BaseState {
 template <typename RealOp, typename State>
 class TsUnaryOp : public StatefulOperator<State> {
 public:
-  TsUnaryOp(State &&state, size_t window, const OpInitArgs &init_args)
-      : StatefulOperator<State>(std::move(state), init_args), window_(window) {}
+  TsUnaryOp(State &&state, size_t window, const OpInitArgs &init_args) :
+      StatefulOperator<State>(std::move(state), init_args), window_(window)
+  {
+  }
 
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(const std::vector<Arg> &args,
-                            const OpInitArgs &init_args) {
+                            const OpInitArgs &init_args)
+  {
     if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
         args[1].GetType() != ArgType::Integer) {
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
@@ -64,7 +68,8 @@ public:
                                   window, init_args));
   }
 
-  static std::vector<ArgType> ArgTypes() {
+  static std::vector<ArgType> ArgTypes()
+  {
     return {ArgType::Operator, ArgType::Integer};
   }
 
@@ -77,14 +82,19 @@ private:
 struct TsBinaryState : public BaseState {
   RingBuffer left_buffer;
   RingBuffer right_buffer;
-  TsBinaryState(int window, size_t nstock)
-      : left_buffer(window, nstock), right_buffer(window, nstock) {}
+  TsBinaryState(int window, size_t nstock) :
+      left_buffer(window, nstock), right_buffer(window, nstock)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     ar(left_buffer, right_buffer);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     left_buffer.expand_stock_number(nstock);
     right_buffer.expand_stock_number(nstock);
   }
@@ -93,12 +103,15 @@ struct TsBinaryState : public BaseState {
 template <typename RealOp, typename State>
 class TsBinaryOp : public StatefulOperator<State> {
 public:
-  TsBinaryOp(State &&state, size_t window, const OpInitArgs &init_args)
-      : StatefulOperator<State>(std::move(state), init_args), window_(window) {}
+  TsBinaryOp(State &&state, size_t window, const OpInitArgs &init_args) :
+      StatefulOperator<State>(std::move(state), init_args), window_(window)
+  {
+  }
 
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(const std::vector<Arg> &args,
-                            const OpInitArgs &init_args) {
+                            const OpInitArgs &init_args)
+  {
     if (args.size() != 3 || args[0].GetType() != ArgType::Operator ||
         args[1].GetType() != ArgType::Operator ||
         args[2].GetType() != ArgType::Integer) {
@@ -110,7 +123,8 @@ public:
                                   window, init_args));
   }
 
-  static std::vector<ArgType> ArgTypes() {
+  static std::vector<ArgType> ArgTypes()
+  {
     return {ArgType::Operator, ArgType::Operator, ArgType::Integer};
   }
 
@@ -126,7 +140,8 @@ struct TsDelayOpState : public TsUnaryState {
 
 class TsDelayOp : public TsUnaryOp<TsDelayOp, TsDelayOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -150,7 +165,8 @@ struct TsDiffOpState : public TsUnaryState {
 
 class TsDiffOp : public TsUnaryOp<TsDiffOp, TsDiffOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -174,7 +190,8 @@ struct TsRetOpState : public TsUnaryState {
 
 class TsRetOp : public TsUnaryOp<TsRetOp, TsRetOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -195,15 +212,20 @@ public:
 };
 
 struct TsSumOpState : public TsUnaryState {
-  TsSumOpState(int window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})) {}
+  TsSumOpState(int window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock}))
+  {
+  }
   xt::xtensor<double, 1> sum;
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
   }
@@ -211,7 +233,8 @@ struct TsSumOpState : public TsUnaryState {
 
 class TsSumOp : public TsUnaryOp<TsSumOp, TsSumOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -245,15 +268,20 @@ struct TsMeanState : public TsUnaryState {
   xt::xtensor<double, 1> sum;
   xt::xtensor<int, 1> count;
 
-  TsMeanState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
-  template <class Archive> void serialize(Archive &ar) {
+  TsMeanState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(count, nstock, 0);
@@ -261,7 +289,8 @@ struct TsMeanState : public TsUnaryState {
 };
 class TsMeanOp : public TsUnaryOp<TsMeanOp, TsMeanState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -301,16 +330,21 @@ struct TsDemeanOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum;
   xt::xtensor<int, 1> count;
 
-  TsDemeanOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
+  TsDemeanOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(count, nstock, 0);
@@ -319,7 +353,8 @@ struct TsDemeanOpState : public TsUnaryState {
 
 class TsDemeanOp : public TsUnaryOp<TsDemeanOp, TsDemeanOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -363,16 +398,21 @@ struct TsStdOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum_of_squares;
   xt::xtensor<int, 1> count;
 
-  TsStdOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        sum_of_squares(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
-  template <class Archive> void serialize(Archive &ar) {
+  TsStdOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      sum_of_squares(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, sum_of_squares, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(sum_of_squares, nstock, 0.0);
@@ -382,7 +422,8 @@ struct TsStdOpState : public TsUnaryState {
 
 class TsStdOp : public TsUnaryOp<TsStdOp, TsStdOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -432,21 +473,26 @@ public:
 
 struct TsSkewOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_x2; // Sum of X^2
-  xt::xtensor<double, 1> sum_x3; // Sum of X^3
-  xt::xtensor<int, 1> count;     // Count of valid elements
+  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
+  xt::xtensor<double, 1> sum_x3;  // Sum of X^3
+  xt::xtensor<int, 1> count;  // Count of valid elements
 
-  TsSkewOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_x2(xt::zeros<double>({nstock})),
-        sum_x3(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsSkewOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_x2(xt::zeros<double>({nstock})), sum_x3(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum_x, sum_x2, sum_x3, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_x2, nstock, 0.0);
@@ -457,7 +503,8 @@ struct TsSkewOpState : public TsUnaryState {
 
 class TsSkewOp : public TsUnaryOp<TsSkewOp, TsSkewOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto input_data = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -504,8 +551,7 @@ public:
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
           double m3 = (sum_x3(i) / count(i)) -
-                      3 * mean * (sum_x2(i) / count(i)) +
-                      2 * mean * mean * mean;
+              3 * mean * (sum_x2(i) / count(i)) + 2 * mean * mean * mean;
           if (FloatUtils::isLess(stddev, 1e-9)) {
             result(i) = std::numeric_limits<double>::quiet_NaN();
           } else {
@@ -529,17 +575,22 @@ struct TsNeoSkewOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum_of_squares;
   xt::xtensor<int, 1> count;
 
-  TsNeoSkewOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        sum_of_squares(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
+  TsNeoSkewOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      sum_of_squares(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, sum_of_squares, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(sum_of_squares, nstock, 0.0);
@@ -549,7 +600,8 @@ struct TsNeoSkewOpState : public TsUnaryState {
 
 class TsNeoSkewOp : public TsUnaryOp<TsNeoSkewOp, TsNeoSkewOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto input_data = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -600,7 +652,7 @@ public:
         std::vector<double> normalized_values;
         for (int j = 0; j < window; j++) {
           double value = buffer.at(j, i);
-          double normalized_value = (value - mean) / stddev; // 归一化
+          double normalized_value = (value - mean) / stddev;  // 归一化
           if (!std::isnan(normalized_value)) {
             normalized_values.push_back(normalized_value);
           }
@@ -632,23 +684,27 @@ public:
 
 struct TsKurtOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_x2; // Sum of X^2
-  xt::xtensor<double, 1> sum_x3; // Sum of X^3
-  xt::xtensor<double, 1> sum_x4; // Sum of X^4
-  xt::xtensor<int, 1> count;     // Count of valid elements
+  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
+  xt::xtensor<double, 1> sum_x3;  // Sum of X^3
+  xt::xtensor<double, 1> sum_x4;  // Sum of X^4
+  xt::xtensor<int, 1> count;  // Count of valid elements
 
-  TsKurtOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_x2(xt::zeros<double>({nstock})),
-        sum_x3(xt::zeros<double>({nstock})),
-        sum_x4(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsKurtOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_x2(xt::zeros<double>({nstock})), sum_x3(xt::zeros<double>({nstock})),
+      sum_x4(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum_x, sum_x2, sum_x3, sum_x4, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_x2, nstock, 0.0);
@@ -660,7 +716,8 @@ struct TsKurtOpState : public TsUnaryState {
 
 class TsKurtOp : public TsUnaryOp<TsKurtOp, TsKurtOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -695,7 +752,7 @@ public:
         sum_x2(i) += child_output(i) * child_output(i);
         sum_x3(i) += child_output(i) * child_output(i) * child_output(i);
         sum_x4(i) += child_output(i) * child_output(i) * child_output(i) *
-                     child_output(i);
+            child_output(i);
         count(i) += 1;
       }
     }
@@ -713,9 +770,9 @@ public:
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
           double m4 = (sum_x4(i) / count(i)) -
-                      4 * mean * (sum_x3(i) / count(i)) +
-                      6 * mean * mean * (sum_x2(i) / count(i)) -
-                      3 * mean * mean * mean * mean;
+              4 * mean * (sum_x3(i) / count(i)) +
+              6 * mean * mean * (sum_x2(i) / count(i)) -
+              3 * mean * mean * mean * mean;
           if (FloatUtils::isLess(stddev, 1e-9)) {
             result(i) = std::numeric_limits<double>::quiet_NaN();
           } else {
@@ -736,18 +793,23 @@ public:
 
 struct TsConcentOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum_abs;  // 仅存储每只股票绝对值总和
-  xt::xtensor<int, 1> valid_count; // 有效值计数
+  xt::xtensor<int, 1> valid_count;  // 有效值计数
 
-  TsConcentOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum_abs(xt::zeros<double>({nstock})),
-        valid_count(xt::zeros<int>({nstock})) {}
+  TsConcentOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum_abs(xt::zeros<double>({nstock})),
+      valid_count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum_abs, valid_count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_abs, nstock, 0.0);
     expand_tensor(valid_count, nstock, 0);
@@ -756,7 +818,8 @@ struct TsConcentOpState : public TsUnaryState {
 
 class TsConcentOp : public TsUnaryOp<TsConcentOp, TsConcentOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -825,17 +888,22 @@ struct TsMeanstdOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum_of_squares;
   xt::xtensor<int, 1> count;
 
-  TsMeanstdOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        sum_of_squares(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
+  TsMeanstdOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      sum_of_squares(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, sum_of_squares, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(sum_of_squares, nstock, 0.0);
@@ -845,7 +913,8 @@ struct TsMeanstdOpState : public TsUnaryState {
 
 class TsMeanstdOp : public TsUnaryOp<TsMeanstdOp, TsMeanstdOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -899,16 +968,21 @@ struct TsMomOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum;
   xt::xtensor<int, 1> count;
 
-  TsMomOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
+  TsMomOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(count, nstock, 0);
@@ -917,7 +991,8 @@ struct TsMomOpState : public TsUnaryState {
 
 class TsMomOp : public TsUnaryOp<TsMomOp, TsMomOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -962,15 +1037,20 @@ struct TsEmaOpState : public BaseState {
   std::vector<bool> has_value;
   std::vector<size_t> nan_counts;
 
-  TsEmaOpState(size_t window, size_t nstock)
-      : current_ema(xt::zeros<double>({nstock})),
-        has_value(std::vector<bool>(nstock, false)),
-        nan_counts(std::vector<size_t>(nstock, 0)) {}
+  TsEmaOpState(size_t window, size_t nstock) :
+      current_ema(xt::zeros<double>({nstock})),
+      has_value(std::vector<bool>(nstock, false)),
+      nan_counts(std::vector<size_t>(nstock, 0))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     ar(current_ema, has_value, nan_counts);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     expand_tensor(current_ema, nstock, 0.0);
     has_value.resize(nstock, false);
     nan_counts.resize(nstock, 0);
@@ -979,7 +1059,8 @@ struct TsEmaOpState : public BaseState {
 
 class TsEmaOp : public TsUnaryOp<TsEmaOp, TsEmaOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -994,7 +1075,7 @@ public:
     for (size_t i = 0; i < child_output.size(); ++i) {
       if (std::isnan(child_output(i))) {
         // If current input is NaN
-        nan_counts[i]++; // Increment NaN counter
+        nan_counts[i]++;  // Increment NaN counter
 
         // Check if we've exceeded the forgetting window
         if (nan_counts[i] >= FORGETTING_WINDOW) {
@@ -1036,12 +1117,16 @@ public:
 };
 
 struct TsRankOpState : public TsUnaryState {
-  std::vector<RankRedBlackTree> rank_trees; // 每只股票一棵红黑树
+  std::vector<RankRedBlackTree> rank_trees;  // 每只股票一棵红黑树
 
-  TsRankOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), rank_trees(nstock) {}
+  TsRankOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), rank_trees(nstock)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     if (typename Archive::is_loading()) {
       size_t nstock = rank_trees.size();
@@ -1059,7 +1144,8 @@ struct TsRankOpState : public TsUnaryState {
     }
   };
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     if (nstock > rank_trees.size()) {
       rank_trees.resize(nstock);
@@ -1069,7 +1155,8 @@ struct TsRankOpState : public TsUnaryState {
 
 class TsRankOp : public TsUnaryOp<TsRankOp, TsRankOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1115,7 +1202,7 @@ public:
       if (total_nodes > 1) {
         // 检查当前值是否是最大值
         if (less_than_count + equal_count == total_nodes) {
-          result(i) = 1.0; // 最高排名
+          result(i) = 1.0;  // 最高排名
         } else {
           // 归一化到[0,1]范围
           result(i) = static_cast<double>(less_than_count) / total_nodes;
@@ -1131,12 +1218,15 @@ public:
 };
 
 struct TsAccelerateOpState : public TsUnaryState {
-  TsAccelerateOpState(size_t window, size_t nstock)
-      : TsUnaryState(window * 2 + 1, nstock) {}
+  TsAccelerateOpState(size_t window, size_t nstock) :
+      TsUnaryState(window * 2 + 1, nstock)
+  {
+  }
 };
 class TsAccelerateOp : public TsUnaryOp<TsAccelerateOp, TsAccelerateOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1149,7 +1239,7 @@ public:
 
     // 加速度计算需要至少2*window+1个数据点
     if (buffer.size() <= 2 * GetWindow()) {
-      return; // 不够数据，返回全NaN
+      return;  // 不够数据，返回全NaN
     }
 
     size_t window = GetWindow();
@@ -1191,13 +1281,17 @@ struct TsMaxOpState : public BaseState {
   std::vector<std::deque<std::pair<double, size_t>>> deques;
   size_t current_index;
 
-  TsMaxOpState(size_t window, size_t nstock)
-      : deques(nstock), current_index(0) {}
-
-  template <class Archive> void serialize(Archive &ar) {
-    ar(deques, current_index); // 序列化基类的成员变量
+  TsMaxOpState(size_t window, size_t nstock) : deques(nstock), current_index(0)
+  {
   }
-  void ExpandStockNumber(size_t nstock) override final {
+
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
+    ar(deques, current_index);  // 序列化基类的成员变量
+  }
+  void ExpandStockNumber(size_t nstock) override final
+  {
     if (nstock > deques.size()) {
       deques.resize(nstock);
     }
@@ -1206,7 +1300,8 @@ struct TsMaxOpState : public BaseState {
 
 class TsMaxOp : public TsUnaryOp<TsMaxOp, TsMaxOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -1244,14 +1339,18 @@ struct TsMinOpState : public BaseState {
   std::vector<std::deque<std::pair<double, size_t>>> deques;
   size_t current_index;
 
-  TsMinOpState(size_t window, size_t nstock)
-      : deques(nstock), current_index(0) {}
-
-  template <class Archive> void serialize(Archive &ar) {
-    ar(deques, current_index); // 序列化基类的成员变量
+  TsMinOpState(size_t window, size_t nstock) : deques(nstock), current_index(0)
+  {
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
+    ar(deques, current_index);  // 序列化基类的成员变量
+  }
+
+  void ExpandStockNumber(size_t nstock) override final
+  {
     if (nstock > deques.size()) {
       deques.resize(nstock);
     }
@@ -1259,7 +1358,8 @@ struct TsMinOpState : public BaseState {
 };
 class TsMinOp : public TsUnaryOp<TsMinOp, TsMinOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -1298,15 +1398,20 @@ struct TsZscoreOpState : public TsUnaryState {
   xt::xtensor<double, 1> sum_of_squares;
   xt::xtensor<int, 1> count;
 
-  TsZscoreOpState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        sum_of_squares(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
-  template <class Archive> void serialize(Archive &ar) {
+  TsZscoreOpState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      sum_of_squares(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, sum_of_squares, count);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(sum_of_squares, nstock, 0.0);
@@ -1315,7 +1420,8 @@ struct TsZscoreOpState : public TsUnaryState {
 };
 class TsZscoreOp : public TsUnaryOp<TsZscoreOp, TsZscoreOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1370,7 +1476,8 @@ struct TsTcorrOpState : public TsUnaryState {
 
 class TsTcorrOp : public TsUnaryOp<TsTcorrOp, TsTcorrOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -1390,7 +1497,7 @@ public:
     for (size_t i = 0; i < nstock; ++i) {
       // Collect data pairs for correlation calculation
       std::vector<double> x_values;
-      std::vector<double> y_values; // Range values (0, 1, 2, ..., window-1)
+      std::vector<double> y_values;  // Range values (0, 1, 2, ..., window-1)
 
       // Start from the oldest value in the buffer
       size_t first_idx = buffer.first_index();
@@ -1402,7 +1509,7 @@ public:
         if (!std::isnan(x_val)) {
           x_values.push_back(x_val);
           y_values.push_back(
-              static_cast<double>(j)); // Position in window (0 to window-1)
+              static_cast<double>(j));  // Position in window (0 to window-1)
         }
       }
 
@@ -1454,23 +1561,28 @@ public:
 struct TsCorrOpState : public TsBinaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of left inputs
   xt::xtensor<double, 1> sum_y;  // Sum of right inputs
-  xt::xtensor<double, 1> sum_xy; // Sum of products
-  xt::xtensor<double, 1> sum_x2; // Sum of squares of left inputs
-  xt::xtensor<double, 1> sum_y2; // Sum of squares of right inputs
-  xt::xtensor<int, 1> count;     // Count of valid pairs
+  xt::xtensor<double, 1> sum_xy;  // Sum of products
+  xt::xtensor<double, 1> sum_x2;  // Sum of squares of left inputs
+  xt::xtensor<double, 1> sum_y2;  // Sum of squares of right inputs
+  xt::xtensor<int, 1> count;  // Count of valid pairs
 
-  TsCorrOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-        sum_x2(xt::zeros<double>({nstock})),
-        sum_y2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsCorrOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
+      sum_x2(xt::zeros<double>({nstock})), sum_y2(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_x, sum_y, sum_xy, sum_x2, sum_y2, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_y, nstock, 0.0);
@@ -1483,7 +1595,8 @@ struct TsCorrOpState : public TsBinaryState {
 
 class TsCorrOp : public TsBinaryOp<TsCorrOp, TsCorrOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -1529,7 +1642,7 @@ public:
       }
     }
 
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -1565,7 +1678,8 @@ public:
 
 class TsRankCorrOp : public TsBinaryOp<TsRankCorrOp, TsBinaryState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -1577,7 +1691,7 @@ public:
     left_buffer.push(left_output);
     right_buffer.push(right_output);
 
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -1614,15 +1728,13 @@ public:
 
       // 对X值排序获得等级
       std::sort(x_indices.begin(), x_indices.end(),
-                [&data_pairs](size_t a, size_t b) {
-                  return data_pairs[a].first < data_pairs[b].first;
-                });
+                [&data_pairs](size_t a, size_t b)
+                { return data_pairs[a].first < data_pairs[b].first; });
 
       // 对Y值排序获得等级
       std::sort(y_indices.begin(), y_indices.end(),
-                [&data_pairs](size_t a, size_t b) {
-                  return data_pairs[a].second < data_pairs[b].second;
-                });
+                [&data_pairs](size_t a, size_t b)
+                { return data_pairs[a].second < data_pairs[b].second; });
 
       // 计算等级
       std::vector<double> x_ranks(n), y_ranks(n);
@@ -1639,7 +1751,7 @@ public:
         }
 
         // 分配平均等级
-        double avg_rank = (start + j - 1) * 0.5 + 1; // 等级从1开始
+        double avg_rank = (start + j - 1) * 0.5 + 1;  // 等级从1开始
         for (size_t k = start; k < j; k++) {
           x_ranks[x_indices[k]] = avg_rank;
         }
@@ -1657,7 +1769,7 @@ public:
         }
 
         // 分配平均等级
-        double avg_rank = (start + j - 1) * 0.5 + 1; // 等级从1开始
+        double avg_rank = (start + j - 1) * 0.5 + 1;  // 等级从1开始
         for (size_t k = start; k < j; k++) {
           y_ranks[y_indices[k]] = avg_rank;
         }
@@ -1700,20 +1812,25 @@ public:
 struct TsCovOpState : public TsBinaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of left inputs
   xt::xtensor<double, 1> sum_y;  // Sum of right inputs
-  xt::xtensor<double, 1> sum_xy; // Sum of products
-  xt::xtensor<int, 1> count;     // Count of valid pairs
+  xt::xtensor<double, 1> sum_xy;  // Sum of products
+  xt::xtensor<int, 1> count;  // Count of valid pairs
 
-  TsCovOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-        count(xt::zeros<double>({nstock})) {}
+  TsCovOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
+      count(xt::zeros<double>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_x, sum_y, sum_xy, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_y, nstock, 0.0);
@@ -1724,7 +1841,8 @@ struct TsCovOpState : public TsBinaryState {
 
 class TsCovOp : public TsBinaryOp<TsCovOp, TsCovOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -1762,7 +1880,7 @@ public:
       }
     }
 
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -1787,21 +1905,26 @@ public:
 struct TsOLSBetaOpState : public TsBinaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of X
   xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy; // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2; // Sum of X^2
-  xt::xtensor<int, 1> count;     // Count of valid pairs
+  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
+  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
+  xt::xtensor<int, 1> count;  // Count of valid pairs
 
-  TsOLSBetaOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-        sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsOLSBetaOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
+      sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_x, sum_y, sum_xy, sum_x2, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_y, nstock, 0.0);
@@ -1813,7 +1936,8 @@ struct TsOLSBetaOpState : public TsBinaryState {
 
 class TsOLSBetaOp : public TsBinaryOp<TsOLSBetaOp, TsOLSBetaOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -1823,11 +1947,11 @@ public:
     auto &right_buffer = state.right_buffer;
 
     // Buffers for maintaining sums
-    auto &sum_x = state.sum_x;   // Sum of X
-    auto &sum_y = state.sum_y;   // Sum of Y
-    auto &sum_xy = state.sum_xy; // Sum of X * Y
-    auto &sum_x2 = state.sum_x2; // Sum of X^2
-    auto &count = state.count;   // Count of valid pairs
+    auto &sum_x = state.sum_x;  // Sum of X
+    auto &sum_y = state.sum_y;  // Sum of Y
+    auto &sum_xy = state.sum_xy;  // Sum of X * Y
+    auto &sum_x2 = state.sum_x2;  // Sum of X^2
+    auto &count = state.count;  // Count of valid pairs
 
     // Remove old values if the buffer is full
     if (left_buffer.is_full() && right_buffer.is_full()) {
@@ -1859,7 +1983,7 @@ public:
       }
     }
 
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -1890,20 +2014,25 @@ public:
 struct TsOLSAlphaOpState : public TsBinaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of X
   xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy; // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2; // Sum of X^2
-  xt::xtensor<int, 1> count;     // Count of valid pairs
+  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
+  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
+  xt::xtensor<int, 1> count;  // Count of valid pairs
 
-  TsOLSAlphaOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-        sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsOLSAlphaOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
+      sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_x, sum_y, sum_xy, sum_x2, count);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_y, nstock, 0.0);
@@ -1915,7 +2044,8 @@ struct TsOLSAlphaOpState : public TsBinaryState {
 
 class TsOLSAlphaOp : public TsBinaryOp<TsOLSAlphaOp, TsOLSAlphaOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -1925,11 +2055,11 @@ public:
     auto &right_buffer = state.right_buffer;
 
     // Buffers for maintaining sums
-    auto &sum_x = state.sum_x;   // Sum of X
-    auto &sum_y = state.sum_y;   // Sum of Y
-    auto &sum_xy = state.sum_xy; // Sum of X * Y
-    auto &sum_x2 = state.sum_x2; // Sum of X^2
-    auto &count = state.count;   // Count of valid pairs
+    auto &sum_x = state.sum_x;  // Sum of X
+    auto &sum_y = state.sum_y;  // Sum of Y
+    auto &sum_xy = state.sum_xy;  // Sum of X * Y
+    auto &sum_x2 = state.sum_x2;  // Sum of X^2
+    auto &count = state.count;  // Count of valid pairs
 
     // Remove old values if the buffer is full
     if (left_buffer.is_full() && right_buffer.is_full()) {
@@ -1961,7 +2091,7 @@ public:
       }
     }
 
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -1993,22 +2123,27 @@ public:
 struct TsOlsResStdOpState : public TsBinaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of X
   xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy; // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2; // Sum of X^2
-  xt::xtensor<double, 1> sum_y2; // Sum of Y^2
-  xt::xtensor<int, 1> count;     // Count of valid elements
+  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
+  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
+  xt::xtensor<double, 1> sum_y2;  // Sum of Y^2
+  xt::xtensor<int, 1> count;  // Count of valid elements
 
-  TsOlsResStdOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-        sum_x2(xt::zeros<double>({nstock})),
-        sum_y2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsOlsResStdOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
+      sum_x2(xt::zeros<double>({nstock})), sum_y2(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_x, sum_y, sum_xy, sum_x2, sum_y2, count);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_y, nstock, 0.0);
@@ -2021,7 +2156,8 @@ struct TsOlsResStdOpState : public TsBinaryState {
 
 class TsOlsResStdOp : public TsBinaryOp<TsOlsResStdOp, TsOlsResStdOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2067,7 +2203,7 @@ public:
         count(i) += 1;
       }
     }
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -2084,14 +2220,14 @@ public:
           double alpha = mean_y - beta * mean_x;
 
           // Calculate residuals and their variance
-          double residual_variance =
-              (sum_y2(i) / count(i)) - 2 * alpha * mean_y -
-              2 * beta * (sum_xy(i) / count(i)) + alpha * alpha +
-              2 * alpha * beta * mean_x + beta * beta * (sum_x2(i) / count(i));
+          double residual_variance = (sum_y2(i) / count(i)) -
+              2 * alpha * mean_y - 2 * beta * (sum_xy(i) / count(i)) +
+              alpha * alpha + 2 * alpha * beta * mean_x +
+              beta * beta * (sum_x2(i) / count(i));
 
           result(i) = FloatUtils::isGreater(residual_variance, 0.0)
-                          ? std::sqrt(residual_variance)
-                          : std::numeric_limits<double>::quiet_NaN();
+              ? std::sqrt(residual_variance)
+              : std::numeric_limits<double>::quiet_NaN();
         } else {
           result(i) = std::numeric_limits<double>::quiet_NaN();
         }
@@ -2108,20 +2244,25 @@ public:
 struct TsOlsYhatStdOpState : public TsBinaryState {
   xt::xtensor<double, 1> sum_x;  // Sum of X
   xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy; // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2; // Sum of X^2
-  xt::xtensor<int, 1> count;     // Count of valid elements
+  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
+  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
+  xt::xtensor<int, 1> count;  // Count of valid elements
 
-  TsOlsYhatStdOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-        sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsOlsYhatStdOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
+      sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_x, sum_y, sum_xy, sum_x2, count);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_y, nstock, 0.0);
@@ -2133,7 +2274,8 @@ struct TsOlsYhatStdOpState : public TsBinaryState {
 
 class TsOlsYhatStdOp : public TsBinaryOp<TsOlsYhatStdOp, TsOlsYhatStdOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2176,7 +2318,7 @@ public:
         count(i) += 1;
       }
     }
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -2194,11 +2336,11 @@ public:
 
           // Calculate y_hat variance
           double y_hat_variance = (alpha * alpha) + 2 * alpha * beta * mean_x +
-                                  beta * beta * (sum_x2(i) / count(i));
+              beta * beta * (sum_x2(i) / count(i));
 
           result(i) = FloatUtils::isGreater(y_hat_variance, 0.0)
-                          ? std::sqrt(y_hat_variance)
-                          : std::numeric_limits<double>::quiet_NaN();
+              ? std::sqrt(y_hat_variance)
+              : std::numeric_limits<double>::quiet_NaN();
         } else {
           result(i) = std::numeric_limits<double>::quiet_NaN();
         }
@@ -2216,15 +2358,20 @@ struct TsWmeanOpState : public TsBinaryState {
   xt::xtensor<double, 1> sum_y;
   xt::xtensor<double, 1> sum_xy;
 
-  TsWmeanOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_y(xt::zeros<double>({nstock})),
-        sum_xy(xt::zeros<double>({nstock})) {}
-  template <class Archive> void serialize(Archive &ar) {
+  TsWmeanOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_y(xt::zeros<double>({nstock})),
+      sum_xy(xt::zeros<double>({nstock}))
+  {
+  }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_y, sum_xy);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_y, nstock, 0.0);
     expand_tensor(sum_xy, nstock, 0.0);
@@ -2233,7 +2380,8 @@ struct TsWmeanOpState : public TsBinaryState {
 
 class TsWmeanOp : public TsBinaryOp<TsWmeanOp, TsWmeanOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2276,20 +2424,24 @@ public:
 };
 
 struct TsWstdOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_w;   // Sum of weights
+  xt::xtensor<double, 1> sum_w;  // Sum of weights
   xt::xtensor<double, 1> sum_wx;  // Weighted sum of X
-  xt::xtensor<double, 1> sum_wx2; // Weighted sum of X^2
+  xt::xtensor<double, 1> sum_wx2;  // Weighted sum of X^2
 
-  TsWstdOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_w(xt::zeros<double>({nstock})),
-        sum_wx(xt::zeros<double>({nstock})),
-        sum_wx2(xt::zeros<double>({nstock})) {}
+  TsWstdOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_w(xt::zeros<double>({nstock})),
+      sum_wx(xt::zeros<double>({nstock})), sum_wx2(xt::zeros<double>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_w, sum_wx, sum_wx2);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_w, nstock, 0.0);
     expand_tensor(sum_wx, nstock, 0.0);
@@ -2299,7 +2451,8 @@ struct TsWstdOpState : public TsBinaryState {
 
 class TsWstdOp : public TsBinaryOp<TsWstdOp, TsWstdOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2337,7 +2490,7 @@ public:
       }
     }
 
-    if (left_buffer.size() < 2) { // min_count = 2
+    if (left_buffer.size() < 2) {  // min_count = 2
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -2348,8 +2501,8 @@ public:
         double mean = sum_wx(i) / sum_w(i);
         double variance = (sum_wx2(i) / sum_w(i)) - (mean * mean);
         result(i) = FloatUtils::isGreater(variance, 0.0)
-                        ? std::sqrt(variance)
-                        : std::numeric_limits<double>::quiet_NaN();
+            ? std::sqrt(variance)
+            : std::numeric_limits<double>::quiet_NaN();
       } else {
         result(i) = std::numeric_limits<double>::quiet_NaN();
       }
@@ -2361,22 +2514,26 @@ public:
 };
 
 struct TsWskewOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_w;   // Sum of weights
+  xt::xtensor<double, 1> sum_w;  // Sum of weights
   xt::xtensor<double, 1> sum_wx;  // Weighted sum of X
-  xt::xtensor<double, 1> sum_wx2; // Weighted sum of X^2
-  xt::xtensor<double, 1> sum_wx3; // Weighted sum of X^3
+  xt::xtensor<double, 1> sum_wx2;  // Weighted sum of X^2
+  xt::xtensor<double, 1> sum_wx3;  // Weighted sum of X^3
 
-  TsWskewOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_w(xt::zeros<double>({nstock})),
-        sum_wx(xt::zeros<double>({nstock})),
-        sum_wx2(xt::zeros<double>({nstock})),
-        sum_wx3(xt::zeros<double>({nstock})) {}
+  TsWskewOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_w(xt::zeros<double>({nstock})),
+      sum_wx(xt::zeros<double>({nstock})), sum_wx2(xt::zeros<double>({nstock})),
+      sum_wx3(xt::zeros<double>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_w, sum_wx, sum_wx2, sum_wx3);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_w, nstock, 0.0);
     expand_tensor(sum_wx, nstock, 0.0);
@@ -2387,7 +2544,8 @@ struct TsWskewOpState : public TsBinaryState {
 
 class TsWskewOp : public TsBinaryOp<TsWskewOp, TsWskewOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2429,7 +2587,7 @@ public:
       }
     }
 
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -2442,8 +2600,7 @@ public:
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
           double m3 = (sum_wx3(i) / sum_w(i)) -
-                      3 * mean * (sum_wx2(i) / sum_w(i)) +
-                      2 * mean * mean * mean;
+              3 * mean * (sum_wx2(i) / sum_w(i)) + 2 * mean * mean * mean;
           if (FloatUtils::isLess(stddev, 1e-9)) {
             result(i) = std::numeric_limits<double>::quiet_NaN();
           } else {
@@ -2463,26 +2620,30 @@ public:
 };
 
 struct TsCoskewnessOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;   // Sum of X
-  xt::xtensor<double, 1> sum_y;   // Sum of Y
+  xt::xtensor<double, 1> sum_x;  // Sum of X
+  xt::xtensor<double, 1> sum_y;  // Sum of Y
   xt::xtensor<double, 1> sum_x2;  // Sum of X^2
   xt::xtensor<double, 1> sum_y2;  // Sum of Y^2
   xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
-  xt::xtensor<double, 1> sum_xy2; // Sum of X * Y^2
-  xt::xtensor<int, 1> count;      // Count of valid elements
+  xt::xtensor<double, 1> sum_xy2;  // Sum of X * Y^2
+  xt::xtensor<int, 1> count;  // Count of valid elements
 
-  TsCoskewnessOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-        sum_y(xt::zeros<double>({nstock})), sum_x2(xt::zeros<double>({nstock})),
-        sum_y2(xt::zeros<double>({nstock})),
-        sum_xy(xt::zeros<double>({nstock})),
-        sum_xy2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock})) {}
+  TsCoskewnessOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
+      sum_y(xt::zeros<double>({nstock})), sum_x2(xt::zeros<double>({nstock})),
+      sum_y2(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
+      sum_xy2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(sum_x, sum_y, sum_x2, sum_y2, sum_xy, sum_xy2, count);
   }
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(sum_x, nstock, 0.0);
     expand_tensor(sum_y, nstock, 0.0);
@@ -2496,7 +2657,8 @@ struct TsCoskewnessOpState : public TsBinaryState {
 
 class TsCoskewnessOp : public TsBinaryOp<TsCoskewnessOp, TsCoskewnessOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x = input.GetLeftColumnData();
     const auto y = input.GetRightColumnData();
@@ -2547,14 +2709,14 @@ public:
     }
 
     // Check if we have enough data points
-    if (!left_buffer.is_full()) { // min_count = window
+    if (!left_buffer.is_full()) {  // min_count = window
       result.fill(std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     // Calculate coskewness
     for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count(i) >= 3) { // Need at least 3 points for meaningful skewness
+      if (count(i) >= 3) {  // Need at least 3 points for meaningful skewness
         // Calculate means
         double mean_x = sum_x(i) / count(i);
         double mean_y = sum_y(i) / count(i);
@@ -2564,12 +2726,12 @@ public:
         double var_y = (sum_y2(i) / count(i)) - (mean_y * mean_y);
 
         // Calculate expected values
-        double E_xy2 = sum_xy2(i) / count(i); // E[XY²]
-        double E_xy = sum_xy(i) / count(i);   // E[XY]
+        double E_xy2 = sum_xy2(i) / count(i);  // E[XY²]
+        double E_xy = sum_xy(i) / count(i);  // E[XY]
 
         // Compute the third moment - final simplified formula
         double third_moment = E_xy2 - 2 * mean_y * E_xy +
-                              mean_x * mean_y * mean_y - mean_x * var_y;
+            mean_x * mean_y * mean_y - mean_x * var_y;
 
         double sigma_x = std::sqrt(var_x);
         double sigma_y = std::sqrt(var_y);
@@ -2593,17 +2755,21 @@ public:
 struct TsConvOpState : public TsBinaryState {
   xt::xtensor<double, 1> weighted_sum;
   xt::xtensor<int, 1> num;
-  TsConvOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock),
-        weighted_sum(xt::zeros<double>({nstock})),
-        num(xt::zeros<int>({nstock})) {}
+  TsConvOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), weighted_sum(xt::zeros<double>({nstock})),
+      num(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(weighted_sum, num);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(weighted_sum, nstock, 0.0);
     expand_tensor(num, nstock, 0);
@@ -2612,7 +2778,8 @@ struct TsConvOpState : public TsBinaryState {
 
 class TsConvOp : public TsBinaryOp<TsConvOp, TsConvOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2662,20 +2829,24 @@ struct TsYwapOpState : public TsBinaryState {
   xt::xtensor<int, 1> left_num;
   xt::xtensor<int, 1> right_num;
 
-  TsYwapOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), left_sum(xt::zeros<double>({nstock})),
-        right_sum(xt::zeros<double>({nstock})),
-        weighted_sum(xt::zeros<double>({nstock})),
-        left_num(xt::zeros<int>({nstock})),
-        right_num(xt::zeros<int>({nstock})) {}
-
-  template <class Archive> void serialize(Archive &ar) {
-    TsBinaryState::serialize(ar);
-    ar(left_sum, right_sum, weighted_sum, left_num,
-       right_num); // 序列化基类的成员变量
+  TsYwapOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), left_sum(xt::zeros<double>({nstock})),
+      right_sum(xt::zeros<double>({nstock})),
+      weighted_sum(xt::zeros<double>({nstock})),
+      left_num(xt::zeros<int>({nstock})), right_num(xt::zeros<int>({nstock}))
+  {
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
+    TsBinaryState::serialize(ar);
+    ar(left_sum, right_sum, weighted_sum, left_num,
+       right_num);  // 序列化基类的成员变量
+  }
+
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(left_sum, nstock, 0.0);
     expand_tensor(right_sum, nstock, 0.0);
@@ -2686,7 +2857,8 @@ struct TsYwapOpState : public TsBinaryState {
 };
 class TsYwapOp : public TsBinaryOp<TsYwapOp, TsYwapOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2755,19 +2927,23 @@ struct TsTwapywapOpState : public TsBinaryState {
   xt::xtensor<int, 1> left_num;
   xt::xtensor<int, 1> right_num;
 
-  TsTwapywapOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock), left_sum(xt::zeros<double>({nstock})),
-        right_sum(xt::zeros<double>({nstock})),
-        weighted_sum(xt::zeros<double>({nstock})),
-        left_num(xt::zeros<int>({nstock})),
-        right_num(xt::zeros<int>({nstock})) {}
+  TsTwapywapOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock), left_sum(xt::zeros<double>({nstock})),
+      right_sum(xt::zeros<double>({nstock})),
+      weighted_sum(xt::zeros<double>({nstock})),
+      left_num(xt::zeros<int>({nstock})), right_num(xt::zeros<int>({nstock}))
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(left_sum, right_sum, weighted_sum, left_num, right_num);
   }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     expand_tensor(left_sum, nstock, 0.0);
     expand_tensor(right_sum, nstock, 0.0);
@@ -2779,7 +2955,8 @@ struct TsTwapywapOpState : public TsBinaryState {
 
 class TsTwapywapOp : public TsBinaryOp<TsTwapywapOp, TsTwapywapOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -2855,22 +3032,28 @@ struct InTsEmaOpState : public BaseState {
   std::vector<bool> has_value;
   std::vector<size_t> nan_counts;
 
-  InTsEmaOpState(size_t window, size_t nstock)
-      : current_ema(xt::zeros<double>({nstock})),
-        has_value(std::vector<bool>(nstock, false)),
-        nan_counts(std::vector<size_t>(nstock, 0)) {}
+  InTsEmaOpState(size_t window, size_t nstock) :
+      current_ema(xt::zeros<double>({nstock})),
+      has_value(std::vector<bool>(nstock, false)),
+      nan_counts(std::vector<size_t>(nstock, 0))
+  {
+  }
 
-  void OnDayBegin() override final {
+  void OnDayBegin() override final
+  {
     current_ema = xt::zeros<double>({current_ema.size()});
     std::fill(has_value.begin(), has_value.end(), false);
     std::fill(nan_counts.begin(), nan_counts.end(), 0);
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     ar(current_ema, has_value, nan_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     expand_tensor(current_ema, nstock, 0.0);
     if (has_value.size() < nstock) {
       // resize会填充新增的部分为设置的默认值
@@ -2882,7 +3065,8 @@ struct InTsEmaOpState : public BaseState {
 
 class InTsEmaOp : public TsUnaryOp<InTsEmaOp, InTsEmaOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -2897,7 +3081,7 @@ public:
     for (size_t i = 0; i < child_output.size(); ++i) {
       if (std::isnan(child_output(i))) {
         // If current input is NaN
-        nan_counts[i]++; // Increment NaN counter
+        nan_counts[i]++;  // Increment NaN counter
 
         // Check if we've exceeded the forgetting window
         if (nan_counts[i] >= FORGETTING_WINDOW) {
@@ -2942,22 +3126,28 @@ struct InTsMeanState : public TsUnaryState {
   xt::xtensor<double, 1> sum;
   xt::xtensor<int, 1> count;
 
-  void OnDayBegin() override final {
+  void OnDayBegin() override final
+  {
     int nstock = sum.size();
     buffer.reset();
     sum = xt::zeros<double>({nstock});
     count = xt::zeros<double>({nstock});
   }
 
-  InTsMeanState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
-  template <class Archive> void serialize(Archive &ar) {
+  InTsMeanState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
     ar(sum, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(count, nstock, 0);
@@ -2966,7 +3156,8 @@ struct InTsMeanState : public TsUnaryState {
 
 class InTsMeanOp : public TsUnaryOp<InTsMeanOp, InTsMeanState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -3007,23 +3198,29 @@ struct InTsStdState : public TsUnaryState {
   xt::xtensor<double, 1> sum_of_squares;
   xt::xtensor<int, 1> count;
 
-  void OnDayBegin() override {
+  void OnDayBegin() override
+  {
     buffer.reset();
     sum = xt::zeros<double>({sum.size()});
     sum_of_squares = xt::zeros<double>({sum_of_squares.size()});
     count = xt::zeros<int>({count.size()});
   }
 
-  InTsStdState(size_t window, size_t nstock)
-      : TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-        sum_of_squares(xt::zeros<double>({nstock})),
-        count(xt::zeros<int>({nstock})) {}
-  template <class Archive> void serialize(Archive &ar) {
+  InTsStdState(size_t window, size_t nstock) :
+      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
+      sum_of_squares(xt::zeros<double>({nstock})),
+      count(xt::zeros<int>({nstock}))
+  {
+  }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsUnaryState::serialize(ar);
-    ar(sum, sum_of_squares, count); // 序列化基类的成员变量
+    ar(sum, sum_of_squares, count);  // 序列化基类的成员变量
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsUnaryState::ExpandStockNumber(nstock);
     expand_tensor(sum, nstock, 0.0);
     expand_tensor(sum_of_squares, nstock, 0.0);
@@ -3033,7 +3230,8 @@ struct InTsStdState : public TsUnaryState {
 
 class InTsStdOp : public TsUnaryOp<InTsStdOp, InTsStdState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
     auto &buffer = GetState().buffer;
@@ -3085,13 +3283,16 @@ template <typename RealOp, typename State>
 class TsBinaryTwoParamOp : public StatefulOperator<State> {
 public:
   TsBinaryTwoParamOp(State &&state, size_t window, double ratio,
-                     const OpInitArgs &init_args)
-      : StatefulOperator<State>(std::move(state), init_args), window_(window),
-        ratio_(ratio) {}
+                     const OpInitArgs &init_args) :
+      StatefulOperator<State>(std::move(state), init_args), window_(window),
+      ratio_(ratio)
+  {
+  }
 
   // Static factory method that derived classes will inherit
   static OperatorPtr Create(const std::vector<Arg> &args,
-                            const OpInitArgs &init_args) {
+                            const OpInitArgs &init_args)
+  {
     if (args.size() != 4 || args[0].GetType() != ArgType::Operator ||
         args[1].GetType() != ArgType::Operator ||
         args[2].GetType() != ArgType::Integer ||
@@ -3106,7 +3307,8 @@ public:
                    ratio, init_args));
   }
 
-  static std::vector<ArgType> ArgTypes() {
+  static std::vector<ArgType> ArgTypes()
+  {
     return {ArgType::Operator, ArgType::Operator, ArgType::Integer,
             ArgType::Double};
   }
@@ -3134,15 +3336,17 @@ public:
       int>>
       topk_positions;
 
-  TsTopkState(size_t window, double ratio, size_t nstock)
-      : TsBinaryState(window, nstock), ratio(ratio), value_map(nstock),
-        valid_y_count(nstock, 0), topk_positions(nstock) {
+  TsTopkState(size_t window, double ratio, size_t nstock) :
+      TsBinaryState(window, nstock), ratio(ratio), value_map(nstock),
+      valid_y_count(nstock, 0), topk_positions(nstock)
+  {
     for (size_t i = 0; i < nstock; ++i) {
       topk_positions[i] = {value_map[i].end(), 0};
     }
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     if (value_map.size() < nstock) {
       value_map.resize(nstock);
@@ -3155,7 +3359,9 @@ public:
     }
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(ratio);
     ar(value_map, valid_y_count);
@@ -3196,11 +3402,14 @@ template <typename RealOp, typename State>
 class TsTopkOp : public TsBinaryTwoParamOp<RealOp, State> {
 public:
   TsTopkOp(State &&state, size_t window, double ratio,
-           const OpInitArgs &init_args)
-      : TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
-                                          init_args) {}
+           const OpInitArgs &init_args) :
+      TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
+                                        init_args)
+  {
+  }
 
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
@@ -3212,7 +3421,6 @@ public:
     int k = std::max(1, static_cast<int>(this->GetWindow() * this->GetRatio()));
     // 如果buffer已满，移除最旧的元素
     if (left_buffer.is_full()) {
-
       size_t x_idx = left_buffer.oldest_index();
       size_t y_idx = right_buffer.oldest_index();
       auto old_left = left_buffer.data(x_idx);
@@ -3224,7 +3432,6 @@ public:
           // 检查是否需要更新topk
           auto it = value_map[i].find(old_right(i));
           if (it != value_map[i].end()) {
-
             it->second.erase(y_idx);
 
             valid_y_count[i]--;
@@ -3335,15 +3542,17 @@ public:
       int>>
       botk_positions;
 
-  TsBotkState(size_t window, double ratio, size_t nstock)
-      : TsBinaryState(window, nstock), ratio(ratio), value_map(nstock),
-        valid_y_count(nstock, 0), botk_positions(nstock) {
+  TsBotkState(size_t window, double ratio, size_t nstock) :
+      TsBinaryState(window, nstock), ratio(ratio), value_map(nstock),
+      valid_y_count(nstock, 0), botk_positions(nstock)
+  {
     for (size_t i = 0; i < nstock; ++i) {
       botk_positions[i] = {value_map[i].end(), 0};
     }
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     if (value_map.size() < nstock) {
       value_map.resize(nstock);
@@ -3356,7 +3565,9 @@ public:
     }
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBinaryState::serialize(ar);
     ar(ratio);
     ar(value_map, valid_y_count);
@@ -3395,11 +3606,14 @@ template <typename RealOp, typename State>
 class TsBotkOp : public TsBinaryTwoParamOp<RealOp, State> {
 public:
   TsBotkOp(State &&state, size_t window, double ratio,
-           const OpInitArgs &init_args)
-      : TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
-                                          init_args) {}
+           const OpInitArgs &init_args) :
+      TsBinaryTwoParamOp<RealOp, State>(std::move(state), window, ratio,
+                                        init_args)
+  {
+  }
 
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
     auto &left_buffer = this->GetState().left_buffer;
@@ -3411,7 +3625,6 @@ public:
     int k = std::max(1, static_cast<int>(this->GetWindow() * this->GetRatio()));
     // 如果buffer已满，移除最旧的元素
     if (left_buffer.is_full()) {
-
       size_t x_idx = left_buffer.oldest_index();
       size_t y_idx = right_buffer.oldest_index();
       auto old_left = left_buffer.data(x_idx);
@@ -3423,7 +3636,6 @@ public:
           // 检查是否需要更新topk
           auto it = value_map[i].find(old_right(i));
           if (it != value_map[i].end()) {
-
             it->second.erase(y_idx);
 
             valid_y_count[i]--;
@@ -3526,16 +3738,21 @@ public:
   std::vector<double> topk_sums;
   std::vector<int> topk_counts;
 
-  TsTopkMeanOpState(size_t window, double ratio, size_t nstock)
-      : TsTopkState(window, ratio, nstock), topk_sums(nstock, 0),
-        topk_counts(nstock, 0) {}
+  TsTopkMeanOpState(size_t window, double ratio, size_t nstock) :
+      TsTopkState(window, ratio, nstock), topk_sums(nstock, 0),
+      topk_counts(nstock, 0)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsTopkState::serialize(ar);
     ar(topk_sums, topk_counts);
   };
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsTopkState::ExpandStockNumber(nstock);
     if (topk_sums.size() < nstock) {
       topk_sums.resize(nstock, 0);
@@ -3548,15 +3765,18 @@ public:
 class TsTopkMeanOp : public TsTopkOp<TsTopkMeanOp, TsTopkMeanOpState> {
 public:
   using TsTopkOp::TsTopkOp;
-  void PushState(double value, int index) {
+  void PushState(double value, int index)
+  {
     GetState().topk_sums[index] += value;
     GetState().topk_counts[index]++;
   }
-  void PopState(double value, int index) {
+  void PopState(double value, int index)
+  {
     GetState().topk_sums[index] -= value;
     GetState().topk_counts[index]--;
   }
-  void CalculateResult(OpOutput &output) {
+  void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &topk_sums = GetState().topk_sums;
     auto &topk_counts = GetState().topk_counts;
@@ -3576,15 +3796,20 @@ struct TsBotkMeanOpState : public TsBotkState {
 public:
   std::vector<double> botk_sums;
   std::vector<int> botk_counts;
-  TsBotkMeanOpState(size_t window, double ratio, size_t nstock)
-      : TsBotkState(window, ratio, nstock), botk_sums(nstock, 0),
-        botk_counts(nstock, 0) {}
-  template <class Archive> void serialize(Archive &ar) {
+  TsBotkMeanOpState(size_t window, double ratio, size_t nstock) :
+      TsBotkState(window, ratio, nstock), botk_sums(nstock, 0),
+      botk_counts(nstock, 0)
+  {
+  }
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBotkState::serialize(ar);
     ar(botk_sums, botk_counts);
   };
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBotkState::ExpandStockNumber(nstock);
     if (botk_sums.size() < nstock) {
       botk_sums.resize(nstock, 0);
@@ -3596,15 +3821,18 @@ public:
 class TsBotkMeanOp : public TsBotkOp<TsBotkMeanOp, TsBotkMeanOpState> {
 public:
   using TsBotkOp::TsBotkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     GetState().botk_sums[index] += value;
     GetState().botk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     GetState().botk_sums[index] -= value;
     GetState().botk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &botk_sums = GetState().botk_sums;
     auto &botk_counts = GetState().botk_counts;
@@ -3629,16 +3857,21 @@ public:
   std::vector<double> topk_sum_of_squares;
   std::vector<int> topk_counts;
 
-  TsTopkStdOpState(size_t window, double ratio, size_t nstock)
-      : TsTopkState(window, ratio, nstock), topk_sums(nstock, 0),
-        topk_sum_of_squares(nstock, 0), topk_counts(nstock, 0) {}
+  TsTopkStdOpState(size_t window, double ratio, size_t nstock) :
+      TsTopkState(window, ratio, nstock), topk_sums(nstock, 0),
+      topk_sum_of_squares(nstock, 0), topk_counts(nstock, 0)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsTopkState::serialize(ar);
     ar(topk_sums, topk_sum_of_squares, topk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsTopkState::ExpandStockNumber(nstock);
     if (topk_sums.size() < nstock) {
       topk_sums.resize(nstock, 0);
@@ -3651,7 +3884,8 @@ public:
 class TsTopkStdOp : public TsTopkOp<TsTopkStdOp, TsTopkStdOpState> {
 public:
   using TsTopkOp::TsTopkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &topk_sums = GetState().topk_sums;
     auto &topk_sum_of_squares = GetState().topk_sum_of_squares;
     auto &topk_counts = GetState().topk_counts;
@@ -3659,7 +3893,8 @@ public:
     topk_sum_of_squares[index] += value * value;
     topk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &topk_sums = GetState().topk_sums;
     auto &topk_sum_of_squares = GetState().topk_sum_of_squares;
     auto &topk_counts = GetState().topk_counts;
@@ -3667,7 +3902,8 @@ public:
     topk_sum_of_squares[index] -= value * value;
     topk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &topk_sums = GetState().topk_sums;
     auto &topk_sum_of_squares = GetState().topk_sum_of_squares;
@@ -3696,16 +3932,21 @@ public:
   std::vector<double> botk_sum_of_squares;
   std::vector<int> botk_counts;
 
-  TsBotkStdOpState(size_t window, double ratio, size_t nstock)
-      : TsBotkState(window, ratio, nstock), botk_sums(nstock, 0),
-        botk_sum_of_squares(nstock, 0), botk_counts(nstock, 0) {}
+  TsBotkStdOpState(size_t window, double ratio, size_t nstock) :
+      TsBotkState(window, ratio, nstock), botk_sums(nstock, 0),
+      botk_sum_of_squares(nstock, 0), botk_counts(nstock, 0)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBotkState::serialize(ar);
     ar(botk_sums, botk_sum_of_squares, botk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBotkState::ExpandStockNumber(nstock);
     if (botk_sums.size() < nstock) {
       botk_sums.resize(nstock, 0);
@@ -3718,7 +3959,8 @@ public:
 class TsBotkStdOp : public TsBotkOp<TsBotkStdOp, TsBotkStdOpState> {
 public:
   using TsBotkOp::TsBotkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &botk_sums = GetState().botk_sums;
     auto &botk_sum_of_squares = GetState().botk_sum_of_squares;
     auto &botk_counts = GetState().botk_counts;
@@ -3726,7 +3968,8 @@ public:
     botk_sum_of_squares[index] += value * value;
     botk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &botk_sums = GetState().botk_sums;
     auto &botk_sum_of_squares = GetState().botk_sum_of_squares;
     auto &botk_counts = GetState().botk_counts;
@@ -3734,7 +3977,8 @@ public:
     botk_sum_of_squares[index] -= value * value;
     botk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &botk_sums = GetState().botk_sums;
     auto &botk_sum_of_squares = GetState().botk_sum_of_squares;
@@ -3762,16 +4006,21 @@ public:
   std::vector<double> sum_of_squares;
   std::vector<int> counts;
 
-  TsTopkRmsOpState(size_t window, double ratio, size_t nstock)
-      : TsTopkState(window, ratio, nstock), sum_of_squares(nstock, 0),
-        counts(nstock, 0) {}
+  TsTopkRmsOpState(size_t window, double ratio, size_t nstock) :
+      TsTopkState(window, ratio, nstock), sum_of_squares(nstock, 0),
+      counts(nstock, 0)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsTopkState::serialize(ar);
     ar(sum_of_squares, counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsTopkState::ExpandStockNumber(nstock);
     if (sum_of_squares.size() < nstock) {
       sum_of_squares.resize(nstock, 0);
@@ -3783,19 +4032,22 @@ public:
 class TsTopkRmsOp : public TsTopkOp<TsTopkRmsOp, TsTopkRmsOpState> {
 public:
   using TsTopkOp::TsTopkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &topk_sum_of_squares = GetState().sum_of_squares;
     auto &topk_counts = GetState().counts;
     topk_sum_of_squares[index] += value * value;
     topk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &topk_sum_of_squares = GetState().sum_of_squares;
     auto &topk_counts = GetState().counts;
     topk_sum_of_squares[index] -= value * value;
     topk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &sum_of_squares = GetState().sum_of_squares;
     auto &counts = GetState().counts;
@@ -3819,16 +4071,21 @@ public:
   std::vector<double> sum_of_squares;
   std::vector<int> counts;
 
-  TsBotkRmsOpState(size_t window, double ratio, size_t nstock)
-      : TsBotkState(window, ratio, nstock), sum_of_squares(nstock, 0),
-        counts(nstock, 0) {}
+  TsBotkRmsOpState(size_t window, double ratio, size_t nstock) :
+      TsBotkState(window, ratio, nstock), sum_of_squares(nstock, 0),
+      counts(nstock, 0)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBotkState::serialize(ar);
     ar(sum_of_squares, counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBotkState::ExpandStockNumber(nstock);
     if (sum_of_squares.size() < nstock) {
       sum_of_squares.resize(nstock, 0);
@@ -3840,19 +4097,22 @@ public:
 class TsBotkRmsOp : public TsBotkOp<TsBotkRmsOp, TsBotkRmsOpState> {
 public:
   using TsBotkOp::TsBotkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &botk_sum_of_squares = GetState().sum_of_squares;
     auto &botk_counts = GetState().counts;
     botk_sum_of_squares[index] += value * value;
     botk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &botk_sum_of_squares = GetState().sum_of_squares;
     auto &botk_counts = GetState().counts;
     botk_sum_of_squares[index] -= value * value;
     botk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &sum_of_squares = GetState().sum_of_squares;
     auto &counts = GetState().counts;
@@ -3872,19 +4132,23 @@ public:
 };
 
 struct TsFilterTopRatioOpState : public TsBinaryState {
+  std::vector<RankRedBlackTree> rank_trees;  // 每只股票一棵红黑树
 
-  std::vector<RankRedBlackTree> rank_trees; // 每只股票一棵红黑树
+  TsFilterTopRatioOpState(size_t window, double ratio, size_t nstock) :
+      TsBinaryState(window, nstock), rank_trees(nstock)
+  {
+  }
 
-  TsFilterTopRatioOpState(size_t window, double ratio, size_t nstock)
-      : TsBinaryState(window, nstock), rank_trees(nstock) {}
-
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     if (rank_trees.size() < nstock) {
       rank_trees.resize(nstock);
     }
   }
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     ar(left_buffer, right_buffer);
     if (typename Archive::is_loading()) {
       size_t nstock = rank_trees.size();
@@ -3907,7 +4171,8 @@ struct TsFilterTopRatioOpState : public TsBinaryState {
 class TsFilterTopRatioOp
     : public TsBinaryTwoParamOp<TsFilterTopRatioOp, TsFilterTopRatioOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -3930,7 +4195,7 @@ public:
     right_buffer.push(right_output);
 
     // 处理新数据前先准备结果数组
-    result.fill(std::numeric_limits<double>::quiet_NaN()); // 默认为NaN
+    result.fill(std::numeric_limits<double>::quiet_NaN());  // 默认为NaN
 
     // 将新数据添加到树中并处理
     for (size_t i = 0; i < Nstock(); ++i) {
@@ -3967,20 +4232,24 @@ public:
 };
 
 struct TsFilterBotRatioOpState : public TsBinaryState {
+  std::vector<RankRedBlackTree> rank_trees;  // 每只股票一棵红黑树
 
-  std::vector<RankRedBlackTree> rank_trees; // 每只股票一棵红黑树
+  TsFilterBotRatioOpState(size_t window, double ratio, size_t nstock) :
+      TsBinaryState(window, nstock), rank_trees(nstock)
+  {
+  }
 
-  TsFilterBotRatioOpState(size_t window, double ratio, size_t nstock)
-      : TsBinaryState(window, nstock), rank_trees(nstock) {}
-
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     TsBinaryState::ExpandStockNumber(nstock);
     if (rank_trees.size() < nstock) {
       rank_trees.resize(nstock);
     }
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     ar(left_buffer, right_buffer);
     if (typename Archive::is_loading()) {
       size_t nstock = rank_trees.size();
@@ -4003,7 +4272,8 @@ struct TsFilterBotRatioOpState : public TsBinaryState {
 class TsFilterBotRatioOp
     : public TsBinaryTwoParamOp<TsFilterBotRatioOp, TsFilterBotRatioOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -4026,7 +4296,7 @@ public:
     right_buffer.push(right_output);
 
     // 处理新数据前先准备结果数组
-    result.fill(std::numeric_limits<double>::quiet_NaN()); // 默认为NaN
+    result.fill(std::numeric_limits<double>::quiet_NaN());  // 默认为NaN
 
     // 将新数据添加到树中并处理
     for (size_t i = 0; i < Nstock(); ++i) {
@@ -4062,14 +4332,17 @@ public:
 };
 
 struct TsFilterUpOpState : public TsBinaryState {
-  TsFilterUpOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock) {}
+  TsFilterUpOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock)
+  {
+  }
 };
 
 // TsFilterUpOp: Filter X values if Y is bigger than previous window value
 class TsFilterUpOp : public TsBinaryOp<TsFilterUpOp, TsFilterUpOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -4078,7 +4351,7 @@ public:
     auto &left_buffer = state.left_buffer;
     auto &right_buffer = state.right_buffer;
 
-    result.fill(std::numeric_limits<double>::quiet_NaN()); // Default to NaN
+    result.fill(std::numeric_limits<double>::quiet_NaN());  // Default to NaN
 
     // Only proceed if we have at least `window_` values in buffer
     if (right_buffer.size() >= GetWindow()) {
@@ -4095,7 +4368,7 @@ public:
         if (GetWindow() <= right_buffer.size()) {
           size_t prev_idx = (right_buffer.last_index() +
                              right_buffer.capacity() - GetWindow() + 1) %
-                            right_buffer.capacity();
+              right_buffer.capacity();
           prev_y = right_buffer.data(prev_idx)(i);
         }
 
@@ -4115,14 +4388,17 @@ public:
   using TsBinaryOp::TsBinaryOp;
 };
 struct TsFilterDownOpState : public TsBinaryState {
-  TsFilterDownOpState(size_t window, size_t nstock)
-      : TsBinaryState(window, nstock) {}
+  TsFilterDownOpState(size_t window, size_t nstock) :
+      TsBinaryState(window, nstock)
+  {
+  }
 };
 
 // TsFilterDownOp: Filter X values if Y is smaller than previous window value
 class TsFilterDownOp : public TsBinaryOp<TsFilterDownOp, TsFilterDownOpState> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -4131,7 +4407,7 @@ public:
     auto &left_buffer = state.left_buffer;
     auto &right_buffer = state.right_buffer;
 
-    result.fill(std::numeric_limits<double>::quiet_NaN()); // Default to NaN
+    result.fill(std::numeric_limits<double>::quiet_NaN());  // Default to NaN
 
     // Only proceed if we have at least `window_` values in buffer
     if (right_buffer.size() >= GetWindow()) {
@@ -4148,7 +4424,7 @@ public:
         if (GetWindow() <= right_buffer.size()) {
           size_t prev_idx = (right_buffer.last_index() +
                              right_buffer.capacity() - GetWindow() + 1) %
-                            right_buffer.capacity();
+              right_buffer.capacity();
           prev_y = right_buffer.data(prev_idx)(i);
         }
 
@@ -4174,16 +4450,21 @@ public:
   std::vector<double> topk_sum_of_squares;
   std::vector<int> topk_counts;
 
-  TsTopkSquareMeanOpState(size_t window, double ratio, size_t nstock)
-      : TsTopkState(window, ratio, nstock), topk_sum_of_squares(nstock, 0),
-        topk_counts(nstock, 0) {}
+  TsTopkSquareMeanOpState(size_t window, double ratio, size_t nstock) :
+      TsTopkState(window, ratio, nstock), topk_sum_of_squares(nstock, 0),
+      topk_counts(nstock, 0)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsTopkState::serialize(ar);
     ar(topk_sum_of_squares, topk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsTopkState::ExpandStockNumber(nstock);
     if (topk_sum_of_squares.size() < nstock) {
       topk_sum_of_squares.resize(nstock, 0);
@@ -4196,15 +4477,18 @@ class TsTopkSquareMeanOp
     : public TsTopkOp<TsTopkSquareMeanOp, TsTopkSquareMeanOpState> {
 public:
   using TsTopkOp::TsTopkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     GetState().topk_sum_of_squares[index] += value * value;
     GetState().topk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     GetState().topk_sum_of_squares[index] -= value * value;
     GetState().topk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &topk_sum_of_squares = GetState().topk_sum_of_squares;
     auto &topk_counts = GetState().topk_counts;
@@ -4226,16 +4510,21 @@ public:
   std::vector<double> botk_sum_of_squares;
   std::vector<int> botk_counts;
 
-  TsBotkSquareMeanOpState(size_t window, double ratio, size_t nstock)
-      : TsBotkState(window, ratio, nstock), botk_sum_of_squares(nstock, 0),
-        botk_counts(nstock, 0) {}
+  TsBotkSquareMeanOpState(size_t window, double ratio, size_t nstock) :
+      TsBotkState(window, ratio, nstock), botk_sum_of_squares(nstock, 0),
+      botk_counts(nstock, 0)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBotkState::serialize(ar);
     ar(botk_sum_of_squares, botk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBotkState::ExpandStockNumber(nstock);
     if (botk_sum_of_squares.size() < nstock) {
       botk_sum_of_squares.resize(nstock, 0);
@@ -4248,15 +4537,18 @@ class TsBotkSquareMeanOp
     : public TsBotkOp<TsBotkSquareMeanOp, TsBotkSquareMeanOpState> {
 public:
   using TsBotkOp::TsBotkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     GetState().botk_sum_of_squares[index] += value * value;
     GetState().botk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     GetState().botk_sum_of_squares[index] -= value * value;
     GetState().botk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &botk_sum_of_squares = GetState().botk_sum_of_squares;
     auto &botk_counts = GetState().botk_counts;
@@ -4276,21 +4568,25 @@ struct TsTopkSkewOpState : public TsTopkState {
 public:
   // 求skew维护的内容
   std::vector<double> topk_sum_x;  // Sum of X
-  std::vector<double> topk_sum_x2; // Sum of X^2
-  std::vector<double> topk_sum_x3; // Sum of X^3
-  std::vector<int> topk_counts;    // Count of valid elements
+  std::vector<double> topk_sum_x2;  // Sum of X^2
+  std::vector<double> topk_sum_x3;  // Sum of X^3
+  std::vector<int> topk_counts;  // Count of valid elements
 
-  TsTopkSkewOpState(size_t window, double ratio, size_t nstock)
-      : TsTopkState(window, ratio, nstock), topk_sum_x(nstock, 0),
-        topk_sum_x2(nstock, 0), topk_sum_x3(nstock, 0), topk_counts(nstock, 0) {
+  TsTopkSkewOpState(size_t window, double ratio, size_t nstock) :
+      TsTopkState(window, ratio, nstock), topk_sum_x(nstock, 0),
+      topk_sum_x2(nstock, 0), topk_sum_x3(nstock, 0), topk_counts(nstock, 0)
+  {
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsTopkState::serialize(ar);
     ar(topk_sum_x, topk_sum_x2, topk_sum_x3, topk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsTopkState::ExpandStockNumber(nstock);
     if (topk_sum_x.size() < nstock) {
       topk_sum_x.resize(nstock, 0);
@@ -4304,7 +4600,8 @@ public:
 class TsTopkSkewOp : public TsTopkOp<TsTopkSkewOp, TsTopkSkewOpState> {
 public:
   using TsTopkOp::TsTopkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
     auto &topk_sum_x3 = GetState().topk_sum_x3;
@@ -4314,7 +4611,8 @@ public:
     topk_sum_x3[index] += value * value * value;
     topk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
     auto &topk_sum_x3 = GetState().topk_sum_x3;
@@ -4324,7 +4622,8 @@ public:
     topk_sum_x3[index] -= value * value * value;
     topk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
@@ -4339,8 +4638,8 @@ public:
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
           double m3 = (topk_sum_x3[i] / topk_counts[i]) -
-                      3 * mean * (topk_sum_x2[i] / topk_counts[i]) +
-                      2 * mean * mean * mean;
+              3 * mean * (topk_sum_x2[i] / topk_counts[i]) +
+              2 * mean * mean * mean;
 
           if (FloatUtils::isLess(stddev, 1e-9)) {
             result(i) = std::numeric_limits<double>::quiet_NaN();
@@ -4362,21 +4661,25 @@ public:
 struct TsBotkSkewOpState : public TsBotkState {
 public:
   std::vector<double> botk_sum_x;  // Sum of X
-  std::vector<double> botk_sum_x2; // Sum of X^2
-  std::vector<double> botk_sum_x3; // Sum of X^3
-  std::vector<int> botk_counts;    // Count of valid elements
+  std::vector<double> botk_sum_x2;  // Sum of X^2
+  std::vector<double> botk_sum_x3;  // Sum of X^3
+  std::vector<int> botk_counts;  // Count of valid elements
 
-  TsBotkSkewOpState(size_t window, double ratio, size_t nstock)
-      : TsBotkState(window, ratio, nstock), botk_sum_x(nstock, 0),
-        botk_sum_x2(nstock, 0), botk_sum_x3(nstock, 0), botk_counts(nstock, 0) {
+  TsBotkSkewOpState(size_t window, double ratio, size_t nstock) :
+      TsBotkState(window, ratio, nstock), botk_sum_x(nstock, 0),
+      botk_sum_x2(nstock, 0), botk_sum_x3(nstock, 0), botk_counts(nstock, 0)
+  {
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBotkState::serialize(ar);
     ar(botk_sum_x, botk_sum_x2, botk_sum_x3, botk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBotkState::ExpandStockNumber(nstock);
     if (botk_sum_x.size() < nstock) {
       botk_sum_x.resize(nstock, 0);
@@ -4390,7 +4693,8 @@ public:
 class TsBotkSkewOp : public TsBotkOp<TsBotkSkewOp, TsBotkSkewOpState> {
 public:
   using TsBotkOp::TsBotkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
     auto &botk_sum_x3 = GetState().botk_sum_x3;
@@ -4400,7 +4704,8 @@ public:
     botk_sum_x3[index] += value * value * value;
     botk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
     auto &botk_sum_x3 = GetState().botk_sum_x3;
@@ -4410,7 +4715,8 @@ public:
     botk_sum_x3[index] -= value * value * value;
     botk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
@@ -4426,8 +4732,8 @@ public:
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
           double m3 = (botk_sum_x3[i] / botk_counts[i]) -
-                      3 * mean * (botk_sum_x2[i] / botk_counts[i]) +
-                      2 * mean * mean * mean;
+              3 * mean * (botk_sum_x2[i] / botk_counts[i]) +
+              2 * mean * mean * mean;
 
           if (FloatUtils::isLess(stddev, 1e-9)) {
             result(i) = std::numeric_limits<double>::quiet_NaN();
@@ -4450,21 +4756,25 @@ struct TsTopkRawSkewOpState : public TsTopkState {
 public:
   // 求skew维护的内容
   std::vector<double> topk_sum_x;  // Sum of X
-  std::vector<double> topk_sum_x2; // Sum of X^2
-  std::vector<double> topk_sum_x3; // Sum of X^3
-  std::vector<int> topk_counts;    // Count of valid elements
+  std::vector<double> topk_sum_x2;  // Sum of X^2
+  std::vector<double> topk_sum_x3;  // Sum of X^3
+  std::vector<int> topk_counts;  // Count of valid elements
 
-  TsTopkRawSkewOpState(size_t window, double ratio, size_t nstock)
-      : TsTopkState(window, ratio, nstock), topk_sum_x(nstock, 0),
-        topk_sum_x2(nstock, 0), topk_sum_x3(nstock, 0), topk_counts(nstock, 0) {
+  TsTopkRawSkewOpState(size_t window, double ratio, size_t nstock) :
+      TsTopkState(window, ratio, nstock), topk_sum_x(nstock, 0),
+      topk_sum_x2(nstock, 0), topk_sum_x3(nstock, 0), topk_counts(nstock, 0)
+  {
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsTopkState::serialize(ar);
     ar(topk_sum_x, topk_sum_x2, topk_sum_x3, topk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsTopkState::ExpandStockNumber(nstock);
     if (topk_sum_x.size() < nstock) {
       topk_sum_x.resize(nstock, 0);
@@ -4478,7 +4788,8 @@ public:
 class TsTopkRawSkewOp : public TsTopkOp<TsTopkRawSkewOp, TsTopkRawSkewOpState> {
 public:
   using TsTopkOp::TsTopkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
     auto &topk_sum_x3 = GetState().topk_sum_x3;
@@ -4488,7 +4799,8 @@ public:
     topk_sum_x3[index] += value * value * value;
     topk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
     auto &topk_sum_x3 = GetState().topk_sum_x3;
@@ -4498,7 +4810,8 @@ public:
     topk_sum_x3[index] -= value * value * value;
     topk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &topk_sum_x = GetState().topk_sum_x;
     auto &topk_sum_x2 = GetState().topk_sum_x2;
@@ -4535,21 +4848,25 @@ struct TsBotkRawSkewOpState : public TsBotkState {
 public:
   // 求skew维护的内容
   std::vector<double> botk_sum_x;  // Sum of X
-  std::vector<double> botk_sum_x2; // Sum of X^2
-  std::vector<double> botk_sum_x3; // Sum of X^3
-  std::vector<int> botk_counts;    // Count of valid elements
+  std::vector<double> botk_sum_x2;  // Sum of X^2
+  std::vector<double> botk_sum_x3;  // Sum of X^3
+  std::vector<int> botk_counts;  // Count of valid elements
 
-  TsBotkRawSkewOpState(size_t window, double ratio, size_t nstock)
-      : TsBotkState(window, ratio, nstock), botk_sum_x(nstock, 0),
-        botk_sum_x2(nstock, 0), botk_sum_x3(nstock, 0), botk_counts(nstock, 0) {
+  TsBotkRawSkewOpState(size_t window, double ratio, size_t nstock) :
+      TsBotkState(window, ratio, nstock), botk_sum_x(nstock, 0),
+      botk_sum_x2(nstock, 0), botk_sum_x3(nstock, 0), botk_counts(nstock, 0)
+  {
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     TsBotkState::serialize(ar);
     ar(botk_sum_x, botk_sum_x2, botk_sum_x3, botk_counts);
   }
 
-  void ExpandStockNumber(size_t nstock) override {
+  void ExpandStockNumber(size_t nstock) override
+  {
     TsBotkState::ExpandStockNumber(nstock);
     if (botk_sum_x.size() < nstock) {
       botk_sum_x.resize(nstock, 0);
@@ -4563,7 +4880,8 @@ public:
 class TsBotkRawSkewOp : public TsBotkOp<TsBotkRawSkewOp, TsBotkRawSkewOpState> {
 public:
   using TsBotkOp::TsBotkOp;
-  inline void PushState(double value, int index) {
+  inline void PushState(double value, int index)
+  {
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
     auto &botk_sum_x3 = GetState().botk_sum_x3;
@@ -4573,7 +4891,8 @@ public:
     botk_sum_x3[index] += value * value * value;
     botk_counts[index]++;
   }
-  inline void PopState(double value, int index) {
+  inline void PopState(double value, int index)
+  {
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
     auto &botk_sum_x3 = GetState().botk_sum_x3;
@@ -4583,7 +4902,8 @@ public:
     botk_sum_x3[index] -= value * value * value;
     botk_counts[index]--;
   }
-  inline void CalculateResult(OpOutput &output) {
+  inline void CalculateResult(OpOutput &output)
+  {
     auto result = output.GetColumn();
     auto &botk_sum_x = GetState().botk_sum_x;
     auto &botk_sum_x2 = GetState().botk_sum_x2;
@@ -4616,4 +4936,4 @@ public:
 public:
 };
 
-} // namespace factor_compute
+}  // namespace factor_compute

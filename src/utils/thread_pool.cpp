@@ -2,7 +2,8 @@
 
 namespace factor_compute {
 
-ThreadPool::ThreadPool(size_t thread_num) {
+ThreadPool::ThreadPool(size_t thread_num)
+{
   if (thread_num == 0) {
     thread_num = std::thread::hardware_concurrency();
     if (thread_num == 0) {
@@ -16,7 +17,8 @@ ThreadPool::ThreadPool(size_t thread_num) {
   }
 }
 
-ThreadPool::~ThreadPool() {
+ThreadPool::~ThreadPool()
+{
   {
     std::lock_guard<std::mutex> lock(mutex_);
     stopping_ = true;
@@ -30,17 +32,22 @@ ThreadPool::~ThreadPool() {
   }
 }
 
-void ThreadPool::SubmitVoid(std::function<void()> task) {
-  Enqueue([this, task = std::move(task)]() mutable {
-    try {
-      task();
-    } catch (...) {
-      RecordException(std::current_exception());
-    }
-  });
+void ThreadPool::SubmitVoid(std::function<void()> task)
+{
+  Enqueue(
+      [this, task = std::move(task)]() mutable
+      {
+        try {
+          task();
+        }
+        catch (...) {
+          RecordException(std::current_exception());
+        }
+      });
 }
 
-void ThreadPool::WaitAll() {
+void ThreadPool::WaitAll()
+{
   std::exception_ptr exception;
   {
     std::unique_lock<std::mutex> lock(mutex_);
@@ -55,17 +62,20 @@ void ThreadPool::WaitAll() {
   }
 }
 
-size_t ThreadPool::GetThreadNum() const {
+size_t ThreadPool::GetThreadNum() const
+{
   std::lock_guard<std::mutex> lock(mutex_);
   return workers_.size();
 }
 
-size_t ThreadPool::PendingTasks() const {
+size_t ThreadPool::PendingTasks() const
+{
   std::lock_guard<std::mutex> lock(mutex_);
   return tasks_.size();
 }
 
-void ThreadPool::Enqueue(std::function<void()> task) {
+void ThreadPool::Enqueue(std::function<void()> task)
+{
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (stopping_) {
@@ -76,7 +86,8 @@ void ThreadPool::Enqueue(std::function<void()> task) {
   task_cv_.notify_one();
 }
 
-void ThreadPool::WorkerLoop() {
+void ThreadPool::WorkerLoop()
+{
   while (true) {
     std::function<void()> task;
     {
@@ -104,11 +115,12 @@ void ThreadPool::WorkerLoop() {
   }
 }
 
-void ThreadPool::RecordException(std::exception_ptr exception) {
+void ThreadPool::RecordException(std::exception_ptr exception)
+{
   std::lock_guard<std::mutex> lock(mutex_);
   if (!first_exception_) {
     first_exception_ = exception;
   }
 }
 
-} // namespace factor_compute
+}  // namespace factor_compute

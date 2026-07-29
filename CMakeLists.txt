@@ -18,7 +18,7 @@ endif()
 
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 
-# std::span is part of the public FactorTree API.
+# std::span is part of the public Executor API.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -78,10 +78,8 @@ endif()
 
 # 添加源文件
 set(SOURCES
-    src/dag_graph.cpp
     src/executor.cpp
     src/factor_graph.cpp
-    src/factor_tree.cpp
     src/graph_partition/subgraph_partitioner.cpp
     src/utils/factor_utils.cpp
     src/utils/thread_pool.cpp
@@ -190,10 +188,8 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libFactorTree_merged.a
 
 # 安装头文件 - 只安装特定的公开API头文件
 install(FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/dag_graph.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/executor.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_graph.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_tree.h"
     DESTINATION include/factor_tree
     COMPONENT dev)
 

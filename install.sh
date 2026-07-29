@@ -233,9 +233,10 @@ fi
 
 echo "示例代码:"
 echo -e "${GREEN}init_args = ft.InitArgs(10, 40)  # 10只股票, 每日40批数据${NC}"
-echo -e "${GREEN}tree = ft.FactorTree(init_args)${NC}"
-echo -e "${GREEN}tree.create_tree(\"ts_mean(@open, 5)\")${NC}"
-echo -e "${GREEN}result = tree.update({\"open\": data})  # data是numpy数组${NC}"
+echo -e "${GREEN}config = ft.ExecutorConfig(); config.init_args = init_args${NC}"
+echo -e "${GREEN}graph = ft.BuildFactorGraph([\"open\"], [\"ts_mean(open, 5)\"])${NC}"
+echo -e "${GREEN}executor = ft.CreateExecutor(graph, config)${NC}"
+echo -e "${GREEN}result = executor.Execute([data])  # data是numpy数组${NC}"
 echo
 
 # C++编译示例，根据安装位置提供不同命令

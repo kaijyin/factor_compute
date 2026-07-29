@@ -1,6 +1,3 @@
-#include "executor.h"
-#include "utils/factor_utils.h"
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -17,13 +14,15 @@
 #include <utility>
 #include <vector>
 
+#include "executor.h"
+#include "utils/factor_utils.h"
+
 namespace {
 
 using Clock = std::chrono::steady_clock;
-using factor_compute::DagGraph;
 using factor_compute::Executor;
+using factor_compute::FactorGraph;
 using factor_compute::InitArgs;
-using factor_compute::InitArgsPtr;
 using factor_compute::InputColumns;
 using factor_compute::OutputColumns;
 
@@ -94,7 +93,7 @@ struct Config {
 
 struct GraphCase {
   std::string name;
-  std::shared_ptr<const DagGraph> graph;
+  std::shared_ptr<const FactorGraph> graph;
   size_t node_count;
   size_t factor_count;
 };
@@ -111,13 +110,15 @@ struct Measurement {
   double checksum;
 };
 
-void ClobberMemory() {
+void ClobberMemory()
+{
 #if defined(__GNUC__) || defined(__clang__)
   asm volatile("" : : : "memory");
 #endif
 }
 
-size_t ParsePositiveSize(const std::string &value, const std::string &name) {
+size_t ParsePositiveSize(const std::string &value, const std::string &name)
+{
   size_t consumed = 0;
   const size_t parsed = std::stoull(value, &consumed);
   if (parsed == 0 || consumed != value.size()) {
@@ -126,7 +127,8 @@ size_t ParsePositiveSize(const std::string &value, const std::string &name) {
   return parsed;
 }
 
-Config ParseConfig(int argc, char **argv) {
+Config ParseConfig(int argc, char **argv)
+{
   if (argc != 1 && argc != 3 && argc != 7) {
     throw std::invalid_argument(
         "usage: executor_bench [--case case_name | iterations samples warmup "
@@ -142,9 +144,8 @@ Config ParseConfig(int argc, char **argv) {
     const std::string case_name = argv[2];
     const auto selected_case =
         std::find_if(config.cases.begin(), config.cases.end(),
-                     [&case_name](const BenchmarkCase &benchmark_case) {
-                       return benchmark_case.name == case_name;
-                     });
+                     [&case_name](const BenchmarkCase &benchmark_case)
+                     { return benchmark_case.name == case_name; });
     if (selected_case == config.cases.end()) {
       throw std::invalid_argument("unknown benchmark case: " + case_name);
     }
@@ -165,14 +166,16 @@ Config ParseConfig(int argc, char **argv) {
 }
 
 size_t CheckedMultiply(size_t left, size_t right,
-                       const std::string &description) {
+                       const std::string &description)
+{
   if (left > std::numeric_limits<size_t>::max() / right) {
     throw std::overflow_error(description + " overflows size_t");
   }
   return left * right;
 }
 
-std::vector<std::string> BuildFields() {
+std::vector<std::string> BuildFields()
+{
   std::vector<std::string> fields;
   fields.reserve(kFieldCount);
   for (size_t field = 0; field < kFieldCount; ++field) {
@@ -181,30 +184,33 @@ std::vector<std::string> BuildFields() {
   return fields;
 }
 
-std::string ExtendFactorExpression(std::string expression) {
+std::string ExtendFactorExpression(std::string expression)
+{
   for (size_t depth = 0; depth < kGraphDepth; ++depth) {
     switch (depth % 3) {
-    case 0:
-      expression = "multiply(" + expression + ",1.0001)";
-      break;
-    case 1:
-      expression = "add(" + expression + ",0.01)";
-      break;
-    case 2:
-      expression = "abs(" + expression + ")";
-      break;
+      case 0:
+        expression = "multiply(" + expression + ",1.0001)";
+        break;
+      case 1:
+        expression = "add(" + expression + ",0.01)";
+        break;
+      case 2:
+        expression = "abs(" + expression + ")";
+        break;
     }
   }
   return expression;
 }
 
-std::string BuildFactorExpression(size_t factor) {
+std::string BuildFactorExpression(size_t factor)
+{
   return ExtendFactorExpression("add(@f" +
                                 std::to_string(factor % kFieldCount) + "," +
                                 std::to_string(factor + 1) + ")");
 }
 
-GraphCase BuildGraphCase(size_t factor_count, GraphShape graph_shape) {
+GraphCase BuildGraphCase(size_t factor_count, GraphShape graph_shape)
+{
   const std::vector<std::string> fields = BuildFields();
   std::vector<std::string> expressions;
   std::string shape_name = "independent";
@@ -220,58 +226,65 @@ GraphCase BuildGraphCase(size_t factor_count, GraphShape graph_shape) {
     }
   }
 
-  auto graph = std::make_shared<const DagGraph>(
-      factor_compute::FactorUtils::BuildDagGraph(fields, expressions));
+  auto graph = factor_compute::BuildFactorGraph(fields, expressions);
   return {
       .name = shape_name + "_factors_" + std::to_string(factor_count) +
-              "_depth_" + std::to_string(kGraphDepth),
+          "_depth_" + std::to_string(kGraphDepth),
       .graph = graph,
-      .node_count = graph->GetNodes().size(),
+      .node_count = graph->GetNodeCount(),
       .factor_count = expressions.size(),
   };
 }
 
-std::string ExecutorName(ExecutorKind kind) {
+std::string ExecutorName(ExecutorKind kind)
+{
   switch (kind) {
-  case ExecutorKind::kSequential:
-    return "sequential";
-  case ExecutorKind::kParallel:
-    return "parallel";
-  case ExecutorKind::kSubgraph:
-    return "subgraph";
+    case ExecutorKind::kSequential:
+      return "sequential";
+    case ExecutorKind::kParallel:
+      return "parallel";
+    case ExecutorKind::kSubgraph:
+      return "subgraph";
   }
   throw std::invalid_argument("unknown executor kind");
 }
 
-std::unique_ptr<Executor> MakeExecutor(ExecutorKind kind,
-                                       const InitArgsPtr &init_args,
-                                       size_t thread_count) {
+std::unique_ptr<Executor> MakeExecutor(
+    ExecutorKind kind, const std::shared_ptr<const FactorGraph> &graph,
+    const InitArgs &init_args, size_t thread_count)
+{
+  factor_compute::ExecutorConfig config{
+      .init_args = init_args,
+  };
   switch (kind) {
-  case ExecutorKind::kSequential:
-    return std::make_unique<factor_compute::SequentialExecutor>(init_args);
-  case ExecutorKind::kParallel:
-    return std::make_unique<factor_compute::ParallelExecutor>(init_args,
-                                                              thread_count);
-  case ExecutorKind::kSubgraph:
-    return std::make_unique<factor_compute::SubgraphExecutor>(
-        init_args, thread_count,
-        factor_compute::SubgraphPartitionOptions{
-            .partition_count = thread_count,
-            .solver_time_limit_seconds = 0.0,
-        });
+    case ExecutorKind::kSequential:
+      config.strategy = factor_compute::ExecutorStrategy::kSequential;
+      break;
+    case ExecutorKind::kParallel:
+      config.strategy = factor_compute::ExecutorStrategy::kParallel;
+      break;
+    case ExecutorKind::kSubgraph:
+      config.strategy = factor_compute::ExecutorStrategy::kSubgraph;
+      config.subgraph_partition_options =
+          factor_compute::SubgraphPartitionOptions{
+              .partition_count = thread_count,
+              .solver_time_limit_seconds = 0.0,
+          };
+      break;
   }
-  throw std::invalid_argument("unknown executor kind");
+  return factor_compute::CreateExecutor(graph, config);
 }
 
-void FillColumn(std::span<double> column, size_t field) {
+void FillColumn(std::span<double> column, size_t field)
+{
   for (size_t index = 0; index < column.size(); ++index) {
-    column[index] =
-        1.0 + static_cast<double>(field) * 0.1 +
+    column[index] = 1.0 + static_cast<double>(field) * 0.1 +
         static_cast<double>((index * 37 + field * 13) % 1009) / 1009.0;
   }
 }
 
-double Checksum(const std::vector<std::vector<double>> &outputs) {
+double Checksum(const std::vector<std::vector<double>> &outputs)
+{
   double checksum = 0.0;
   for (const std::vector<double> &output : outputs) {
     if (!output.empty()) {
@@ -281,18 +294,19 @@ double Checksum(const std::vector<std::vector<double>> &outputs) {
   return std::isfinite(checksum) ? checksum : 0.0;
 }
 
-double Median(std::vector<double> samples) {
+double Median(std::vector<double> samples)
+{
   std::sort(samples.begin(), samples.end());
   return samples[samples.size() / 2];
 }
 
 Measurement Measure(const GraphCase &graph_case, ExecutorKind executor_kind,
                     size_t thread_count, size_t stock_count,
-                    const Config &config, const std::string &case_name) {
-  const auto init_args = std::make_shared<InitArgs>(stock_count, thread_count);
+                    const Config &config, const std::string &case_name)
+{
+  const InitArgs init_args(stock_count, thread_count);
   std::unique_ptr<Executor> executor =
-      MakeExecutor(executor_kind, init_args, thread_count);
-  executor->Build(graph_case.graph);
+      MakeExecutor(executor_kind, graph_case.graph, init_args, thread_count);
 
   std::vector<std::vector<double>> inputs(graph_case.graph->GetFields().size(),
                                           std::vector<double>(stock_count));
@@ -345,7 +359,8 @@ Measurement Measure(const GraphCase &graph_case, ExecutorKind executor_kind,
   };
 }
 
-void PrintHeader(const Config &config) {
+void PrintHeader(const Config &config)
+{
   std::cout << "# executor benchmark\n"
             << "# hardware_threads=" << std::thread::hardware_concurrency()
             << '\n'
@@ -365,8 +380,8 @@ void PrintHeader(const Config &config) {
             << std::flush;
 }
 
-void PrintMeasurement(const Measurement &measurement,
-                      double sequential_seconds) {
+void PrintMeasurement(const Measurement &measurement, double sequential_seconds)
+{
   const size_t values_per_execute =
       CheckedMultiply(measurement.stock_count, measurement.factor_count,
                       "stock_count * factor_count");
@@ -384,7 +399,8 @@ void PrintMeasurement(const Measurement &measurement,
             << std::flush;
 }
 
-void RunBenchmarks(const Config &config) {
+void RunBenchmarks(const Config &config)
+{
   PrintHeader(config);
   for (const BenchmarkCase &benchmark_case : config.cases) {
     const GraphCase graph_case =
@@ -406,14 +422,16 @@ void RunBenchmarks(const Config &config) {
   }
 }
 
-} // namespace
+}  // namespace
 
-int main(int argc, char **argv) {
+int main(int argc, char **argv)
+{
   try {
     const Config config = ParseConfig(argc, argv);
     RunBenchmarks(config);
     return EXIT_SUCCESS;
-  } catch (const std::exception &error) {
+  }
+  catch (const std::exception &error) {
     std::cerr << "benchmark failed: " << error.what() << '\n';
     return EXIT_FAILURE;
   }

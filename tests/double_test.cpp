@@ -4,30 +4,31 @@
 #include <limits>
 
 // 安全除法函数（处理特殊情况）
-double
-safe_divide(double numerator, double denominator,
-            double fill_value = std::numeric_limits<double>::quiet_NaN()) {
+double safe_divide(double numerator, double denominator,
+                   double fill_value = std::numeric_limits<double>::quiet_NaN())
+{
   if (denominator == 0.0) {
-    return fill_value; // 如果除数为0，返回填充值
+    return fill_value;  // 如果除数为0，返回填充值
   }
 
   double result = numerator / denominator;
 
   // 检查结果是否为无穷大
   if (std::isinf(result)) {
-    return fill_value; // 如果结果溢出，返回填充值
+    return fill_value;  // 如果结果溢出，返回填充值
   }
 
   // 检查结果是否为非常接近零的值（潜在下溢）
   if (result != 0.0 && std::fabs(result) < std::numeric_limits<double>::min()) {
-    return 0.0; // 返回精确的零
+    return 0.0;  // 返回精确的零
   }
 
   return result;
 }
 
-int main() {
-  std::cout << std::setprecision(20); // 设置高精度输出
+int main()
+{
+  std::cout << std::setprecision(20);  // 设置高精度输出
   std::cout << "===== Double 精度测试 =====" << std::endl;
 
   // 显示 double 的限制
@@ -37,7 +38,7 @@ int main() {
             << std::endl;
 
   double normal_num = 1e-300;
-  double very_large = 1e308; // 接近 double 最大值
+  double very_large = 1e308;  // 接近 double 最大值
   double result1 = normal_num / very_large;
 
   //   result:0

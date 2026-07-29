@@ -1,11 +1,7 @@
 #pragma once
 
-#include <cereal/archives/binary.hpp>
-#include <xtensor/xadapt.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xtensor_forward.hpp>
-
 #include <array>
+#include <cereal/archives/binary.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -15,6 +11,9 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include <xtensor/xadapt.hpp>
+#include <xtensor/xtensor.hpp>
+#include <xtensor/xtensor_forward.hpp>
 
 #ifndef FACTOR_OPERATOR_ALWAYS_INLINE
 #define FACTOR_OPERATOR_ALWAYS_INLINE 0
@@ -177,7 +176,8 @@ class OpOutput {
 public:
   void Set(Column data) { data_ = data; }
 
-  MutableColumnView GetColumn() {
+  MutableColumnView GetColumn()
+  {
     return xt::adapt(data_.data(), std::array<size_t, 1>{data_.size()});
   }
 
@@ -187,7 +187,8 @@ private:
 
 class OpInput {
 public:
-  void Set(const std::vector<ConstColumn> &inputs) {
+  void Set(const std::vector<ConstColumn> &inputs)
+  {
     if (inputs.size() > input_columns_.size()) {
       throw std::invalid_argument("operator supports at most three inputs");
     }
@@ -195,24 +196,29 @@ public:
     std::copy(inputs.begin(), inputs.end(), input_columns_.begin());
   }
 
-  inline ConstColumnView GetColumnData() const {
+  inline ConstColumnView GetColumnData() const
+  {
     return MakeView(input_columns_[0]);
   }
 
-  inline ConstColumnView GetColumnData(int col_idx) const {
+  inline ConstColumnView GetColumnData(int col_idx) const
+  {
     return MakeView(input_columns_[col_idx]);
   }
 
-  inline ConstColumnView GetLeftColumnData() const {
+  inline ConstColumnView GetLeftColumnData() const
+  {
     return MakeView(input_columns_[0]);
   }
 
-  inline ConstColumnView GetRightColumnData() const {
+  inline ConstColumnView GetRightColumnData() const
+  {
     return MakeView(input_columns_[1]);
   }
 
 private:
-  static ConstColumnView MakeView(ConstColumn input) {
+  static ConstColumnView MakeView(ConstColumn input)
+  {
     return xt::adapt(input.data(), std::array<size_t, 1>{input.size()});
   }
 
@@ -232,7 +238,8 @@ public:
 
   std::string GetString() const { return std::get<std::string>(data_); }
 
-  ArgType GetType() const {
+  ArgType GetType() const
+  {
     static constexpr std::array<ArgType, 4> kArgTypes = {
         ArgType::Operator, ArgType::Integer, ArgType::Double, ArgType::String};
     return kArgTypes[data_.index()];
@@ -255,15 +262,23 @@ struct InitArgs {
   size_t batch_per_day;
 
   InitArgs() : stock_num(0), thread_num(1), batch_per_day(49) {}
-  InitArgs(const InitArgs &init_args)
-      : stock_num(init_args.stock_num), thread_num(init_args.thread_num),
-        batch_per_day(init_args.batch_per_day) {}
-  explicit InitArgs(size_t stock_num)
-      : stock_num(stock_num), thread_num(1), batch_per_day(49) {}
-  InitArgs(size_t stock_num, size_t thread_num)
-      : stock_num(stock_num), thread_num(thread_num), batch_per_day(49) {}
+  InitArgs(const InitArgs &init_args) :
+      stock_num(init_args.stock_num), thread_num(init_args.thread_num),
+      batch_per_day(init_args.batch_per_day)
+  {
+  }
+  explicit InitArgs(size_t stock_num) :
+      stock_num(stock_num), thread_num(1), batch_per_day(49)
+  {
+  }
+  InitArgs(size_t stock_num, size_t thread_num) :
+      stock_num(stock_num), thread_num(thread_num), batch_per_day(49)
+  {
+  }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     ar(stock_num, thread_num, batch_per_day);
   }
 };
@@ -308,16 +323,21 @@ struct BaseState {
   virtual void ExpandStockNumber(size_t nstock) = 0;
 };
 
-template <typename State> class StatefulOperator : public BaseOperator {
+template <typename State>
+class StatefulOperator : public BaseOperator {
 public:
-  StatefulOperator(State &&state, const OpInitArgs &init_args)
-      : BaseOperator(init_args), state_(std::move(state)) {}
+  StatefulOperator(State &&state, const OpInitArgs &init_args) :
+      BaseOperator(init_args), state_(std::move(state))
+  {
+  }
 
-  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override final {
+  void LoadCheckpoint(cereal::BinaryInputArchive &ar) override final
+  {
     ar(state_);
   }
 
-  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override final {
+  void SaveCheckpoint(cereal::BinaryOutputArchive &ar) const override final
+  {
     ar(state_);
   }
 
@@ -325,7 +345,8 @@ public:
 
   void OnDayEnd() override final { state_.OnDayEnd(); }
 
-  void ExpandStockNumber(size_t nstock) override final {
+  void ExpandStockNumber(size_t nstock) override final
+  {
     state_.ExpandStockNumber(nstock);
   }
 
@@ -336,4 +357,4 @@ private:
   State state_;
 };
 
-} // namespace factor_compute
+}  // namespace factor_compute

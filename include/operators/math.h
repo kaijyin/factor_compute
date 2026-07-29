@@ -1,27 +1,29 @@
 #pragma once
-#include "baseoperator.h"
-#include "utils/floatutils.h"
-#include "utils/mathutils.h"
-
-#include <xtensor/xmath.hpp>
-#include <xtensor/xnoalias.hpp>
-#include <xtensor/xtensor.hpp>
-
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
 #include <typeinfo>
 #include <vector>
+#include <xtensor/xmath.hpp>
+#include <xtensor/xnoalias.hpp>
+#include <xtensor/xtensor.hpp>
+
+#include "baseoperator.h"
+#include "utils/floatutils.h"
+#include "utils/mathutils.h"
 
 namespace factor_compute {
 
-template <typename RealOp> class StatelessUnaryOp : public BaseOperator {
+template <typename RealOp>
+class StatelessUnaryOp : public BaseOperator {
 public:
-  explicit StatelessUnaryOp(const OpInitArgs &init_args)
-      : BaseOperator(init_args) {}
+  explicit StatelessUnaryOp(const OpInitArgs &init_args) :
+      BaseOperator(init_args)
+  {
+  }
   // Static factory method that derived classes will inherit
-  static OperatorPtr Create(std::vector<Arg> args,
-                            const OpInitArgs &init_args) {
+  static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args)
+  {
     if (args.size() != 1 || args[0].GetType() != ArgType::Operator) {
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   "::Create: invalid args");
@@ -33,13 +35,16 @@ public:
   static std::vector<ArgType> ArgTypes() { return {ArgType::Operator}; }
 };
 
-template <typename RealOp> class StatelessBinaryOp : public BaseOperator {
+template <typename RealOp>
+class StatelessBinaryOp : public BaseOperator {
 public:
-  explicit StatelessBinaryOp(const OpInitArgs &init_args)
-      : BaseOperator(init_args) {}
+  explicit StatelessBinaryOp(const OpInitArgs &init_args) :
+      BaseOperator(init_args)
+  {
+  }
   // Static factory method that derived classes will inherit
-  static OperatorPtr Create(std::vector<Arg> args,
-                            const OpInitArgs &init_args) {
+  static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args)
+  {
     if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
         args[1].GetType() != ArgType::Operator) {
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
@@ -49,18 +54,22 @@ public:
   }
 
   // Static method for argument types that derived classes will inherit
-  static std::vector<ArgType> ArgTypes() {
+  static std::vector<ArgType> ArgTypes()
+  {
     return {ArgType::Operator, ArgType::Operator};
   }
 };
 
-template <typename RealOp> class StatelessTernaryOp : public BaseOperator {
+template <typename RealOp>
+class StatelessTernaryOp : public BaseOperator {
 public:
-  explicit StatelessTernaryOp(const OpInitArgs &init_args)
-      : BaseOperator(init_args) {}
+  explicit StatelessTernaryOp(const OpInitArgs &init_args) :
+      BaseOperator(init_args)
+  {
+  }
   // Static factory method that derived classes will inherit
-  static OperatorPtr Create(std::vector<Arg> args,
-                            const OpInitArgs &init_args) {
+  static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args)
+  {
     if (args.size() != 3 || args[0].GetType() != ArgType::Operator ||
         args[1].GetType() != ArgType::Operator ||
         args[2].GetType() != ArgType::Operator) {
@@ -71,7 +80,8 @@ public:
   }
 
   // Static method for argument types that derived classes will inherit
-  static std::vector<ArgType> ArgTypes() {
+  static std::vector<ArgType> ArgTypes()
+  {
     return {ArgType::Operator, ArgType::Operator, ArgType::Operator};
   }
 };
@@ -80,10 +90,12 @@ public:
 template <typename RealOp>
 class StatelessUnaryDoubleParamOp : public BaseOperator {
 public:
-  StatelessUnaryDoubleParamOp(double param, const OpInitArgs &init_args)
-      : BaseOperator(init_args), param_(param) {}
-  static OperatorPtr Create(std::vector<Arg> args,
-                            const OpInitArgs &init_args) {
+  StatelessUnaryDoubleParamOp(double param, const OpInitArgs &init_args) :
+      BaseOperator(init_args), param_(param)
+  {
+  }
+  static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args)
+  {
     if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
         args[1].GetType() != ArgType::Double) {
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
@@ -93,7 +105,8 @@ public:
     return OperatorPtr(new RealOp(param, init_args));
   }
 
-  static std::vector<ArgType> ArgTypes() {
+  static std::vector<ArgType> ArgTypes()
+  {
     return {ArgType::Operator, ArgType::Double};
   }
 
@@ -105,7 +118,8 @@ private:
 
 class NullOp : public StatelessUnaryOp<NullOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     std::copy(child_output.begin(), child_output.end(), result.begin());
@@ -115,7 +129,8 @@ public:
 
 class InverseOp : public StatelessUnaryOp<InverseOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::xtensor<double, 1> ones = xt::ones_like(child_output);
@@ -127,7 +142,8 @@ public:
 
 class PositiveOp : public StatelessUnaryOp<PositiveOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -148,7 +164,8 @@ public:
 
 class NegativeOp : public StatelessUnaryOp<NegativeOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -169,7 +186,8 @@ public:
 
 class ReluOp : public StatelessUnaryOp<ReluOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     for (size_t i = 0; i < child_output.size(); ++i) {
@@ -189,7 +207,8 @@ public:
 
 class IfOp : public StatelessTernaryOp<IfOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto first_output = input.GetColumnData(0);
     const auto second_output = input.GetColumnData(1);
     const auto third_output = input.GetColumnData(2);
@@ -212,7 +231,8 @@ public:
 
 class AbsOp : public StatelessUnaryOp<AbsOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::abs(child_output);
@@ -224,7 +244,8 @@ public:
 
 class Log1pOp : public StatelessUnaryOp<Log1pOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::log1p(child_output);
@@ -236,7 +257,8 @@ public:
 
 class Power2Op : public StatelessUnaryOp<Power2Op> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<2>(child_output);
@@ -248,7 +270,8 @@ public:
 
 class Power3Op : public StatelessUnaryOp<Power3Op> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<3>(child_output);
@@ -260,7 +283,8 @@ public:
 
 class Power4Op : public StatelessUnaryOp<Power4Op> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::pow<4>(child_output);
@@ -272,7 +296,8 @@ public:
 
 class SqrtOp : public StatelessUnaryOp<SqrtOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::sqrt(child_output);
@@ -284,7 +309,8 @@ public:
 
 class Expm1Op : public StatelessUnaryOp<Expm1Op> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = xt::expm1(child_output);
@@ -296,7 +322,8 @@ public:
 
 class MinusOp : public StatelessUnaryOp<MinusOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = -child_output;
@@ -308,7 +335,8 @@ public:
 
 class CsRankOp : public StatelessUnaryOp<CsRankOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     double exp = 1.0;
@@ -322,7 +350,8 @@ public:
 
 class CsZscoreOp : public StatelessUnaryOp<CsZscoreOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = child_output;
@@ -335,7 +364,8 @@ public:
 
 class CsDemeanOp : public StatelessUnaryOp<CsDemeanOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -368,7 +398,8 @@ public:
 
 class CsMeanOp : public StatelessUnaryOp<CsMeanOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     // Calculate mean manually without using xt::nanmean
@@ -403,7 +434,8 @@ public:
 
 class CsStdOp : public StatelessUnaryOp<CsStdOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -450,7 +482,8 @@ public:
 
 class CsSumOp : public StatelessUnaryOp<CsSumOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -481,7 +514,8 @@ public:
 
 class CsMinMaxOp : public StatelessUnaryOp<CsMinMaxOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
@@ -528,7 +562,8 @@ public:
 
 class CsWinsorizeOp : public StatelessUnaryDoubleParamOp<CsWinsorizeOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     xt::noalias(result) = MathUtils::winsorize(child_output, GetParam());
@@ -540,7 +575,8 @@ public:
 
 class GreaterOp : public StatelessBinaryOp<GreaterOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -553,7 +589,8 @@ public:
 
 class LessOp : public StatelessBinaryOp<LessOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -566,7 +603,8 @@ public:
 
 class AddOp : public StatelessBinaryOp<AddOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -579,7 +617,8 @@ public:
 
 class SubtractOp : public StatelessBinaryOp<SubtractOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -592,7 +631,8 @@ public:
 
 class MultiplyOp : public StatelessBinaryOp<MultiplyOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -605,7 +645,8 @@ public:
 
 class DivideOp : public StatelessBinaryOp<DivideOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -618,7 +659,8 @@ public:
 
 class ImbalanceOp : public StatelessBinaryOp<ImbalanceOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
@@ -633,7 +675,8 @@ public:
 
 class CsOLSResOp : public StatelessBinaryOp<CsOLSResOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x = input.GetLeftColumnData();
     const auto y = input.GetRightColumnData();
@@ -690,8 +733,8 @@ public:
 
     for (std::size_t i = 0; i < x.size(); ++i) {
       result(i) = std::isnan(x(i)) || std::isnan(y(i))
-                      ? nan
-                      : y(i) - (alpha + beta * x(i));
+          ? nan
+          : y(i) - (alpha + beta * x(i));
     }
   }
 
@@ -701,7 +744,8 @@ public:
 
 class CsGroupDemeanOp : public StatelessBinaryOp<CsGroupDemeanOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -751,7 +795,8 @@ public:
 
 class CsGroupRankOp : public StatelessBinaryOp<CsGroupRankOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -808,7 +853,8 @@ public:
 
 class CsGroupMinMaxOp : public StatelessBinaryOp<CsGroupMinMaxOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -860,7 +906,7 @@ public:
         }
       } else {
         // All values are the same
-        double position = 0.5; // Middle position when all values are equal
+        double position = 0.5;  // Middle position when all values are equal
         for (const auto &[_, index] : values) {
           result[index] = position;
         }
@@ -874,7 +920,8 @@ public:
 
 class CsGroupZscoreOp : public StatelessBinaryOp<CsGroupZscoreOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -945,7 +992,8 @@ public:
 
 class CsGroupMeanOp : public StatelessBinaryOp<CsGroupMeanOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -996,7 +1044,8 @@ public:
 
 class CsGroupSumOp : public StatelessBinaryOp<CsGroupSumOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -1047,7 +1096,8 @@ public:
 
 class CsGroupStdOp : public StatelessBinaryOp<CsGroupStdOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
@@ -1111,7 +1161,8 @@ public:
 
 class CsMaskOp : public StatelessBinaryOp<CsMaskOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto x_output = input.GetLeftColumnData();
     const auto mask_output = input.GetRightColumnData();
@@ -1136,7 +1187,8 @@ public:
 
 class Symlog1pOp : public StatelessUnaryOp<Symlog1pOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -1148,8 +1200,8 @@ public:
       if (!std::isnan(x)) {
         // Compute sign of the input
         double sign_x = (FloatUtils::isGreater(x, 0.0))
-                            ? 1.0
-                            : ((FloatUtils::isLess(x, 0.0)) ? -1.0 : 0.0);
+            ? 1.0
+            : ((FloatUtils::isLess(x, 0.0)) ? -1.0 : 0.0);
 
         // Compute log1p(abs(x))*sign(x)
         result[i] = std::log1p(std::abs(x)) * sign_x;
@@ -1164,7 +1216,8 @@ public:
 
 class SignOp : public StatelessUnaryOp<SignOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
@@ -1174,8 +1227,8 @@ public:
       double x = child_output[i];
       if (!std::isnan(x)) {
         result[i] = (FloatUtils::isGreater(x, 0.0))
-                        ? 1.0
-                        : ((FloatUtils::isLess(x, 0.0)) ? -1.0 : 0.0);
+            ? 1.0
+            : ((FloatUtils::isLess(x, 0.0)) ? -1.0 : 0.0);
       }
       // Otherwise keep as NaN
     }
@@ -1187,14 +1240,15 @@ public:
 
 class CsQuantilizeOp : public StatelessUnaryDoubleParamOp<CsQuantilizeOp> {
 public:
-  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override {
+  FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
+  {
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
     // Convert the bins parameter to an integer
     int bins = static_cast<int>(GetParam());
     if (bins < 1) {
-      bins = 1; // Ensure at least 1 bin
+      bins = 1;  // Ensure at least 1 bin
     }
 
     result.fill(std::numeric_limits<double>::quiet_NaN());
@@ -1223,8 +1277,7 @@ public:
     // Assign quantile values (0 to bins-1)
     for (size_t i = 0; i < total_values; ++i) {
       int bin = static_cast<int>(i / bin_size);
-      if (bin >= bins)
-        bin = bins - 1; // Ensure bin is within range
+      if (bin >= bins) bin = bins - 1;  // Ensure bin is within range
       result[values_with_indices[i].second] = static_cast<double>(bin);
     }
   }
@@ -1233,4 +1286,4 @@ public:
   using StatelessUnaryDoubleParamOp::StatelessUnaryDoubleParamOp;
 };
 
-} // namespace factor_compute
+}  // namespace factor_compute

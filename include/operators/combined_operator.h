@@ -1,11 +1,11 @@
 #pragma once
 
-#include "baseoperator.h"
-
 #include <array>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
+
+#include "baseoperator.h"
 
 namespace factor_compute {
 
@@ -146,8 +146,8 @@ inline constexpr std::array kCombinedOperators = {
     },
 };
 
-inline const CombinedOperatorInfo *
-FindCombinedOperator(OperatorType type) {
+inline const CombinedOperatorInfo *FindCombinedOperator(OperatorType type)
+{
   for (const CombinedOperatorInfo &info : kCombinedOperators) {
     if (info.type == type) {
       return &info;
@@ -156,8 +156,8 @@ FindCombinedOperator(OperatorType type) {
   return nullptr;
 }
 
-inline const CombinedOperatorInfo *
-FindCombinedOperator(std::string_view name) {
+inline const CombinedOperatorInfo *FindCombinedOperator(std::string_view name)
+{
   for (const CombinedOperatorInfo &info : kCombinedOperators) {
     if (info.name == name) {
       return &info;
@@ -166,19 +166,20 @@ FindCombinedOperator(std::string_view name) {
   return nullptr;
 }
 
-inline std::vector<ArgType>
-GetCombinedOperatorArgTypes(CombinedOperatorShape shape) {
+inline std::vector<ArgType> GetCombinedOperatorArgTypes(
+    CombinedOperatorShape shape)
+{
   switch (shape) {
-  case CombinedOperatorShape::Unary:
-    return {ArgType::Operator};
-  case CombinedOperatorShape::UnaryInteger:
-    return {ArgType::Operator, ArgType::Integer};
-  case CombinedOperatorShape::Binary:
-    return {ArgType::Operator, ArgType::Operator};
-  case CombinedOperatorShape::BinaryInteger:
-    return {ArgType::Operator, ArgType::Operator, ArgType::Integer};
+    case CombinedOperatorShape::Unary:
+      return {ArgType::Operator};
+    case CombinedOperatorShape::UnaryInteger:
+      return {ArgType::Operator, ArgType::Integer};
+    case CombinedOperatorShape::Binary:
+      return {ArgType::Operator, ArgType::Operator};
+    case CombinedOperatorShape::BinaryInteger:
+      return {ArgType::Operator, ArgType::Operator, ArgType::Integer};
   }
   throw std::logic_error("unknown combined operator shape");
 }
 
-} // namespace factor_compute
+}  // namespace factor_compute

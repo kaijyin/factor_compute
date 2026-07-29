@@ -59,64 +59,76 @@ cd demo
 python demo.py
 ```
 
-## 4. C++ span API
+## 4. C++ Executor API
 
-`Input` 按 `Build()` 的字段顺序保存列，每列长度为 `stock_num`。
-`FactorTree` 当前只计算一个因子，因此 `Output` 是一个相同长度的
-`std::span<double>`。
+`BuildFactorGraph()` 编译表达式并返回不可变 `FactorGraph`。
+`CreateExecutor()` 根据图、线程数和策略返回已经构建完成的执行器。
+这是仅有的两个公开构建函数，不使用静态构建方法。
 
 ```cpp
-#include "factor_tree/factor_tree.h"
+#include "factor_tree/executor.h"
+#include "factor_tree/factor_graph.h"
 
 #include <span>
 #include <vector>
 
-factor_compute::InitArgs args(3, 4);
-factor_compute::FactorTree tree(args);
-tree.Build("@open + @close", {"open", "close"});
+auto graph = factor_compute::BuildFactorGraph(
+    {"open", "close"}, {"open + close"});
+auto executor = factor_compute::CreateExecutor(
+    graph,
+    factor_compute::ExecutorConfig{
+        .init_args = factor_compute::InitArgs(3, 4),
+    });
 
 std::vector<double> open = {1, 2, 3};
 std::vector<double> close = {10, 20, 30};
 std::vector<double> result(3);
 
-tree.SetInput(factor_compute::FactorTreeInput({
+executor->SetInput({
     std::span<const double>(open),
     std::span<const double>(close),
-}));
-tree.SetOutput(factor_compute::FactorTreeOutput(std::span<double>(result)));
-tree.Execute();
+});
+executor->SetOutput({std::span<double>(result)});
+executor->Execute();
 ```
 
 每次 `Execute()` 计算一个截面，时序算子状态随调用推进一次。`Input` 和
 `Output` 不拥有内存，底层数组必须至少存活到 `Execute()` 返回。
 `thread_num` 是可同时执行的算子或因子子图上限；设为 1 时使用顺序执行器。
 
-`FactorTree::Build()` 和 `FactorGraph::Build()` 生成逻辑 DAG，并把它交给
-`Executor::Build()`。执行器保存节点依赖并生成执行计划；算子本身只保存输入
-绑定、输出绑定和自身计算状态，不保存子节点。节点输出缓存和结果 span 由
-Executor 持有并管理。`FactorTree::ToString()` 也由逻辑 DAG 递归生成，不
-依赖运行时算子。
+Executor 负责输入输出绑定、执行、日切生命周期、扩容和 checkpoint。
+单因子多线程时自动选择节点级并行执行器，多因子多线程时自动选择子图执行器；
+可通过 `ExecutorConfig::strategy` 显式覆盖。
 
-## 5. FactorGraph
+## 5. 多因子 DAG
 
-`FactorGraph` 可以一次构建并执行多个因子，相同的中间表达式只会创建和执行
-一次。nickname 中既可以使用 `@amount`，也可以直接使用字段名 `amount`。
+多个因子共享的中间表达式只创建和执行一次。nickname 中既可以使用
+`@amount`，也可以直接使用字段名 `amount`。
 
 ```cpp
 #include "factor_tree/factor_graph.h"
 
-factor_compute::FactorGraph graph(args);
-graph.Build(
+auto graph = factor_compute::BuildFactorGraph(
     {"amount", "volume"},
     {"ts_mean(vwap,5)", "ts_std(vwap,10)"},
     {{"vwap", "amount / volume"}});
 ```
 
-`FactorGraphInput` 和 `FactorGraphOutput` 都按列接收 span 数组。输入列按照
-`fields` 排列，输出列按照 `factor_expressions` 排列；每列包含
-`stock_num` 个值。`SetOutput()` 会将每个根算子的输出缓存直接绑定到对应
-输出列，`Execute()` 不会再统一复制因子结果。规范化后完全相同的重复因子
-表达式会在 `Build()` 时被拒绝。
+输入列按照 `fields` 排列，输出列按照 `factor_expressions` 排列；每列包含
+`stock_num` 个值。规范化后完全相同的重复因子表达式会在构图时被拒绝。
+
+Python 使用同名的 `BuildFactorGraph`、`CreateExecutor` 和 Executor
+方法；只有 `Execute` 接受 numpy 输入并直接返回二维输出数组：
+
+```python
+config = factor_compute.ExecutorConfig()
+config.init_args = factor_compute.InitArgs(3, 4)
+graph = factor_compute.BuildFactorGraph(
+    ["open", "close"], ["open + close"]
+)
+executor = factor_compute.CreateExecutor(graph, config)
+result = executor.Execute([open, close])
+```
 
 ## 6. Benchmark
 
@@ -128,19 +140,6 @@ graph.Build(
 该基准比较 xtensor 表达式、直接 xsimd 和相同编译选项下的直接循环，并在
 计时前校验三种实现的计算结果。
 
-FactorTree 执行性能基准：
-
-```bash
-# 参数依次为股票数、迭代次数、采样次数和预热次数
-./build_release/build/Release/benchmark/performance_bench \
-  [stock_num] [iterations] [samples] [warmup_iterations]
-```
-
-该基准比较连续矩阵、固定独立列和每次重新分配独立列三种输入内存模式，
-覆盖 1 个和 5 个同类算子节点，以及 15 个混合算子节点的表达式。输出纯
-`Execute()` 耗时、单股票平均耗时、动态内存准备耗时和执行吞吐量。固定矩阵
- 和固定列模式的内存准备耗时记为 0。
-
 Executor 对比基准：
 
 ```bash
@@ -149,8 +148,8 @@ Executor 对比基准：
   20 3 5 2 5000 1000 > executor_results.csv
 ```
 
-该基准在相同 DAG 和输入上比较 `SequentialExecutor`、
-`ParallelExecutor` 与 `SubgraphExecutor`。输出每次 `Execute()` 的耗时、
+该基准在相同图和输入上比较 sequential、parallel 与 subgraph
+三种内部执行策略。输出每次 `Execute()` 的耗时、
 每个输出值耗时以及相对顺序执行器的加速比。构图、内存分配、输入输出绑定和
 子图划分不计入执行时间。
 

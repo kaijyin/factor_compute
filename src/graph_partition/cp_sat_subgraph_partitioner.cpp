@@ -1,35 +1,36 @@
-#include "subgraph_partitioner_internal.h"
-
-#include "ortools/sat/cp_model.h"
-#include "ortools/sat/cp_model_solver.h"
-#include "ortools/sat/model.h"
-#include "ortools/sat/sat_parameters.pb.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <utility>
 #include <vector>
 
+#include "ortools/sat/cp_model.h"
+#include "ortools/sat/cp_model_solver.h"
+#include "ortools/sat/model.h"
+#include "ortools/sat/sat_parameters.pb.h"
+#include "subgraph_partitioner_internal.h"
+
 namespace factor_compute {
 namespace internal {
 namespace {
 
-bool CanMultiply(int64_t left, int64_t right) {
-  return left == 0 ||
-         right <= std::numeric_limits<int64_t>::max() / left;
+bool CanMultiply(int64_t left, int64_t right)
+{
+  return left == 0 || right <= std::numeric_limits<int64_t>::max() / left;
 }
 
 }  // namespace
 
 SubgraphPartitionResult RunPartitionOptimizer(
-    const DagGraph& graph, const SubgraphPartitionOptions& options,
-    const FactorNodeUsage& usage, SubgraphPartitionResult fallback) {
+    const FactorGraph &graph, const SubgraphPartitionOptions &options,
+    const FactorNodeUsage &usage, SubgraphPartitionResult fallback)
+{
   namespace sat = operations_research::sat;
 
   sat::CpModelBuilder model;
   const size_t factor_count = graph.GetFactorCount();
   const size_t partition_count = options.partition_count;
+  const std::vector<FactorNode> &nodes = graph.GetNodes();
 
   std::vector<std::vector<sat::BoolVar>> assignments(
       factor_count, std::vector<sat::BoolVar>(partition_count));
@@ -45,9 +46,8 @@ SubgraphPartitionResult RunPartitionOptimizer(
   for (size_t partition = 0; partition < partition_count; ++partition) {
     std::vector<sat::BoolVar> load_variables;
     std::vector<int64_t> load_coefficients;
-    for (DagNodeId node_id = 0; node_id < graph.GetNodes().size();
-         ++node_id) {
-      const std::vector<size_t>& factors = usage.node_factors[node_id];
+    for (FactorNodeId node_id = 0; node_id < nodes.size(); ++node_id) {
+      const std::vector<size_t> &factors = usage.node_factors[node_id];
       if (factors.empty()) {
         continue;
       }
@@ -63,15 +63,13 @@ SubgraphPartitionResult RunPartitionOptimizer(
       }
       model.AddBoolOr(reverse_or);
       load_variables.push_back(node_use);
-      load_coefficients.push_back(
-          graph.GetNodes()[node_id].estimated_cost);
+      load_coefficients.push_back(nodes[node_id].estimated_cost);
     }
 
     sat::IntVar load =
         model.NewIntVar(operations_research::Domain(0, usage.global_load));
     model.AddEquality(
-        load,
-        sat::LinearExpr::WeightedSum(load_variables, load_coefficients));
+        load, sat::LinearExpr::WeightedSum(load_variables, load_coefficients));
     partition_loads.push_back(load);
   }
 
@@ -83,8 +81,7 @@ SubgraphPartitionResult RunPartitionOptimizer(
 
   int64_t total_load_upper = 0;
   bool weighted_objective_fits =
-      CanMultiply(usage.global_load,
-                  static_cast<int64_t>(partition_count));
+      CanMultiply(usage.global_load, static_cast<int64_t>(partition_count));
   if (weighted_objective_fits) {
     total_load_upper =
         usage.global_load * static_cast<int64_t>(partition_count);
@@ -93,8 +90,7 @@ SubgraphPartitionResult RunPartitionOptimizer(
   }
   if (weighted_objective_fits) {
     const int64_t max_load_multiplier = total_load_upper + 1;
-    weighted_objective_fits =
-        usage.global_load <=
+    weighted_objective_fits = usage.global_load <=
         (std::numeric_limits<int64_t>::max() - total_load_upper) /
             max_load_multiplier;
   }
@@ -112,8 +108,7 @@ SubgraphPartitionResult RunPartitionOptimizer(
        ++partition) {
     for (const size_t factor : fallback.partitions[partition]) {
       for (size_t candidate = 0; candidate < partition_count; ++candidate) {
-        model.AddHint(assignments[factor][candidate],
-                      candidate == partition);
+        model.AddHint(assignments[factor][candidate], candidate == partition);
       }
     }
   }
@@ -137,8 +132,7 @@ SubgraphPartitionResult RunPartitionOptimizer(
   result.partitions.resize(partition_count);
   for (size_t factor = 0; factor < factor_count; ++factor) {
     for (size_t partition = 0; partition < partition_count; ++partition) {
-      if (sat::SolutionBooleanValue(
-              response, assignments[factor][partition])) {
+      if (sat::SolutionBooleanValue(response, assignments[factor][partition])) {
         result.partitions[partition].push_back(factor);
         break;
       }

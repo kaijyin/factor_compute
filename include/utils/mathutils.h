@@ -1,7 +1,5 @@
 #pragma once
 
-#include "floatutils.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -13,56 +11,62 @@
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xview.hpp>
 
+#include "floatutils.h"
+
 namespace MathUtils {
 
-template <typename E> inline E &rank_in_place(E &alpha) {
-    using T = typename E::value_type;
-    size_t n = alpha.shape()[0];
+template <typename E>
+inline E &rank_in_place(E &alpha)
+{
+  using T = typename E::value_type;
+  size_t n = alpha.shape()[0];
 
-    // Create vector of pairs (value, index) for valid values
-    std::vector<std::pair<T, size_t>> valid_pairs;
-    valid_pairs.reserve(n);
+  // Create vector of pairs (value, index) for valid values
+  std::vector<std::pair<T, size_t>> valid_pairs;
+  valid_pairs.reserve(n);
 
-    // Collect valid values and their indices
-    for (size_t i = 0; i < n; i++) {
-        if (std::isfinite(alpha[i])) {
-            valid_pairs.push_back({alpha[i], i});
-        }
+  // Collect valid values and their indices
+  for (size_t i = 0; i < n; i++) {
+    if (std::isfinite(alpha[i])) {
+      valid_pairs.push_back({alpha[i], i});
+    }
+  }
+
+  // Sort by value
+  std::sort(valid_pairs.begin(), valid_pairs.end());
+
+  // Calculate denominator
+  T denom = valid_pairs.size() - 1.0;
+
+  // Assign ranks with handling of ties
+  size_t i = 0;
+  while (i < valid_pairs.size()) {
+    // Find the end of the current group of ties
+    size_t j = i + 1;
+    while (j < valid_pairs.size() &&
+           valid_pairs[j].first == valid_pairs[i].first) {
+      j++;
     }
 
-    // Sort by value
-    std::sort(valid_pairs.begin(), valid_pairs.end());
+    // Calculate average rank for this group
+    T avg_rank = (i + j - 1) / 2.0;  // Average of start and end positions
+    T normalized_rank = avg_rank / denom;  // Normalize to [0,1]
 
-    // Calculate denominator
-    T denom = valid_pairs.size() - 1.0;
-
-    // Assign ranks with handling of ties
-    size_t i = 0;
-    while (i < valid_pairs.size()) {
-        // Find the end of the current group of ties
-        size_t j = i + 1;
-        while (j < valid_pairs.size() && valid_pairs[j].first == valid_pairs[i].first) {
-            j++;
-        }
-
-        // Calculate average rank for this group
-        T avg_rank = (i + j - 1) / 2.0;  // Average of start and end positions
-        T normalized_rank = avg_rank / denom;  // Normalize to [0,1]
-
-        // Assign the same rank to all tied values
-        for (size_t k = i; k < j; k++) {
-            size_t orig_idx = valid_pairs[k].second;
-            alpha[orig_idx] = normalized_rank;
-        }
-
-        i = j;  // Move to next group
+    // Assign the same rank to all tied values
+    for (size_t k = i; k < j; k++) {
+      size_t orig_idx = valid_pairs[k].second;
+      alpha[orig_idx] = normalized_rank;
     }
 
-    return alpha;
+    i = j;  // Move to next group
+  }
+
+  return alpha;
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> rank(const xt::xtensor<T, 1> &alpha) {
+inline xt::xtensor<T, 1> rank(const xt::xtensor<T, 1> &alpha)
+{
   // Create a copy of the input
   xt::xtensor<T, 1> result = alpha;
 
@@ -73,7 +77,8 @@ inline xt::xtensor<T, 1> rank(const xt::xtensor<T, 1> &alpha) {
 }
 
 template <typename E, typename T>
-inline E &power_in_place(E &alpha, T exponent) {
+inline E &power_in_place(E &alpha, T exponent)
+{
   // Get output
   rank_in_place(alpha);
   alpha -= 0.5;
@@ -87,7 +92,8 @@ inline E &power_in_place(E &alpha, T exponent) {
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> power(const xt::xtensor<T, 1> &alpha, T exponent) {
+inline xt::xtensor<T, 1> power(const xt::xtensor<T, 1> &alpha, T exponent)
+{
   // Create a copy of the input
   xt::xtensor<T, 1> result = alpha;
 
@@ -98,7 +104,8 @@ inline xt::xtensor<T, 1> power(const xt::xtensor<T, 1> &alpha, T exponent) {
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> &scaleToBook_in_place(xt::xtensor<T, 1> &arr, T book) {
+inline xt::xtensor<T, 1> &scaleToBook_in_place(xt::xtensor<T, 1> &arr, T book)
+{
   T cbook = xt::nansum(xt::abs(arr))();
   if (!FloatUtils::isEqual<T>(cbook, 0.0)) {
     arr *= (book / cbook);
@@ -107,7 +114,8 @@ inline xt::xtensor<T, 1> &scaleToBook_in_place(xt::xtensor<T, 1> &arr, T book) {
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> scaleToBook(const xt::xtensor<T, 1> &arr, T book) {
+inline xt::xtensor<T, 1> scaleToBook(const xt::xtensor<T, 1> &arr, T book)
+{
   // Create a copy of the input
   xt::xtensor<T, 1> result = arr;
 
@@ -118,7 +126,8 @@ inline xt::xtensor<T, 1> scaleToBook(const xt::xtensor<T, 1> &arr, T book) {
 }
 
 template <typename E>
-inline E &normalize_in_place(E &alpha, bool use_std = true) {
+inline E &normalize_in_place(E &alpha, bool use_std = true)
+{
   using T = typename E::value_type;
   // Filter out NaN values for calculations
   auto valid_data = xt::filter(alpha, !xt::isnan(alpha));
@@ -137,7 +146,8 @@ inline E &normalize_in_place(E &alpha, bool use_std = true) {
 
 template <typename T>
 inline xt::xtensor<T, 1> normalize(const xt::xtensor<T, 1> &alpha,
-                                   bool use_std = true) {
+                                   bool use_std = true)
+{
   // Create a copy of the input
   xt::xtensor<T, 1> result = alpha;
 
@@ -149,7 +159,8 @@ inline xt::xtensor<T, 1> normalize(const xt::xtensor<T, 1> &alpha,
 
 template <typename T>
 inline xt::xtensor<T, 1> &winsorize_in_place(xt::xtensor<T, 1> &alpha,
-                                             T num_std) {
+                                             T num_std)
+{
   // Create a mask for non-NaN values
   auto valid_mask = !xt::isnan(alpha);
 
@@ -183,7 +194,8 @@ inline xt::xtensor<T, 1> &winsorize_in_place(xt::xtensor<T, 1> &alpha,
 
 template <typename E, typename T>
 inline xt::xtensor<typename E::value_type, 1> winsorize(const E &alpha,
-                                                        T num_std) {
+                                                        T num_std)
+{
   // Create a copy of the input
   xt::xtensor<typename E::value_type, 1> result = alpha;
 
@@ -200,10 +212,10 @@ safe_divide(
     const E1 &numerator, const E2 &denominator,
     std::common_type_t<typename E1::value_type, typename E2::value_type>
         fill_value = std::numeric_limits<std::common_type_t<
-            typename E1::value_type,
-            typename E2::value_type>>::quiet_NaN(),
+            typename E1::value_type, typename E2::value_type>>::quiet_NaN(),
     std::common_type_t<typename E1::value_type, typename E2::value_type>
-        epsilon = 1e-9) {
+        epsilon = 1e-9)
+{
   // 创建分母接近零的掩码 (包括等于零和绝对值小于epsilon的情况)
   auto near_zero_denom = xt::abs(denominator) < epsilon;
 
@@ -216,7 +228,8 @@ safe_divide(
 
 template <typename T>
 inline xt::xtensor<T, 1> niocorr(const xt::xtensor<T, 2> &X,
-                                 const xt::xtensor<T, 2> &Y) {
+                                 const xt::xtensor<T, 2> &Y)
+{
   size_t numDays = X.shape()[0];
   size_t numInsts = X.shape()[1];
 
@@ -278,7 +291,8 @@ inline xt::xtensor<T, 1> niocorr(const xt::xtensor<T, 2> &X,
 
 template <typename T>
 inline xt::xtensor<T, 1> niocov(const xt::xtensor<T, 2> &X,
-                                const xt::xtensor<T, 2> &Y) {
+                                const xt::xtensor<T, 2> &Y)
+{
   size_t numDays = X.shape()[0];
   size_t numInsts = X.shape()[1];
 
@@ -336,7 +350,8 @@ inline xt::xtensor<T, 1> niocov(const xt::xtensor<T, 2> &X,
 
 template <typename T>
 inline xt::xtensor<T, 1> niocoskew(const xt::xtensor<T, 2> &X,
-                                   const xt::xtensor<T, 2> &Y) {
+                                   const xt::xtensor<T, 2> &Y)
+{
   size_t numDays = X.shape()[0];
   size_t numInsts = X.shape()[1];
 
@@ -392,8 +407,9 @@ inline xt::xtensor<T, 1> niocoskew(const xt::xtensor<T, 2> &X,
     // Compute co-skewness coefficient
     T sigma_x = std::sqrt(sum_x_squared / count);
     T sigma_y = std::sqrt(sum_y_squared / count);
-    
-    if (FloatUtils::isLess(sigma_x, 1e-9) || FloatUtils::isLess(sigma_y, 1e-9)) {
+
+    if (FloatUtils::isLess(sigma_x, 1e-9) ||
+        FloatUtils::isLess(sigma_y, 1e-9)) {
       coskew[iidx] = std::numeric_limits<T>::quiet_NaN();
     } else {
       // Normalized co-skewness: E[(X-μx)(Y-μy)²]/(σx*σy²)
@@ -406,7 +422,8 @@ inline xt::xtensor<T, 1> niocoskew(const xt::xtensor<T, 2> &X,
 
 template <typename T>
 inline xt::xtensor<T, 1> niobeta(const xt::xtensor<T, 2> &X,
-                                 const xt::xtensor<T, 2> &Y) {
+                                 const xt::xtensor<T, 2> &Y)
+{
   size_t numDays = X.shape()[0];
   size_t numInsts = X.shape()[1];
 
@@ -467,7 +484,8 @@ inline xt::xtensor<T, 1> niobeta(const xt::xtensor<T, 2> &X,
 
 template <typename T>
 inline xt::xtensor<T, 2> nioregress(const xt::xtensor<T, 2> &X,
-                                    const xt::xtensor<T, 2> &Y) {
+                                    const xt::xtensor<T, 2> &Y)
+{
   // output first row is alpha, second row is beta; Y = a + bX + e
   size_t numDays = X.shape()[0];
   size_t numInsts = X.shape()[1];
@@ -531,7 +549,8 @@ inline xt::xtensor<T, 2> nioregress(const xt::xtensor<T, 2> &X,
 
 template <typename T>
 inline xt::xtensor<T, 1> niotsrank(const xt::xtensor<T, 2> &data,
-                                   const xt::xtensor<T, 1> &curr) {
+                                   const xt::xtensor<T, 1> &curr)
+{
   // Get dimensions
   std::size_t numDays = data.shape()[0];
   std::size_t numInsts = data.shape()[1];
@@ -582,12 +601,12 @@ inline xt::xtensor<T, 1> niotsrank(const xt::xtensor<T, 2> &data,
 
 template <typename T>
 inline T pearson_correlation(const xt::xtensor<T, 1> &alpha,
-                             const xt::xtensor<T, 1> &rets) {
-
+                             const xt::xtensor<T, 1> &rets)
+{
   // Create mask for valid (non-nan) pairs
   auto alpha_valid = !xt::isnan(alpha);
   auto rets_valid = !xt::isnan(rets);
-  auto valid_mask = alpha_valid && rets_valid; // Element-wise AND operator
+  auto valid_mask = alpha_valid && rets_valid;  // Element-wise AND operator
 
   // Filter out nan values
   auto valid_alpha = xt::filter(alpha, valid_mask);
@@ -621,4 +640,4 @@ inline T pearson_correlation(const xt::xtensor<T, 1> &alpha,
   return covariance / (alpha_std * rets_std);
 }
 
-} // namespace MathUtils
+}  // namespace MathUtils

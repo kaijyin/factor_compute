@@ -1,9 +1,6 @@
-#include "factor_tree.h"
-#include "test_utils.h"
-#include "utils/mathutils.h"
-
 #include <cmath>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -12,7 +9,9 @@
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xview.hpp>
 
-#include <gtest/gtest.h>
+#include "executor_test_adapter.h"
+#include "test_utils.h"
+#include "utils/mathutils.h"
 
 using namespace factor_compute;
 size_t nstock = 5;
@@ -21,8 +20,9 @@ size_t window = 30;
 size_t num_nan = 100;
 
 // 测试 TsDelayOp 操作符
-TEST(ts_delay, test) {
-  FactorTree tree(nstock);
+TEST(ts_delay, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_delay(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
   std::cout << tree.ToString() << std::endl;
@@ -49,14 +49,15 @@ TEST(ts_delay, test) {
   }
 }
 
-TEST(ts_rms, test) {
+TEST(ts_rms, test)
+{
   // 创建 TsRms 节点
-  FactorTree tree_rms(nstock);
+  TestExecutorAdapter tree_rms(nstock);
   std::string expression_rms = "ts_rms(@open," + std::to_string(window) + ")";
   BuildTree(tree_rms, expression_rms);
 
   // 创建 sqrt(ts_squaremean) 组合节点用于验证
-  FactorTree tree_combined(nstock);
+  TestExecutorAdapter tree_combined(nstock);
   std::string expression_combined =
       "sqrt(ts_squaremean(@open," + std::to_string(window) + "))";
   BuildTree(tree_combined, expression_combined);
@@ -136,8 +137,9 @@ TEST(ts_rms, test) {
 }
 
 // 测试 TsDiffOp 操作符
-TEST(ts_diff, test) {
-  FactorTree tree(nstock);
+TEST(ts_diff, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_diff(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -165,8 +167,9 @@ TEST(ts_diff, test) {
 }
 
 // 测试 TsRetOp 操作符
-TEST(ts_ret, test) {
-  FactorTree tree(nstock);
+TEST(ts_ret, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_ret(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -193,8 +196,9 @@ TEST(ts_ret, test) {
   }
 }
 
-TEST(ts_sum, test) {
-  FactorTree tree(nstock);
+TEST(ts_sum, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_sum(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -235,8 +239,9 @@ TEST(ts_sum, test) {
 }
 
 // 测试 TsMeanOp 操作符
-TEST(ts_mean, test) {
-  FactorTree tree(nstock);
+TEST(ts_mean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_mean(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -272,8 +277,9 @@ TEST(ts_mean, test) {
   }
 }
 
-TEST(ts_demean, test) {
-  FactorTree tree(nstock);
+TEST(ts_demean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_demean(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -334,8 +340,9 @@ TEST(ts_demean, test) {
 
 // 修改后的 TsStdOp 测试：当可用数据不足 windows
 // 时，使用当前已有数据计算标准差
-TEST(ts_std, test) {
-  FactorTree tree(nstock);
+TEST(ts_std, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_std(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -389,8 +396,9 @@ TEST(ts_std, test) {
   }
 }
 // 测试 TsSkewOp 操作符
-TEST(ts_skew, test) {
-  FactorTree tree(nstock);
+TEST(ts_skew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_skew(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -399,8 +407,7 @@ TEST(ts_skew, test) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> mean = xt::zeros<double>({nstock});
     std::vector<size_t> count(nstock, 0);
@@ -458,8 +465,9 @@ TEST(ts_skew, test) {
   }
 }
 
-TEST(ts_neoskew, test) {
-  FactorTree tree(nstock);
+TEST(ts_neoskew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_neoskew(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -534,7 +542,7 @@ TEST(ts_neoskew, test) {
       double sum_of_cumulative_sum = normalized_values[0];
       for (size_t k = 1; k < normalized_values.size(); k++) {
         normalized_values[k] +=
-            normalized_values[k - 1]; // In-place update to cumulative sum
+            normalized_values[k - 1];  // In-place update to cumulative sum
         sum_of_cumulative_sum += normalized_values[k];
       }
 
@@ -561,8 +569,9 @@ TEST(ts_neoskew, test) {
 }
 
 // 测试 TsKurtOp 操作符
-TEST(ts_kurt, test) {
-  FactorTree tree(nstock);
+TEST(ts_kurt, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_kurt(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -571,8 +580,7 @@ TEST(ts_kurt, test) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> mean = xt::zeros<double>({nstock});
     std::vector<size_t> count(nstock, 0);
@@ -630,8 +638,9 @@ TEST(ts_kurt, test) {
   }
 }
 
-TEST(ts_concent, test) {
-  FactorTree tree(nstock);
+TEST(ts_concent, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_concent(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -695,8 +704,9 @@ TEST(ts_concent, test) {
   }
 }
 
-TEST(ts_squaremean, test) {
-  FactorTree tree(nstock);
+TEST(ts_squaremean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_squaremean(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -752,8 +762,9 @@ TEST(ts_squaremean, test) {
 }
 
 // 修改后的 TsMaxOp 测试：当可用数据不足 windows 时，使用已有数据计算最大值
-TEST(ts_max, test) {
-  FactorTree tree(nstock);
+TEST(ts_max, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_max(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -774,8 +785,7 @@ TEST(ts_max, test) {
       for (size_t k = 0; k < actual_window; k++) {
         double val = open(i - k, j);
         if (!std::isnan(val)) {
-          if (std::isnan(expected[j]) || val > expected[j])
-            expected[j] = val;
+          if (std::isnan(expected[j]) || val > expected[j]) expected[j] = val;
         }
       }
     }
@@ -793,8 +803,9 @@ TEST(ts_max, test) {
 }
 
 // 修改后的 TsMinOp 测试：当可用数据不足 windows 时，使用已有数据计算最小值
-TEST(ts_min, test) {
-  FactorTree tree(nstock);
+TEST(ts_min, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_min(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -815,8 +826,7 @@ TEST(ts_min, test) {
       for (size_t k = 0; k < actual_window; k++) {
         double val = open(i - k, j);
         if (!std::isnan(val)) {
-          if (std::isnan(expected[j]) || val < expected[j])
-            expected[j] = val;
+          if (std::isnan(expected[j]) || val < expected[j]) expected[j] = val;
         }
       }
     }
@@ -834,8 +844,9 @@ TEST(ts_min, test) {
 }
 
 // 测试 TsZscoreOp 操作符
-TEST(ts_zscore, test) {
-  FactorTree tree(nstock);
+TEST(ts_zscore, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_zscore(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -844,8 +855,7 @@ TEST(ts_zscore, test) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> mean = xt::zeros<double>({nstock});
     xt::xtensor<double, 1> stddev = xt::zeros<double>({nstock});
@@ -897,8 +907,9 @@ TEST(ts_zscore, test) {
 }
 
 // 测试 TsMeanstdOp 操作符
-TEST(ts_meanstd, test) {
-  FactorTree tree(nstock);
+TEST(ts_meanstd, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_meanstd(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -907,8 +918,7 @@ TEST(ts_meanstd, test) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> mean = xt::zeros<double>({nstock});
     xt::xtensor<double, 1> stddev = xt::zeros<double>({nstock});
@@ -959,8 +969,9 @@ TEST(ts_meanstd, test) {
 }
 
 // 测试 TsMomOp 操作符
-TEST(ts_mom, test) {
-  FactorTree tree(nstock);
+TEST(ts_mom, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_mom(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -969,8 +980,7 @@ TEST(ts_mom, test) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> mean = xt::zeros<double>({nstock});
     std::vector<size_t> count(nstock, 0);
@@ -1006,8 +1016,9 @@ TEST(ts_mom, test) {
 }
 
 // 测试 TsConvOp 操作符
-TEST(ts_conv, test) {
-  FactorTree tree(nstock);
+TEST(ts_conv, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_conv(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1019,8 +1030,7 @@ TEST(ts_conv, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
     xt::xtensor<int, 1> num = xt::zeros<int>({nstock});
@@ -1043,8 +1053,9 @@ TEST(ts_conv, test) {
 }
 
 // 测试 TsYwapOp 操作符
-TEST(ts_ywap, test) {
-  FactorTree tree(nstock);
+TEST(ts_ywap, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_ywap(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1067,8 +1078,7 @@ TEST(ts_ywap, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> numerator = xt::zeros<double>({nstock});
     xt::xtensor<double, 1> denominator = xt::zeros<double>({nstock});
@@ -1086,11 +1096,11 @@ TEST(ts_ywap, test) {
     }
     for (size_t j = 0; j < nstock; j++) {
       double expected = (denominator[j] != 0)
-                            ? numerator[j] / denominator[j]
-                            : std::numeric_limits<double>::quiet_NaN();
+          ? numerator[j] / denominator[j]
+          : std::numeric_limits<double>::quiet_NaN();
       if (!std::isnan(output[j]) && !std::isnan(expected)) {
         double diff = std::fabs(output[j] - expected);
-        double base = std::max(1e-12, std::fabs(expected)); // 防止除零
+        double base = std::max(1e-12, std::fabs(expected));  // 防止除零
         double relative_err = diff / base;
 
         EXPECT_LE(relative_err, 1e-6)
@@ -1102,8 +1112,9 @@ TEST(ts_ywap, test) {
 }
 
 // 测试 TsTwapywapOp 操作符
-TEST(ts_twapywap, test) {
-  FactorTree tree(nstock);
+TEST(ts_twapywap, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_twapywap(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1116,8 +1127,7 @@ TEST(ts_twapywap, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     // 计算 twap 和 ywap
     xt::xtensor<double, 1> twap = xt::zeros<double>({nstock});
@@ -1166,8 +1176,9 @@ TEST(ts_twapywap, test) {
   }
 }
 
-TEST(ts_corr, test) {
-  FactorTree tree_corr(nstock);
+TEST(ts_corr, test)
+{
+  TestExecutorAdapter tree_corr(nstock);
   std::string expression_corr =
       "ts_corr(@open, @close," + std::to_string(window) + ")";
   BuildTree(tree_corr, expression_corr);
@@ -1217,8 +1228,9 @@ TEST(ts_corr, test) {
     }
   }
 }
-TEST(ts_rankcorr, test) {
-  FactorTree tree(nstock);
+TEST(ts_rankcorr, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_rankcorr(@open, @close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1273,9 +1285,8 @@ TEST(ts_rankcorr, test) {
 
       // 按 X 值排序
       std::sort(x_indices.begin(), x_indices.end(),
-                [&data_pairs](size_t a, size_t b) {
-                  return data_pairs[a].first < data_pairs[b].first;
-                });
+                [&data_pairs](size_t a, size_t b)
+                { return data_pairs[a].first < data_pairs[b].first; });
 
       // 分配等级（处理平级）
       for (size_t k = 0; k < n;) {
@@ -1289,7 +1300,7 @@ TEST(ts_rankcorr, test) {
         }
 
         // 分配平均等级
-        double avg_rank = (start + k - 1) * 0.5 + 1; // 等级从1开始
+        double avg_rank = (start + k - 1) * 0.5 + 1;  // 等级从1开始
         for (size_t m = start; m < k; m++) {
           x_ranks[x_indices[m]] = avg_rank;
         }
@@ -1302,9 +1313,8 @@ TEST(ts_rankcorr, test) {
 
       // 按 Y 值排序
       std::sort(y_indices.begin(), y_indices.end(),
-                [&data_pairs](size_t a, size_t b) {
-                  return data_pairs[a].second < data_pairs[b].second;
-                });
+                [&data_pairs](size_t a, size_t b)
+                { return data_pairs[a].second < data_pairs[b].second; });
 
       // 分配等级（处理平级）
       for (size_t k = 0; k < n;) {
@@ -1318,7 +1328,7 @@ TEST(ts_rankcorr, test) {
         }
 
         // 分配平均等级
-        double avg_rank = (start + k - 1) * 0.5 + 1; // 等级从1开始
+        double avg_rank = (start + k - 1) * 0.5 + 1;  // 等级从1开始
         for (size_t m = start; m < k; m++) {
           y_ranks[y_indices[m]] = avg_rank;
         }
@@ -1368,8 +1378,9 @@ TEST(ts_rankcorr, test) {
     }
   }
 }
-TEST(ts_autocorr, test) {
-  FactorTree tree_autocorr(nstock);
+TEST(ts_autocorr, test)
+{
+  TestExecutorAdapter tree_autocorr(nstock);
   std::string expression_autocorr =
       "ts_autocorr(@open," + std::to_string(window) + ")";
   BuildTree(tree_autocorr, expression_autocorr);
@@ -1425,8 +1436,9 @@ TEST(ts_autocorr, test) {
   }
 }
 
-TEST(ts_tcorr, test) {
-  FactorTree tree_tcorr(nstock);
+TEST(ts_tcorr, test)
+{
+  TestExecutorAdapter tree_tcorr(nstock);
   std::string expression_tcorr =
       "ts_tcorr(@open," + std::to_string(window) + ")";
   BuildTree(tree_tcorr, expression_tcorr);
@@ -1516,8 +1528,9 @@ TEST(ts_tcorr, test) {
   }
 }
 
-TEST(ts_cov, test) {
-  FactorTree tree_corr(nstock);
+TEST(ts_cov, test)
+{
+  TestExecutorAdapter tree_corr(nstock);
   std::string expression_corr =
       "ts_cov(@open, @close," + std::to_string(window) + ")";
   BuildTree(tree_corr, expression_corr);
@@ -1568,8 +1581,9 @@ TEST(ts_cov, test) {
   }
 }
 
-TEST(ts_ols_alpha, test) {
-  FactorTree tree_corr(nstock);
+TEST(ts_ols_alpha, test)
+{
+  TestExecutorAdapter tree_corr(nstock);
   std::string expression_corr =
       "ts_ols_alpha(@open, @close," + std::to_string(window) + ")";
   BuildTree(tree_corr, expression_corr);
@@ -1619,8 +1633,9 @@ TEST(ts_ols_alpha, test) {
   }
 }
 
-TEST(ts_ols_beta, test) {
-  FactorTree tree_corr(nstock);
+TEST(ts_ols_beta, test)
+{
+  TestExecutorAdapter tree_corr(nstock);
   std::string expression_corr =
       "ts_ols_beta(@open, @close," + std::to_string(window) + ")";
   BuildTree(tree_corr, expression_corr);
@@ -1669,8 +1684,9 @@ TEST(ts_ols_beta, test) {
   }
 }
 // 测试 TsOlsYhatStdOp 操作符
-TEST(ts_ols_yhat_std, test) {
-  FactorTree tree(nstock);
+TEST(ts_ols_yhat_std, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_ols_yhat_std(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1726,11 +1742,11 @@ TEST(ts_ols_yhat_std, test) {
 
           // 计算 y_hat 的方差
           double y_hat_variance = (alpha * alpha) + 2 * alpha * beta * mean_x +
-                                  beta * beta * (sum_x2 / count);
+              beta * beta * (sum_x2 / count);
 
           expected[j] = y_hat_variance > 0
-                            ? std::sqrt(y_hat_variance)
-                            : std::numeric_limits<double>::quiet_NaN();
+              ? std::sqrt(y_hat_variance)
+              : std::numeric_limits<double>::quiet_NaN();
         } else {
           expected[j] = std::numeric_limits<double>::quiet_NaN();
         }
@@ -1755,8 +1771,9 @@ TEST(ts_ols_yhat_std, test) {
 }
 
 // 测试 TsOlsResStdOp 操作符
-TEST(ts_ols_res_std, test) {
-  FactorTree tree(nstock);
+TEST(ts_ols_res_std, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_ols_res_std(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1813,13 +1830,12 @@ TEST(ts_ols_res_std, test) {
 
           // 计算残差的方差
           double residual_variance = (sum_y2 / count) - 2 * alpha * mean_y -
-                                     2 * beta * (sum_xy / count) +
-                                     alpha * alpha + 2 * alpha * beta * mean_x +
-                                     beta * beta * (sum_x2 / count);
+              2 * beta * (sum_xy / count) + alpha * alpha +
+              2 * alpha * beta * mean_x + beta * beta * (sum_x2 / count);
 
           expected[j] = residual_variance > 0
-                            ? std::sqrt(residual_variance)
-                            : std::numeric_limits<double>::quiet_NaN();
+              ? std::sqrt(residual_variance)
+              : std::numeric_limits<double>::quiet_NaN();
         } else {
           expected[j] = std::numeric_limits<double>::quiet_NaN();
         }
@@ -1842,8 +1858,9 @@ TEST(ts_ols_res_std, test) {
     }
   }
 }
-TEST(ts_wmean, test) {
-  FactorTree tree(nstock);
+TEST(ts_wmean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_wmean(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1900,8 +1917,9 @@ TEST(ts_wmean, test) {
   }
 }
 
-TEST(ts_wstd, test) {
-  FactorTree tree(nstock);
+TEST(ts_wstd, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_wstd(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -1952,8 +1970,8 @@ TEST(ts_wstd, test) {
         double mean = sum_wx / sum_w;
         double variance = (sum_wx2 / sum_w) - (mean * mean);
         expected(j) = FloatUtils::isGreater(variance, 0.0)
-                          ? std::sqrt(variance)
-                          : std::numeric_limits<double>::quiet_NaN();
+            ? std::sqrt(variance)
+            : std::numeric_limits<double>::quiet_NaN();
       } else {
         expected(j) = std::numeric_limits<double>::quiet_NaN();
       }
@@ -1974,8 +1992,9 @@ TEST(ts_wstd, test) {
   }
 }
 
-TEST(ts_wskew, test) {
-  FactorTree tree(nstock);
+TEST(ts_wskew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_wskew(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -2026,7 +2045,7 @@ TEST(ts_wskew, test) {
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
           double m3 = (sum_wx3 / sum_w) - 3 * mean * (sum_wx2 / sum_w) +
-                      2 * mean * mean * mean;
+              2 * mean * mean * mean;
           double stddev3 = stddev * stddev * stddev;
           if (FloatUtils::isLess(stddev3, 1e-10)) {
             expected(j) = std::numeric_limits<double>::quiet_NaN();
@@ -2056,8 +2075,9 @@ TEST(ts_wskew, test) {
   }
 }
 // 测试 ts_coskewness 算子
-TEST(ts_coskewness, test) {
-  FactorTree tree(nstock);
+TEST(ts_coskewness, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_coskewness(@open,@close," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -2106,15 +2126,16 @@ TEST(ts_coskewness, test) {
   }
 }
 
-TEST(ts_autocorr_copy, test) {
+TEST(ts_autocorr_copy, test)
+{
   // 创建 TsAutoCorr 节点
-  FactorTree tree_autocorr(nstock);
+  TestExecutorAdapter tree_autocorr(nstock);
   std::string expression_autocorr =
       "ts_autocorr(@open," + std::to_string(window) + ")";
   BuildTree(tree_autocorr, expression_autocorr);
 
   // 创建 ts_corr 和 ts_delay 组合节点
-  FactorTree tree_corr(nstock);
+  TestExecutorAdapter tree_corr(nstock);
   std::string expression_corr =
       "ts_corr(@open, ts_delay(@open, 1)," + std::to_string(window) + ")";
   BuildTree(tree_corr, expression_corr);
@@ -2149,17 +2170,18 @@ TEST(ts_autocorr_copy, test) {
   }
 }
 
-TEST(ts_rsi, test) {
+TEST(ts_rsi, test)
+{
   // 创建 TsRsi 节点
-  FactorTree tree_rsi(nstock);
+  TestExecutorAdapter tree_rsi(nstock);
   std::string expression_rsi = "ts_rsi(@open," + std::to_string(window) + ")";
   BuildTree(tree_rsi, expression_rsi);
 
   // 创建 ts_mean 组合节点
-  FactorTree tree_mean(nstock);
-  std::string expression_mean =
-      "divide(ts_mean(relu(ts_ret(@open,1))," + std::to_string(window) +
-      "), ts_mean(abs(ts_ret(@open,1))," + std::to_string(window) + "))";
+  TestExecutorAdapter tree_mean(nstock);
+  std::string expression_mean = "divide(ts_mean(relu(ts_ret(@open,1))," +
+      std::to_string(window) + "), ts_mean(abs(ts_ret(@open,1))," +
+      std::to_string(window) + "))";
   BuildTree(tree_mean, expression_mean);
 
   // 生成测试数据
@@ -2192,8 +2214,9 @@ TEST(ts_rsi, test) {
   }
 }
 // 测试 TsAtrOp 操作符
-TEST(ts_atr, test) {
-  FactorTree tree(nstock);
+TEST(ts_atr, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_atr(@high,@low," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -2233,8 +2256,9 @@ TEST(ts_atr, test) {
 }
 
 // 测试 TsObvOp 操作符
-TEST(ts_obv, test) {
-  FactorTree tree(nstock);
+TEST(ts_obv, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_obv(@close,@volume," + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -2273,17 +2297,18 @@ TEST(ts_obv, test) {
   }
 }
 
-TEST(ts_rs, test) {
+TEST(ts_rs, test)
+{
   // 创建 TsRs 节点
-  FactorTree tree_rs(nstock);
+  TestExecutorAdapter tree_rs(nstock);
   std::string expression_rs = "ts_rs(@open," + std::to_string(window) + ")";
   BuildTree(tree_rs, expression_rs);
 
   // 创建 ts_mean 组合节点
-  FactorTree tree_mean(nstock);
-  std::string expression_mean =
-      "divide(ts_mean(relu(ts_diff(@open,1))," + std::to_string(window) +
-      "), ts_mean(abs(ts_diff(@open,1))," + std::to_string(window) + "))";
+  TestExecutorAdapter tree_mean(nstock);
+  std::string expression_mean = "divide(ts_mean(relu(ts_diff(@open,1))," +
+      std::to_string(window) + "), ts_mean(abs(ts_diff(@open,1))," +
+      std::to_string(window) + "))";
   BuildTree(tree_mean, expression_mean);
 
   // 生成测试数据
@@ -2313,11 +2338,12 @@ TEST(ts_rs, test) {
       }
     }
   }
-} // Missing closing brace for ts_rs test
+}  // Missing closing brace for ts_rs test
 
 // Test TsTopkMeanOp operator
-TEST(ts_topk_mean, test) {
-  FactorTree tree(nstock);
+TEST(ts_topk_mean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_topk_mean(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -2330,8 +2356,7 @@ TEST(ts_topk_mean, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -2383,17 +2408,18 @@ TEST(ts_topk_mean, test) {
   }
 }
 
-TEST(ts_wave, test) {
+TEST(ts_wave, test)
+{
   // 创建 TsWave 节点
-  FactorTree tree_wave(nstock);
+  TestExecutorAdapter tree_wave(nstock);
   std::string expression_wave = "ts_wave(@open," + std::to_string(window) + ")";
   BuildTree(tree_wave, expression_wave);
 
   // 创建 ts_squaremean 和 ts_diff 组合节点
-  FactorTree tree_combined(nstock);
-  std::string expression_combined =
-      "divide(ts_squaremean(ts_diff(@open,1)," + std::to_string(window) +
-      "), ts_squaremean(@open," + std::to_string(window) + "))";
+  TestExecutorAdapter tree_combined(nstock);
+  std::string expression_combined = "divide(ts_squaremean(ts_diff(@open,1)," +
+      std::to_string(window) + "), ts_squaremean(@open," +
+      std::to_string(window) + "))";
   BuildTree(tree_combined, expression_combined);
 
   // 生成测试数据
@@ -2424,18 +2450,19 @@ TEST(ts_wave, test) {
   }
 }
 
-TEST(ts_gammaalpha, test) {
+TEST(ts_gammaalpha, test)
+{
   // 创建 TsGammaalpha 节点
-  FactorTree tree_gammaalpha(nstock);
+  TestExecutorAdapter tree_gammaalpha(nstock);
   std::string expression_gammaalpha =
       "ts_gammaalpha(@open," + std::to_string(window) + ")";
   BuildTree(tree_gammaalpha, expression_gammaalpha);
 
   // 创建 ts_mean 和 ts_std 组合节点
-  FactorTree tree_combined(nstock);
-  std::string expression_combined =
-      "power2(divide(ts_mean(@open," + std::to_string(window) +
-      "), ts_std(@open," + std::to_string(window) + ")))";
+  TestExecutorAdapter tree_combined(nstock);
+  std::string expression_combined = "power2(divide(ts_mean(@open," +
+      std::to_string(window) + "), ts_std(@open," + std::to_string(window) +
+      ")))";
   BuildTree(tree_combined, expression_combined);
 
   // 生成测试数据
@@ -2463,12 +2490,13 @@ TEST(ts_gammaalpha, test) {
             << " output_combined=" << output_combined[j];
       }
     }
-  } // Add closing brace for ts_gammaalpha test
+  }  // Add closing brace for ts_gammaalpha test
 }
 
 // Test TsBotkMeanOp operator
-TEST(ts_botk_mean, test) {
-  FactorTree tree(nstock);
+TEST(ts_botk_mean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_botk_mean(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -2481,8 +2509,7 @@ TEST(ts_botk_mean, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -2534,18 +2561,19 @@ TEST(ts_botk_mean, test) {
   }
 }
 
-TEST(ts_gammabeta, test) {
+TEST(ts_gammabeta, test)
+{
   // 创建 TsGammabeta 节点
-  FactorTree tree_gammabeta(nstock);
+  TestExecutorAdapter tree_gammabeta(nstock);
   std::string expression_gammabeta =
       "ts_gammabeta(@open," + std::to_string(window) + ")";
   BuildTree(tree_gammabeta, expression_gammabeta);
 
   // 创建 ts_mean 和 ts_std 组合节点
-  FactorTree tree_combined(nstock);
-  std::string expression_combined =
-      "divide(ts_mean(@open," + std::to_string(window) +
-      "), power2(ts_std(@open," + std::to_string(window) + ")))";
+  TestExecutorAdapter tree_combined(nstock);
+  std::string expression_combined = "divide(ts_mean(@open," +
+      std::to_string(window) + "), power2(ts_std(@open," +
+      std::to_string(window) + ")))";
   BuildTree(tree_combined, expression_combined);
 
   // 生成测试数据
@@ -2576,18 +2604,19 @@ TEST(ts_gammabeta, test) {
   }
 }
 
-TEST(ts_downvarpct, test) {
+TEST(ts_downvarpct, test)
+{
   // 创建 TsDownvarpct 节点
-  FactorTree tree_downvarpct(nstock);
+  TestExecutorAdapter tree_downvarpct(nstock);
   std::string expression_downvarpct =
       "ts_downvarpct(@open," + std::to_string(window) + ")";
   BuildTree(tree_downvarpct, expression_downvarpct);
 
   // 创建 ts_squaremean 和 relu 组合节点
-  FactorTree tree_combined(nstock);
-  std::string expression_combined =
-      "divide(ts_squaremean(relu(@open)," + std::to_string(window) +
-      "), ts_squaremean(@open," + std::to_string(window) + "))";
+  TestExecutorAdapter tree_combined(nstock);
+  std::string expression_combined = "divide(ts_squaremean(relu(@open)," +
+      std::to_string(window) + "), ts_squaremean(@open," +
+      std::to_string(window) + "))";
   BuildTree(tree_combined, expression_combined);
 
   // 生成测试数据
@@ -2619,8 +2648,9 @@ TEST(ts_downvarpct, test) {
 }
 
 // Test TsTopkStdOp operator
-TEST(ts_topk_std, test) {
-  FactorTree tree(nstock);
+TEST(ts_topk_std, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_topk_std(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -2633,8 +2663,7 @@ TEST(ts_topk_std, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -2698,8 +2727,9 @@ TEST(ts_topk_std, test) {
 }
 
 // Test TsBotkStdOp operator
-TEST(ts_botk_std, test) {
-  FactorTree tree(nstock);
+TEST(ts_botk_std, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_botk_std(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -2712,8 +2742,7 @@ TEST(ts_botk_std, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -2777,8 +2806,9 @@ TEST(ts_botk_std, test) {
 }
 
 // 测试 TsTopkRmsOp 运算符
-TEST(ts_topk_rms, test) {
-  FactorTree tree(nstock);
+TEST(ts_topk_rms, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_topk_rms(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -2791,8 +2821,7 @@ TEST(ts_topk_rms, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -2849,8 +2878,9 @@ TEST(ts_topk_rms, test) {
 }
 
 // 测试 TsBotkRmsOp 运算符
-TEST(ts_botk_rms, test) {
-  FactorTree tree(nstock);
+TEST(ts_botk_rms, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_botk_rms(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -2863,8 +2893,7 @@ TEST(ts_botk_rms, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -2920,8 +2949,9 @@ TEST(ts_botk_rms, test) {
   }
 }
 
-TEST(ts_topk_squaremean, test) {
-  FactorTree tree(nstock);
+TEST(ts_topk_squaremean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_topk_squaremean(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -2934,8 +2964,7 @@ TEST(ts_topk_squaremean, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -2987,8 +3016,9 @@ TEST(ts_topk_squaremean, test) {
   }
 }
 
-TEST(ts_botk_squaremean, test) {
-  FactorTree tree(nstock);
+TEST(ts_botk_squaremean, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_botk_squaremean(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -3001,8 +3031,7 @@ TEST(ts_botk_squaremean, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -3054,8 +3083,9 @@ TEST(ts_botk_squaremean, test) {
   }
 }
 
-TEST(ts_topk_skew, test) {
-  FactorTree tree(nstock);
+TEST(ts_topk_skew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_topk_skew(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -3068,8 +3098,7 @@ TEST(ts_topk_skew, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -3143,8 +3172,9 @@ TEST(ts_topk_skew, test) {
   }
 }
 
-TEST(ts_botk_skew, test) {
-  FactorTree tree(nstock);
+TEST(ts_botk_skew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_botk_skew(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -3157,8 +3187,7 @@ TEST(ts_botk_skew, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -3232,8 +3261,9 @@ TEST(ts_botk_skew, test) {
   }
 }
 
-TEST(ts_topk_rawskew, test) {
-  FactorTree tree(nstock);
+TEST(ts_topk_rawskew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_topk_rawskew(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -3246,8 +3276,7 @@ TEST(ts_topk_rawskew, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -3320,8 +3349,9 @@ TEST(ts_topk_rawskew, test) {
   }
 }
 
-TEST(ts_botk_rawskew, test) {
-  FactorTree tree(nstock);
+TEST(ts_botk_rawskew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_botk_rawskew(@open,@close," + std::to_string(window) + ",0.4)";
   BuildTree(tree, expression);
@@ -3334,8 +3364,7 @@ TEST(ts_botk_rawskew, test) {
         {"open", xt::view(open, i, xt::all())},
         {"close", xt::view(close, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
 
@@ -3409,8 +3438,9 @@ TEST(ts_botk_rawskew, test) {
 }
 
 // Test TsFilterTopRatioOp operator
-TEST(ts_filter_top_ratio, test) {
-  FactorTree tree(nstock);
+TEST(ts_filter_top_ratio, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_filter_top_ratio(@open,@close," + std::to_string(window) + ",0.2)";
   BuildTree(tree, expression);
@@ -3479,8 +3509,9 @@ TEST(ts_filter_top_ratio, test) {
 }
 
 // Test TsFilterBotRatioOp operator
-TEST(ts_filter_bot_ratio, test) {
-  FactorTree tree(nstock);
+TEST(ts_filter_bot_ratio, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_filter_bot_ratio(@open,@close," + std::to_string(window) + ",0.2)";
   BuildTree(tree, expression);
@@ -3548,10 +3579,11 @@ TEST(ts_filter_bot_ratio, test) {
 }
 
 // Test TsFilterUpOp operator
-TEST(ts_filter_up, test) {
+TEST(ts_filter_up, test)
+{
   // Test with default window of 1
   {
-    FactorTree tree(nstock);
+    TestExecutorAdapter tree(nstock);
     std::string expression = "ts_filter_up(@open,@close,1)";
     BuildTree(tree, expression);
 
@@ -3595,10 +3627,11 @@ TEST(ts_filter_up, test) {
 }
 
 // Test TsFilterDownOp operator
-TEST(ts_filter_down, test) {
+TEST(ts_filter_down, test)
+{
   // Test with default window of 1
   {
-    FactorTree tree(nstock);
+    TestExecutorAdapter tree(nstock);
     std::string expression = "ts_filter_down(@open,@close,1)";
     BuildTree(tree, expression);
 
@@ -3640,8 +3673,9 @@ TEST(ts_filter_down, test) {
   }
 }
 
-TEST(ts_ema, test) {
-  FactorTree tree(nstock);
+TEST(ts_ema, test)
+{
+  TestExecutorAdapter tree(nstock);
   size_t window_size = 4;
   std::string expression = "ts_ema(@open," + std::to_string(window_size) + ")";
   BuildTree(tree, expression);
@@ -3653,7 +3687,7 @@ TEST(ts_ema, test) {
   // Setup test cases
   // Case 1: Simple sequence with no NANs
   for (size_t i = 0; i < timestamps; i++) {
-    open(i, 0) = i + 1; // Values: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+    open(i, 0) = i + 1;  // Values: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
   }
 
   // Case 2: Sequence with NANs
@@ -3681,7 +3715,7 @@ TEST(ts_ema, test) {
   double alpha = 2.0 / (window_size + 1.0);
 
   // Case 1: Simple sequence - calculate expected EMAs
-  double ema = open(0, 0); // First value is just itself
+  double ema = open(0, 0);  // First value is just itself
   expected_case1.push_back(ema);
 
   for (size_t i = 1; i < timestamps; i++) {
@@ -3690,7 +3724,7 @@ TEST(ts_ema, test) {
   }
 
   // Case 2: Sequence with NANs
-  ema = open(0, 1); // First value
+  ema = open(0, 1);  // First value
   expected_case2.push_back(ema);
 
   // NaN - EMA remains the same
@@ -3763,14 +3797,15 @@ TEST(ts_ema, test) {
   }
 }
 
-TEST(in_ts_mean, test) {
+TEST(in_ts_mean, test)
+{
   // 创建 in_ts_mean 和 ts_mean 节点
-  FactorTree tree_in_ts_mean(nstock);
+  TestExecutorAdapter tree_in_ts_mean(nstock);
   std::string expression_in_ts_mean =
       "in_ts_mean(@open," + std::to_string(window) + ")";
   BuildTree(tree_in_ts_mean, expression_in_ts_mean);
 
-  FactorTree tree_ts_mean(nstock);
+  TestExecutorAdapter tree_ts_mean(nstock);
   std::string expression_ts_mean =
       "ts_mean(@open," + std::to_string(window) + ")";
   BuildTree(tree_ts_mean, expression_ts_mean);
@@ -3838,14 +3873,15 @@ TEST(in_ts_mean, test) {
     }
   }
 }
-TEST(in_ts_std, test) {
+TEST(in_ts_std, test)
+{
   // 创建 in_ts_std 和 ts_std 节点
-  FactorTree tree_in_ts_std(nstock);
+  TestExecutorAdapter tree_in_ts_std(nstock);
   std::string expression_in_ts_std =
       "in_ts_std(@open," + std::to_string(window) + ")";
   BuildTree(tree_in_ts_std, expression_in_ts_std);
 
-  FactorTree tree_ts_std(nstock);
+  TestExecutorAdapter tree_ts_std(nstock);
   std::string expression_ts_std =
       "ts_std(@open," + std::to_string(window) + ")";
   BuildTree(tree_ts_std, expression_ts_std);
@@ -3913,14 +3949,15 @@ TEST(in_ts_std, test) {
     }
   }
 }
-TEST(in_ts_ema, test) {
+TEST(in_ts_ema, test)
+{
   // 创建 in_ts_ema 和 ts_ema 节点
-  FactorTree tree_in_ts_ema(nstock);
+  TestExecutorAdapter tree_in_ts_ema(nstock);
   std::string expression_in_ts_ema =
       "in_ts_ema(@open," + std::to_string(window) + ")";
   BuildTree(tree_in_ts_ema, expression_in_ts_ema);
 
-  FactorTree tree_ts_ema(nstock);
+  TestExecutorAdapter tree_ts_ema(nstock);
   std::string expression_ts_ema =
       "ts_ema(@open," + std::to_string(window) + ")";
   BuildTree(tree_ts_ema, expression_ts_ema);
@@ -3974,8 +4011,9 @@ TEST(in_ts_ema, test) {
 }
 
 // Test the forgetting window functionality
-TEST(ts_ema_forgetting_window, test) {
-  FactorTree tree(nstock);
+TEST(ts_ema_forgetting_window, test)
+{
+  TestExecutorAdapter tree(nstock);
   size_t window_size = 4;
   std::string expression = "ts_ema(@open," + std::to_string(window_size) + ")";
   BuildTree(tree, expression);
@@ -4043,8 +4081,9 @@ TEST(ts_ema_forgetting_window, test) {
       << "EMA should reset and use the new value after forgetting";
 }
 
-TEST(ts_minmax, test) {
-  FactorTree tree(nstock);
+TEST(ts_minmax, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_minmax(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -4108,8 +4147,9 @@ TEST(ts_minmax, test) {
   }
 }
 
-TEST(ts_rank, test) {
-  FactorTree tree(nstock);
+TEST(ts_rank, test)
+{
+  TestExecutorAdapter tree(nstock);
   // Test with different window sizes
   std::vector<size_t> window_sizes = {1, 5, 10};
 
@@ -4124,17 +4164,17 @@ TEST(ts_rank, test) {
 
     // Test Case 1: Simple ascending sequence
     for (size_t i = 0; i < timestamps; i++) {
-      open(i, 0) = i + 1; // Values: 1, 2, 3, 4, ..., 20
+      open(i, 0) = i + 1;  // Values: 1, 2, 3, 4, ..., 20
     }
 
     // Test Case 2: Simple descending sequence
     for (size_t i = 0; i < timestamps; i++) {
-      open(i, 1) = 20 - i; // Values: 20, 19, 18, ..., 1
+      open(i, 1) = 20 - i;  // Values: 20, 19, 18, ..., 1
     }
 
     // Test Case 3: Constant values
     for (size_t i = 0; i < timestamps; i++) {
-      open(i, 2) = 10; // All values are 10
+      open(i, 2) = 10;  // All values are 10
     }
 
     // Test Case 4: Sequence with NaN values
@@ -4190,8 +4230,8 @@ TEST(ts_rank, test) {
         // far For ascending sequence, current value (i+1) is largest seen
         //   so
         // far
-        double expected = 1.0; // Current value is largest, gets highest
-                               //   rank
+        double expected = 1.0;  // Current value is largest, gets highest
+                                //   rank
         EXPECT_NEAR(output(0), expected, 1e-10)
             << "Window=" << window_size
             << ": Rank incorrect for ascending sequence at i=" << i;
@@ -4224,7 +4264,7 @@ TEST(ts_rank, test) {
         //   so
         // far For descending sequence, current value is smallest seen so
         //   far
-        double expected = 0.0; // Current value is smallest
+        double expected = 0.0;  // Current value is smallest
         EXPECT_NEAR(output(1), expected, 1e-10)
             << "Window=" << window_size
             << ": Rank incorrect for descending sequence at i=" << i;
@@ -4335,9 +4375,10 @@ TEST(ts_rank, test) {
   }
 }
 
-TEST(ts_rank_min_count, test) {
-  FactorTree tree(nstock);
-  size_t window_size = 10; // Using a large window to test min_count behavior
+TEST(ts_rank_min_count, test)
+{
+  TestExecutorAdapter tree(nstock);
+  size_t window_size = 10;  // Using a large window to test min_count behavior
   std::string expression = "ts_rank(@open," + std::to_string(window_size) + ")";
   BuildTree(tree, expression);
 
@@ -4365,9 +4406,9 @@ TEST(ts_rank_min_count, test) {
 
   // Now add a second timestamp
   open.resize({2, nstock});
-  open(1, 0) = 20.0; // Higher than previous
+  open(1, 0) = 20.0;  // Higher than previous
   open(1, 1) = 2.0;  // Lower than previous
-  open(1, 2) = 15.0; // Previously NaN
+  open(1, 2) = 15.0;  // Previously NaN
 
   // Process second timestamp
   input_data = {{"open", xt::view(open, 1, xt::all())}};
@@ -4384,9 +4425,9 @@ TEST(ts_rank_min_count, test) {
 
   // Add a third timestamp with equal values to test 'max' method
   open.resize({3, nstock});
-  open(2, 0) = 20.0; // Same as previous
+  open(2, 0) = 20.0;  // Same as previous
   open(2, 1) = 5.0;  // Higher than previous, equal to first
-  open(2, 2) = 15.0; // Same as previous
+  open(2, 2) = 15.0;  // Same as previous
 
   // Process third timestamp
   input_data = {{"open", xt::view(open, 2, xt::all())}};
@@ -4401,10 +4442,11 @@ TEST(ts_rank_min_count, test) {
       << "Rank should be 1.0 for value equal to previous (max)";
 }
 
-TEST(TsAccelerateTest, test) {
+TEST(TsAccelerateTest, test)
+{
   // 使用通用测试数据生成器
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  FactorTree tree(nstock);
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_accelerate(@open, " + std::to_string(window) + ")";
   BuildTree(tree, expression);
@@ -4445,8 +4487,9 @@ TEST(TsAccelerateTest, test) {
   }
 }
 // 测试 TsRawSkewOp 操作符 - 原始偏度值
-TEST(ts_rawskew, test) {
-  FactorTree tree(nstock);
+TEST(ts_rawskew, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_rawskew(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -4455,8 +4498,7 @@ TEST(ts_rawskew, test) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     // 计算预期结果：原始偏度
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
@@ -4523,8 +4565,9 @@ TEST(ts_rawskew, test) {
 }
 
 // 测试 TsRawKurtOp 操作符 - 原始峰度值
-TEST(ts_rawkurt, test) {
-  FactorTree tree(nstock);
+TEST(ts_rawkurt, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_rawkurt(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -4533,8 +4576,7 @@ TEST(ts_rawkurt, test) {
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
     auto output = ExecuteTree(tree, input_data);
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     // 计算预期结果：原始峰度
     xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
@@ -4600,8 +4642,9 @@ TEST(ts_rawkurt, test) {
   }
 }
 
-TEST(ts_min_max_cps, test) {
-  FactorTree tree(nstock);
+TEST(ts_min_max_cps, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression =
       "ts_min_max_cps(@open," + std::to_string(window) + ")";
 
@@ -4617,8 +4660,7 @@ TEST(ts_min_max_cps, test) {
 
     auto output = ExecuteTree(tree, input_data);
 
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     // 计算预期结果
     xt::xtensor<double, 1> max_values = xt::zeros<double>({nstock});
@@ -4659,11 +4701,12 @@ TEST(ts_min_max_cps, test) {
   }
 }
 
-TEST(ts_min_max_cps_complex, test) {
-  FactorTree tree(nstock);
-  std::string expression =
-      "ts_min_max_cps(ts_min_max_cps(ts_min(@open," + std::to_string(window) +
-      ")," + std::to_string(window) + ")," + std::to_string(window) + ")";
+TEST(ts_min_max_cps_complex, test)
+{
+  TestExecutorAdapter tree(nstock);
+  std::string expression = "ts_min_max_cps(ts_min_max_cps(ts_min(@open," +
+      std::to_string(window) + ")," + std::to_string(window) + ")," +
+      std::to_string(window) + ")";
 
   BuildTree(tree, expression);
 
@@ -4677,8 +4720,7 @@ TEST(ts_min_max_cps_complex, test) {
 
     auto output = ExecuteTree(tree, input_data);
 
-    if (i < window - 1)
-      continue;
+    if (i < window - 1) continue;
 
     // 计算嵌套的 ts_min_max_cps 预期结果
     xt::xtensor<double, 1> intermediate_result1 = xt::zeros<double>({nstock});
@@ -4741,11 +4783,12 @@ TEST(ts_min_max_cps_complex, test) {
   }
 }
 
-TEST(ts_rank_pressure_test, test) {
+TEST(ts_rank_pressure_test, test)
+{
   // 使用通用测试数据生成器
   timestamp = 3000000;
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  FactorTree tree(nstock);
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
 
   BuildTree(tree, expression);
@@ -4759,8 +4802,9 @@ TEST(ts_rank_pressure_test, test) {
 
 // Test TsFilterTopRatioOp operator
 
-TEST(ts_absmax, test) {
-  FactorTree tree(nstock);
+TEST(ts_absmax, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_absmax(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -4781,8 +4825,7 @@ TEST(ts_absmax, test) {
         if (!std::isnan(val)) {
           has_valid = true;
           double abs_val = std::abs(val);
-          if (abs_val > max_abs)
-            max_abs = abs_val;
+          if (abs_val > max_abs) max_abs = abs_val;
         }
       }
       double cur_val = open(i, j);
@@ -4807,15 +4850,15 @@ TEST(ts_absmax, test) {
   }
 }
 
-TEST(ts_demeanmax, test) {
-  FactorTree tree(nstock);
+TEST(ts_demeanmax, test)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_demeanmax(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
-  FactorTree tree_combined(nstock);
+  TestExecutorAdapter tree_combined(nstock);
   std::string expression_combined = "ts_absmax(ts_demean(@open," +
-                                    std::to_string(window) + ")," +
-                                    std::to_string(window) + ")";
+      std::to_string(window) + ")," + std::to_string(window) + ")";
   BuildTree(tree_combined, expression_combined);
 
   // 生成测试数据

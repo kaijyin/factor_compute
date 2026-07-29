@@ -1,15 +1,14 @@
-#include "factor_tree.h"
-#include "test_utils.h"
-
 #include <cmath>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <limits>
 #include <unordered_map>
 #include <xtensor/xrandom.hpp>
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xview.hpp>
 
-#include <gtest/gtest.h>
+#include "executor_test_adapter.h"
+#include "test_utils.h"
 
 using namespace factor_compute;
 
@@ -20,11 +19,12 @@ size_t window = 30;
 size_t num_nan = 100;
 
 // 测试 ad_mean 操作符
-TEST(ad_mean, test) {
+TEST(ad_mean, test)
+{
   InitArgs init_args;
   init_args.stock_num = nstock;
   init_args.batch_per_day = batch_per_day;
-  FactorTree tree(init_args);
+  TestExecutorAdapter tree(init_args);
   std::string expression = "ad_mean(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -56,8 +56,8 @@ TEST(ad_mean, test) {
         }
 
         double expected = (count > 0)
-                              ? sum / count
-                              : std::numeric_limits<double>::quiet_NaN();
+            ? sum / count
+            : std::numeric_limits<double>::quiet_NaN();
 
         // 验证输出结果
         double tolerance = 1e-10;
@@ -74,11 +74,12 @@ TEST(ad_mean, test) {
   }
 }
 
-TEST(ad_sum, test) {
+TEST(ad_sum, test)
+{
   InitArgs init_args;
   init_args.stock_num = nstock;
   init_args.batch_per_day = batch_per_day;
-  FactorTree tree(init_args);
+  TestExecutorAdapter tree(init_args);
   std::string expression = "ad_sum(@open," + std::to_string(window) + ")";
   BuildTree(tree, expression);
 

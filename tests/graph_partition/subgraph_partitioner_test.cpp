@@ -5,13 +5,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <gtest/gtest.h>
 #include <limits>
 #include <random>
 #include <string>
 #include <utility>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 namespace factor_compute {
 namespace {
@@ -20,36 +19,40 @@ struct PartitionObjective {
   int64_t max_load;
   int64_t total_load;
 
-  bool operator==(const PartitionObjective&) const = default;
-  bool operator<(const PartitionObjective& other) const {
+  bool operator==(const PartitionObjective &) const = default;
+  bool operator<(const PartitionObjective &other) const
+  {
     return std::pair(max_load, total_load) <
-           std::pair(other.max_load, other.total_load);
+        std::pair(other.max_load, other.total_load);
   }
 };
 
-DagGraph MakeGraph(std::vector<DagNode> nodes,
-                   const std::vector<std::vector<DagNodeId>>& factor_inputs) {
-  std::vector<DagNodeId> factor_roots;
+FactorGraph MakeGraph(
+    std::vector<FactorNode> nodes,
+    const std::vector<std::vector<FactorNodeId>> &factor_inputs)
+{
+  std::vector<FactorNodeId> factor_roots;
   factor_roots.reserve(factor_inputs.size());
   for (size_t factor = 0; factor < factor_inputs.size(); ++factor) {
     factor_roots.push_back(nodes.size());
-    nodes.push_back(DagNode{
+    nodes.push_back(FactorNode{
         .dependencies = factor_inputs[factor],
         .estimated_cost = 0,
         .is_executable = false,
     });
   }
-  return DagGraph({}, std::move(nodes), std::move(factor_roots));
+  return FactorGraph({}, std::move(nodes), std::move(factor_roots));
 }
 
-DagGraph MakeSharedNodeGraph() {
-  std::vector<DagNode> nodes = {
-      DagNode{
+FactorGraph MakeSharedNodeGraph()
+{
+  std::vector<FactorNode> nodes = {
+      FactorNode{
           .dependencies = {},
           .estimated_cost = 10,
           .is_executable = true,
       },
-      DagNode{
+      FactorNode{
           .dependencies = {},
           .estimated_cost = 10,
           .is_executable = true,
@@ -58,25 +61,28 @@ DagGraph MakeSharedNodeGraph() {
   return MakeGraph(std::move(nodes), {{0}, {0}, {1}, {1}});
 }
 
-PartitionObjective Evaluate(const DagGraph& graph,
-                            const FactorPartitions& partitions) {
+PartitionObjective Evaluate(const FactorGraph &graph,
+                            const FactorPartitions &partitions)
+{
   PartitionObjective objective{0, 0};
-  for (const std::vector<size_t>& partition : partitions) {
-    std::vector<bool> visited(graph.GetNodes().size(), false);
-    std::vector<DagNodeId> pending;
+  const std::vector<FactorNode> &nodes = graph.GetNodes();
+  const std::vector<FactorNodeId> &factor_roots = graph.GetFactorRoots();
+  for (const std::vector<size_t> &partition : partitions) {
+    std::vector<bool> visited(nodes.size(), false);
+    std::vector<FactorNodeId> pending;
     for (const size_t factor : partition) {
-      pending.push_back(graph.GetFactorRoots().at(factor));
+      pending.push_back(factor_roots.at(factor));
     }
 
     int64_t load = 0;
     while (!pending.empty()) {
-      const DagNodeId node_id = pending.back();
+      const FactorNodeId node_id = pending.back();
       pending.pop_back();
       if (visited[node_id]) {
         continue;
       }
       visited[node_id] = true;
-      const DagNode& node = graph.GetNodes()[node_id];
+      const FactorNode &node = nodes[node_id];
       if (node.is_executable) {
         load += node.estimated_cost;
       }
@@ -89,14 +95,16 @@ PartitionObjective Evaluate(const DagGraph& graph,
   return objective;
 }
 
-PartitionObjective BruteForceOptimum(const DagGraph& graph,
-                                     size_t partition_count) {
+PartitionObjective BruteForceOptimum(const FactorGraph &graph,
+                                     size_t partition_count)
+{
   FactorPartitions partitions(partition_count);
   PartitionObjective best{
       std::numeric_limits<int64_t>::max(),
       std::numeric_limits<int64_t>::max(),
   };
-  std::function<void(size_t)> assign = [&](size_t factor) {
+  std::function<void(size_t)> assign = [&](size_t factor)
+  {
     if (factor == graph.GetFactorCount()) {
       best = std::min(best, Evaluate(graph, partitions));
       return;
@@ -111,11 +119,12 @@ PartitionObjective BruteForceOptimum(const DagGraph& graph,
   return best;
 }
 
-void ExpectValidPartition(const SubgraphPartitionResult& result,
-                          size_t factor_count, size_t partition_count) {
+void ExpectValidPartition(const SubgraphPartitionResult &result,
+                          size_t factor_count, size_t partition_count)
+{
   ASSERT_EQ(result.partitions.size(), partition_count);
   std::vector<int> occurrences(factor_count, 0);
-  for (const std::vector<size_t>& partition : result.partitions) {
+  for (const std::vector<size_t> &partition : result.partitions) {
     for (const size_t factor : partition) {
       ASSERT_LT(factor, factor_count);
       ++occurrences[factor];
@@ -125,32 +134,33 @@ void ExpectValidPartition(const SubgraphPartitionResult& result,
                           [](int count) { return count == 1; }));
 }
 
-DagGraph MakeRandomGraph(uint32_t seed, size_t node_count,
-                         size_t factor_count) {
+FactorGraph MakeRandomGraph(uint32_t seed, size_t node_count,
+                            size_t factor_count)
+{
   std::mt19937 generator(seed);
   std::uniform_int_distribution<int64_t> cost_distribution(1, 20);
   std::bernoulli_distribution dependency_distribution(0.18);
   std::bernoulli_distribution factor_input_distribution(0.28);
 
-  std::vector<DagNode> nodes;
+  std::vector<FactorNode> nodes;
   nodes.reserve(node_count + factor_count);
-  for (DagNodeId node = 0; node < node_count; ++node) {
-    std::vector<DagNodeId> dependencies;
-    for (DagNodeId candidate = 0; candidate < node; ++candidate) {
+  for (FactorNodeId node = 0; node < node_count; ++node) {
+    std::vector<FactorNodeId> dependencies;
+    for (FactorNodeId candidate = 0; candidate < node; ++candidate) {
       if (dependency_distribution(generator)) {
         dependencies.push_back(candidate);
       }
     }
-    nodes.push_back(DagNode{
+    nodes.push_back(FactorNode{
         .dependencies = std::move(dependencies),
         .estimated_cost = cost_distribution(generator),
         .is_executable = true,
     });
   }
 
-  std::vector<std::vector<DagNodeId>> factor_inputs(factor_count);
+  std::vector<std::vector<FactorNodeId>> factor_inputs(factor_count);
   for (size_t factor = 0; factor < factor_count; ++factor) {
-    for (DagNodeId node = 0; node < node_count; ++node) {
+    for (FactorNodeId node = 0; node < node_count; ++node) {
       if (factor_input_distribution(generator)) {
         factor_inputs[factor].push_back(node);
       }
@@ -162,48 +172,47 @@ DagGraph MakeRandomGraph(uint32_t seed, size_t node_count,
   return MakeGraph(std::move(nodes), factor_inputs);
 }
 
-TEST(SubgraphPartitionerTest, EqualPartitionIsDeterministic) {
-  const DagGraph graph = MakeSharedNodeGraph();
-  const SubgraphPartitionResult result =
-      CreateEqualSubgraphPartition(graph, 2);
+TEST(SubgraphPartitionerTest, EqualPartitionIsDeterministic)
+{
+  const FactorGraph graph = MakeSharedNodeGraph();
+  const SubgraphPartitionResult result = CreateEqualSubgraphPartition(graph, 2);
 
-  EXPECT_EQ(result.partitions,
-            (FactorPartitions{{0, 2}, {1, 3}}));
+  EXPECT_EQ(result.partitions, (FactorPartitions{{0, 2}, {1, 3}}));
   EXPECT_EQ(result.max_partition_load, 20);
   EXPECT_EQ(result.total_partition_load, 40);
   EXPECT_FALSE(result.used_cp_sat);
 }
 
-TEST(SubgraphPartitionerTest, SingleFactorCapsPartitionCount) {
-  const DagGraph graph = MakeGraph(
-      {DagNode{
-          .dependencies = {},
-          .estimated_cost = 7,
-          .is_executable = true,
-      }},
-      {{0}});
-  const SubgraphPartitionResult result =
-      CreateEqualSubgraphPartition(graph, 8);
+TEST(SubgraphPartitionerTest, SingleFactorCapsPartitionCount)
+{
+  const FactorGraph graph = MakeGraph({FactorNode{
+                                          .dependencies = {},
+                                          .estimated_cost = 7,
+                                          .is_executable = true,
+                                      }},
+                                      {{0}});
+  const SubgraphPartitionResult result = CreateEqualSubgraphPartition(graph, 8);
 
   EXPECT_EQ(result.partitions, (FactorPartitions{{0}}));
   EXPECT_EQ(result.max_partition_load, 7);
   EXPECT_EQ(result.total_partition_load, 7);
 }
 
-TEST(SubgraphPartitionerTest, MultiLevelDagCountsEachNodeOncePerPartition) {
-  const DagGraph graph = MakeGraph(
+TEST(SubgraphPartitionerTest, MultiLevelDagCountsEachNodeOncePerPartition)
+{
+  const FactorGraph graph = MakeGraph(
       {
-          DagNode{
+          FactorNode{
               .dependencies = {},
               .estimated_cost = 2,
               .is_executable = true,
           },
-          DagNode{
+          FactorNode{
               .dependencies = {0},
               .estimated_cost = 3,
               .is_executable = true,
           },
-          DagNode{
+          FactorNode{
               .dependencies = {0},
               .estimated_cost = 5,
               .is_executable = true,
@@ -222,20 +231,21 @@ TEST(SubgraphPartitionerTest, MultiLevelDagCountsEachNodeOncePerPartition) {
   EXPECT_EQ(separated.total_partition_load, 15);
 }
 
-TEST(SubgraphPartitionerTest, IgnoresZeroCostAndNonExecutableNodes) {
-  const DagGraph graph = MakeGraph(
+TEST(SubgraphPartitionerTest, IgnoresZeroCostAndNonExecutableNodes)
+{
+  const FactorGraph graph = MakeGraph(
       {
-          DagNode{
+          FactorNode{
               .dependencies = {},
               .estimated_cost = 0,
               .is_executable = true,
           },
-          DagNode{
+          FactorNode{
               .dependencies = {},
               .estimated_cost = 100,
               .is_executable = false,
           },
-          DagNode{
+          FactorNode{
               .dependencies = {0, 1},
               .estimated_cost = 6,
               .is_executable = true,
@@ -243,54 +253,47 @@ TEST(SubgraphPartitionerTest, IgnoresZeroCostAndNonExecutableNodes) {
       },
       {{2}});
 
-  const SubgraphPartitionResult result =
-      CreateEqualSubgraphPartition(graph, 1);
+  const SubgraphPartitionResult result = CreateEqualSubgraphPartition(graph, 1);
   EXPECT_EQ(result.max_partition_load, 6);
   EXPECT_EQ(result.total_partition_load, 6);
 }
 
-TEST(SubgraphPartitionerTest, RejectsInvalidInputs) {
-  EXPECT_THROW(
-      CreateEqualSubgraphPartition(DagGraph({}, {}, {}), 1),
-      std::invalid_argument);
+TEST(SubgraphPartitionerTest, RejectsInvalidInputs)
+{
+  EXPECT_THROW(CreateEqualSubgraphPartition(FactorGraph({}, {}, {}), 1),
+               std::invalid_argument);
   EXPECT_THROW(CreateEqualSubgraphPartition(MakeSharedNodeGraph(), 0),
                std::invalid_argument);
 
-  const DagGraph negative_cost = MakeGraph(
-      {DagNode{
-          .dependencies = {},
-          .estimated_cost = -1,
-          .is_executable = true,
-      }},
-      {{0}});
+  const FactorGraph negative_cost = MakeGraph({FactorNode{
+                                                  .dependencies = {},
+                                                  .estimated_cost = -1,
+                                                  .is_executable = true,
+                                              }},
+                                              {{0}});
   EXPECT_THROW(CreateEqualSubgraphPartition(negative_cost, 1),
                std::invalid_argument);
 
-  const DagGraph bad_dependency = MakeGraph(
-      {DagNode{
-          .dependencies = {99},
-          .estimated_cost = 1,
-          .is_executable = true,
-      }},
-      {{0}});
+  const FactorGraph bad_dependency = MakeGraph({FactorNode{
+                                                   .dependencies = {99},
+                                                   .estimated_cost = 1,
+                                                   .is_executable = true,
+                                               }},
+                                               {{0}});
   EXPECT_THROW(CreateEqualSubgraphPartition(bad_dependency, 1),
                std::invalid_argument);
 
-  const DagGraph bad_root(
-      {},
-      {DagNode{
-          .estimated_cost = 1,
-      }},
-      {99});
+  const FactorGraph bad_root =
+      FactorGraph({}, {FactorNode{.estimated_cost = 1}}, {99});
   EXPECT_THROW(CreateEqualSubgraphPartition(bad_root, 1),
                std::invalid_argument);
 
-  const DagGraph overflowing_load = MakeGraph(
+  const FactorGraph overflowing_load = MakeGraph(
       {
-          DagNode{
+          FactorNode{
               .estimated_cost = std::numeric_limits<int64_t>::max(),
           },
-          DagNode{
+          FactorNode{
               .estimated_cost = 1,
           },
       },
@@ -299,55 +302,56 @@ TEST(SubgraphPartitionerTest, RejectsInvalidInputs) {
                std::overflow_error);
 }
 
-TEST(SubgraphPartitionerTest, ZeroTimeLimitUsesEqualPartition) {
-  const DagGraph graph = MakeSharedNodeGraph();
-  const SubgraphPartitionResult result = OptimizeSubgraphPartition(
-      graph, SubgraphPartitionOptions{
-                 .partition_count = 2,
-                 .solver_time_limit_seconds = 0.0,
-                 .solver_worker_count = 1,
-             });
+TEST(SubgraphPartitionerTest, ZeroTimeLimitUsesEqualPartition)
+{
+  const FactorGraph graph = MakeSharedNodeGraph();
+  const SubgraphPartitionResult result =
+      OptimizeSubgraphPartition(graph,
+                                SubgraphPartitionOptions{
+                                    .partition_count = 2,
+                                    .solver_time_limit_seconds = 0.0,
+                                    .solver_worker_count = 1,
+                                });
 
-  EXPECT_EQ(result.partitions,
-            (FactorPartitions{{0, 2}, {1, 3}}));
+  EXPECT_EQ(result.partitions, (FactorPartitions{{0, 2}, {1, 3}}));
   EXPECT_FALSE(result.used_cp_sat);
 }
 
-TEST(SubgraphPartitionerTest, RejectsInvalidSolverWorkerCount) {
-  EXPECT_THROW(
-      OptimizeSubgraphPartition(
-          MakeSharedNodeGraph(),
-          SubgraphPartitionOptions{
-              .partition_count = 2,
-              .solver_time_limit_seconds = 1.0,
-              .solver_worker_count = 0,
-          }),
-      std::invalid_argument);
+TEST(SubgraphPartitionerTest, RejectsInvalidSolverWorkerCount)
+{
+  EXPECT_THROW(OptimizeSubgraphPartition(MakeSharedNodeGraph(),
+                                         SubgraphPartitionOptions{
+                                             .partition_count = 2,
+                                             .solver_time_limit_seconds = 1.0,
+                                             .solver_worker_count = 0,
+                                         }),
+               std::invalid_argument);
 
-  EXPECT_THROW(
-      OptimizeSubgraphPartition(
-          MakeSharedNodeGraph(),
-          SubgraphPartitionOptions{
-              .partition_count = 2,
-              .solver_time_limit_seconds =
-                  std::numeric_limits<double>::quiet_NaN(),
-              .solver_worker_count = 1,
-          }),
-      std::invalid_argument);
+  EXPECT_THROW(OptimizeSubgraphPartition(
+                   MakeSharedNodeGraph(),
+                   SubgraphPartitionOptions{
+                       .partition_count = 2,
+                       .solver_time_limit_seconds =
+                           std::numeric_limits<double>::quiet_NaN(),
+                       .solver_worker_count = 1,
+                   }),
+               std::invalid_argument);
 }
 
-TEST(SubgraphPartitionerTest, CpSatGroupsSharedNodes) {
+TEST(SubgraphPartitionerTest, CpSatGroupsSharedNodes)
+{
   if (!HasCpSatSubgraphPartitioner()) {
     GTEST_SKIP() << "OR-Tools support is disabled";
   }
 
-  const DagGraph graph = MakeSharedNodeGraph();
-  const SubgraphPartitionResult result = OptimizeSubgraphPartition(
-      graph, SubgraphPartitionOptions{
-                 .partition_count = 2,
-                 .solver_time_limit_seconds = 1.0,
-                 .solver_worker_count = 1,
-             });
+  const FactorGraph graph = MakeSharedNodeGraph();
+  const SubgraphPartitionResult result =
+      OptimizeSubgraphPartition(graph,
+                                SubgraphPartitionOptions{
+                                    .partition_count = 2,
+                                    .solver_time_limit_seconds = 1.0,
+                                    .solver_worker_count = 1,
+                                });
 
   EXPECT_TRUE(result.used_cp_sat);
   EXPECT_TRUE(result.is_optimal);
@@ -356,21 +360,22 @@ TEST(SubgraphPartitionerTest, CpSatGroupsSharedNodes) {
   ExpectValidPartition(result, 4, 2);
 }
 
-TEST(SubgraphPartitionerTest, CpSatUsesTotalLoadAsTieBreaker) {
+TEST(SubgraphPartitionerTest, CpSatUsesTotalLoadAsTieBreaker)
+{
   if (!HasCpSatSubgraphPartitioner()) {
     GTEST_SKIP() << "OR-Tools support is disabled";
   }
 
   // The best maximum load is 17. Among solutions with that maximum, total
   // load can be either 26 or 27.
-  const DagGraph graph = MakeGraph(
+  const FactorGraph graph = MakeGraph(
       {
-          DagNode{.estimated_cost = 1},
-          DagNode{.estimated_cost = 6},
-          DagNode{.estimated_cost = 1},
-          DagNode{.estimated_cost = 1},
-          DagNode{.estimated_cost = 8},
-          DagNode{.estimated_cost = 2},
+          FactorNode{.estimated_cost = 1},
+          FactorNode{.estimated_cost = 6},
+          FactorNode{.estimated_cost = 1},
+          FactorNode{.estimated_cost = 1},
+          FactorNode{.estimated_cost = 8},
+          FactorNode{.estimated_cost = 2},
       },
       {
           {0, 1, 5},
@@ -378,33 +383,35 @@ TEST(SubgraphPartitionerTest, CpSatUsesTotalLoadAsTieBreaker) {
           {0, 1, 2, 3, 4},
       });
 
-  const SubgraphPartitionResult result = OptimizeSubgraphPartition(
-      graph, SubgraphPartitionOptions{
-                 .partition_count = 2,
-                 .solver_time_limit_seconds = 1.0,
-                 .solver_worker_count = 1,
-             });
+  const SubgraphPartitionResult result =
+      OptimizeSubgraphPartition(graph,
+                                SubgraphPartitionOptions{
+                                    .partition_count = 2,
+                                    .solver_time_limit_seconds = 1.0,
+                                    .solver_worker_count = 1,
+                                });
 
   EXPECT_TRUE(result.is_optimal);
   EXPECT_EQ(result.max_partition_load, 17);
   EXPECT_EQ(result.total_partition_load, 26);
-  EXPECT_EQ(Evaluate(graph, result.partitions),
-            (PartitionObjective{17, 26}));
+  EXPECT_EQ(Evaluate(graph, result.partitions), (PartitionObjective{17, 26}));
 }
 
-TEST(SubgraphPartitionerTest, CpSatMatchesBruteForceOnWeightedThreeWayDag) {
+TEST(SubgraphPartitionerTest, CpSatMatchesBruteForceOnWeightedThreeWayDag)
+{
   if (!HasCpSatSubgraphPartitioner()) {
     GTEST_SKIP() << "OR-Tools support is disabled";
   }
 
-  const DagGraph graph = MakeRandomGraph(20260727, 10, 7);
+  const FactorGraph graph = MakeRandomGraph(20260727, 10, 7);
   const PartitionObjective optimum = BruteForceOptimum(graph, 3);
-  const SubgraphPartitionResult result = OptimizeSubgraphPartition(
-      graph, SubgraphPartitionOptions{
-                 .partition_count = 3,
-                 .solver_time_limit_seconds = 2.0,
-                 .solver_worker_count = 1,
-             });
+  const SubgraphPartitionResult result =
+      OptimizeSubgraphPartition(graph,
+                                SubgraphPartitionOptions{
+                                    .partition_count = 3,
+                                    .solver_time_limit_seconds = 2.0,
+                                    .solver_worker_count = 1,
+                                });
 
   EXPECT_TRUE(result.is_optimal);
   EXPECT_EQ(Evaluate(graph, result.partitions), optimum);
@@ -413,21 +420,23 @@ TEST(SubgraphPartitionerTest, CpSatMatchesBruteForceOnWeightedThreeWayDag) {
   ExpectValidPartition(result, graph.GetFactorCount(), 3);
 }
 
-TEST(SubgraphPartitionerTest, CpSatMatchesBruteForceAcrossRandomSmallDags) {
+TEST(SubgraphPartitionerTest, CpSatMatchesBruteForceAcrossRandomSmallDags)
+{
   if (!HasCpSatSubgraphPartitioner()) {
     GTEST_SKIP() << "OR-Tools support is disabled";
   }
 
   for (uint32_t seed = 0; seed < 12; ++seed) {
     SCOPED_TRACE(seed);
-    const DagGraph graph = MakeRandomGraph(seed, 9, 7);
+    const FactorGraph graph = MakeRandomGraph(seed, 9, 7);
     const PartitionObjective optimum = BruteForceOptimum(graph, 3);
-    const SubgraphPartitionResult result = OptimizeSubgraphPartition(
-        graph, SubgraphPartitionOptions{
-                   .partition_count = 3,
-                   .solver_time_limit_seconds = 2.0,
-                   .solver_worker_count = 1,
-               });
+    const SubgraphPartitionResult result =
+        OptimizeSubgraphPartition(graph,
+                                  SubgraphPartitionOptions{
+                                      .partition_count = 3,
+                                      .solver_time_limit_seconds = 2.0,
+                                      .solver_worker_count = 1,
+                                  });
 
     ASSERT_TRUE(result.is_optimal);
     EXPECT_EQ(Evaluate(graph, result.partitions), optimum);
@@ -435,27 +444,27 @@ TEST(SubgraphPartitionerTest, CpSatMatchesBruteForceAcrossRandomSmallDags) {
   }
 }
 
-TEST(SubgraphPartitionerTest, TimeLimitedLargeDagReturnsValidNonWorsePlan) {
+TEST(SubgraphPartitionerTest, TimeLimitedLargeDagReturnsValidNonWorsePlan)
+{
   if (!HasCpSatSubgraphPartitioner()) {
     GTEST_SKIP() << "OR-Tools support is disabled";
   }
 
-  const DagGraph graph = MakeRandomGraph(42, 80, 200);
-  const SubgraphPartitionResult equal =
-      CreateEqualSubgraphPartition(graph, 8);
+  const FactorGraph graph = MakeRandomGraph(42, 80, 200);
+  const SubgraphPartitionResult equal = CreateEqualSubgraphPartition(graph, 8);
   const auto start = std::chrono::steady_clock::now();
-  const SubgraphPartitionResult result = OptimizeSubgraphPartition(
-      graph, SubgraphPartitionOptions{
-                 .partition_count = 8,
-                 .solver_time_limit_seconds = 0.05,
-                 .solver_worker_count = 1,
-             });
+  const SubgraphPartitionResult result =
+      OptimizeSubgraphPartition(graph,
+                                SubgraphPartitionOptions{
+                                    .partition_count = 8,
+                                    .solver_time_limit_seconds = 0.05,
+                                    .solver_worker_count = 1,
+                                });
   const auto elapsed = std::chrono::steady_clock::now() - start;
 
   ExpectValidPartition(result, graph.GetFactorCount(), 8);
-  EXPECT_LE(
-      std::pair(result.max_partition_load, result.total_partition_load),
-      std::pair(equal.max_partition_load, equal.total_partition_load));
+  EXPECT_LE(std::pair(result.max_partition_load, result.total_partition_load),
+            std::pair(equal.max_partition_load, equal.total_partition_load));
   EXPECT_LT(elapsed, std::chrono::seconds(5));
 }
 

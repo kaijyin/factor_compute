@@ -1,14 +1,15 @@
-#include "factor_tree.h"
-#include "test_utils.h"
-
 #include <algorithm>
 #include <cassert>
 #include <iostream>
 
+#include "executor_test_adapter.h"
+#include "test_utils.h"
+
 using namespace factor_compute;
 
-int main() {
-  FactorTree tree(5);
+int main()
+{
+  TestExecutorAdapter tree(5);
   std::string expression = "add( relu(@open) , ts_mean( @close,3 ))";
 
   BuildTree(tree, expression);
@@ -19,6 +20,6 @@ int main() {
     std::cout << "Expected: " << expression << ", but got: " << tree.ToString();
     return 1;
   }
-  std::cout<<"all tests passed!"<<std::endl;
+  std::cout << "all tests passed!" << std::endl;
   return 0;
 }

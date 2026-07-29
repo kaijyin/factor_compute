@@ -1,10 +1,10 @@
-#include "factor_tree.h"
-#include "test_utils.h"
-
 #include <gtest/gtest.h>
 #include <unordered_map>
 #include <xtensor/xmath.hpp>
 #include <xtensor/xtensor.hpp>
+
+#include "executor_test_adapter.h"
+#include "test_utils.h"
 
 using namespace factor_compute;
 size_t nstock = 20;
@@ -12,8 +12,9 @@ size_t timestamp = 10000;
 size_t num_nan = 1000;
 
 // Test for ReluOp
-TEST(Relu, MathTest) {
-  FactorTree tree(nstock);
+TEST(Relu, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "relu(@open)";
   BuildTree(tree, expression);
 
@@ -42,8 +43,9 @@ TEST(Relu, MathTest) {
 }
 
 // Test for IfOp
-TEST(If, MathTest) {
-  FactorTree tree(nstock);
+TEST(If, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "if(@open,@close,@volume)";
   BuildTree(tree, expression);
 
@@ -87,8 +89,9 @@ TEST(If, MathTest) {
   }
 }
 
-TEST(Constant, MathTest) {
-  FactorTree tree(nstock);
+TEST(Constant, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "add(@open,-1.5)";
   BuildTree(tree, expression);
 
@@ -115,8 +118,9 @@ TEST(Constant, MathTest) {
 }
 
 // Test for GreaterOp
-TEST(Greater, MathTest) {
-  FactorTree tree(nstock);
+TEST(Greater, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "greater(@open,@close)";
   BuildTree(tree, expression);
 
@@ -145,8 +149,9 @@ TEST(Greater, MathTest) {
 }
 
 // Test for LessOp
-TEST(Less, MathTest) {
-  FactorTree tree(nstock);
+TEST(Less, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "less(@open,@close)";
   BuildTree(tree, expression);
 
@@ -175,8 +180,9 @@ TEST(Less, MathTest) {
 }
 
 // Test for AddOp
-TEST(Add, MathTest) {
-  FactorTree tree(nstock);
+TEST(Add, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "add(@open,@close)";
   BuildTree(tree, expression);
 
@@ -206,8 +212,9 @@ TEST(Add, MathTest) {
 }
 
 // Test for SubtractOp
-TEST(Subtract, MathTest) {
-  FactorTree tree(nstock);
+TEST(Subtract, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "subtract(@open,@close)";
   BuildTree(tree, expression);
 
@@ -237,8 +244,9 @@ TEST(Subtract, MathTest) {
 }
 
 // Test for MultiplyOp
-TEST(Multiply, MathTest) {
-  FactorTree tree(nstock);
+TEST(Multiply, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "multiply(@open,@close)";
   BuildTree(tree, expression);
 
@@ -268,8 +276,9 @@ TEST(Multiply, MathTest) {
 }
 
 // Test for DivideOp
-TEST(Divide, MathTest) {
-  FactorTree tree(nstock);
+TEST(Divide, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "divide(@open,@close)";
   BuildTree(tree, expression);
 
@@ -299,8 +308,9 @@ TEST(Divide, MathTest) {
 }
 
 // Test for Divide2Op
-TEST(Divide2, MathTest) {
-  FactorTree tree(nstock);
+TEST(Divide2, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "divide2(@open,@close)";
   BuildTree(tree, expression);
 
@@ -352,8 +362,9 @@ TEST(Divide2, MathTest) {
 }
 
 // Test for AbsOp
-TEST(Abs, MathTest) {
-  FactorTree tree(nstock);
+TEST(Abs, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "abs(@open)";
   BuildTree(tree, expression);
 
@@ -380,8 +391,9 @@ TEST(Abs, MathTest) {
 }
 
 // Test for Log1pOp
-TEST(Log1p, MathTest) {
-  FactorTree tree(nstock);
+TEST(Log1p, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "log1p(@open)";
   BuildTree(tree, expression);
 
@@ -408,8 +420,9 @@ TEST(Log1p, MathTest) {
 }
 
 // Test for SqrtOp
-TEST(Sqrt, MathTest) {
-  FactorTree tree(nstock);
+TEST(Sqrt, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "sqrt(@open)";
   BuildTree(tree, expression);
 
@@ -436,8 +449,9 @@ TEST(Sqrt, MathTest) {
 }
 
 // Test for Expm1Op
-TEST(Expm1, MathTest) {
-  FactorTree tree(nstock);
+TEST(Expm1, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "expm1(@open)";
   BuildTree(tree, expression);
 
@@ -464,8 +478,9 @@ TEST(Expm1, MathTest) {
 }
 
 // Test for MinusOp
-TEST(Minus, MathTest) {
-  FactorTree tree(nstock);
+TEST(Minus, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "minus(@open)";
   BuildTree(tree, expression);
 
@@ -492,8 +507,9 @@ TEST(Minus, MathTest) {
 }
 
 // Test for Power2Op
-TEST(Power2, MathTest) {
-  FactorTree tree(nstock);
+TEST(Power2, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "power2(@open)";
   BuildTree(tree, expression);
 
@@ -520,8 +536,9 @@ TEST(Power2, MathTest) {
 }
 
 // Test for Power3Op
-TEST(Power3, MathTest) {
-  FactorTree tree(nstock);
+TEST(Power3, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "power3(@open)";
   BuildTree(tree, expression);
 
@@ -548,8 +565,9 @@ TEST(Power3, MathTest) {
 }
 
 // Test for Power4Op
-TEST(Power4, MathTest) {
-  FactorTree tree(nstock);
+TEST(Power4, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "power4(@open)";
   BuildTree(tree, expression);
 
@@ -576,8 +594,9 @@ TEST(Power4, MathTest) {
 }
 
 // Test for PositiveOp
-TEST(Positive, MathTest) {
-  FactorTree tree(nstock);
+TEST(Positive, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "positive(@open)";
   BuildTree(tree, expression);
 
@@ -614,8 +633,9 @@ TEST(Positive, MathTest) {
 }
 
 // Test for NegativeOp
-TEST(Negative, MathTest) {
-  FactorTree tree(nstock);
+TEST(Negative, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "negative(@open)";
   BuildTree(tree, expression);
 
@@ -651,8 +671,9 @@ TEST(Negative, MathTest) {
   }
 }
 // Test for NullOp
-TEST(Null, MathTest) {
-  FactorTree tree(nstock);
+TEST(Null, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "null(@open)";
   BuildTree(tree, expression);
 
@@ -679,8 +700,9 @@ TEST(Null, MathTest) {
 }
 
 // Test for InverseOp
-TEST(Inverse, MathTest) {
-  FactorTree tree(nstock);
+TEST(Inverse, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "inverse(@open)";
   BuildTree(tree, expression);
 
@@ -717,8 +739,9 @@ TEST(Inverse, MathTest) {
 }
 
 // Test for CsZscoreOp
-TEST(CsZscore, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsZscore, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_zscore(@open)";
   BuildTree(tree, expression);
 
@@ -751,8 +774,9 @@ TEST(CsZscore, MathTest) {
 }
 
 // Test for CsDemeanOp
-TEST(CsDemean, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsDemean, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_demean(@open)";
   BuildTree(tree, expression);
 
@@ -783,8 +807,9 @@ TEST(CsDemean, MathTest) {
 }
 
 // Test for CsMeanOp
-TEST(CsMean, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsMean, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_mean(@open)";
   BuildTree(tree, expression);
 
@@ -819,8 +844,9 @@ TEST(CsMean, MathTest) {
 }
 
 // Test for CsStdOp
-TEST(CsStd, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsStd, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_std(@open)";
   BuildTree(tree, expression);
 
@@ -855,8 +881,9 @@ TEST(CsStd, MathTest) {
 }
 
 // Test for CsSumOp
-TEST(CsSum, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsSum, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_sum(@open)";
   BuildTree(tree, expression);
 
@@ -898,8 +925,9 @@ TEST(CsSum, MathTest) {
 }
 
 // Test for CsMinMaxOp
-TEST(CsMinMax, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsMinMax, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_minmax(@open)";
   BuildTree(tree, expression);
 
@@ -966,8 +994,9 @@ TEST(CsMinMax, MathTest) {
 }
 
 // Test for CsWinsorizeOp
-TEST(CsWinsorize, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsWinsorize, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_winsorize(@open,2.0)";
   BuildTree(tree, expression);
 
@@ -1024,8 +1053,9 @@ TEST(CsWinsorize, MathTest) {
 }
 
 // Test for CsRankOp
-TEST(CsRank, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsRank, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_rank(@open)";
   BuildTree(tree, expression);
 
@@ -1079,7 +1109,7 @@ TEST(CsRank, MathTest) {
               EXPECT_GT(output[j], output[k])
                   << "Rank ordering not preserved at row " << i
                   << " for columns " << j << " and " << k;
-            } else { // Equal values
+            } else {  // Equal values
               EXPECT_NEAR(output[j], output[k], 1e-10)
                   << "Equal values should have equal ranks at row " << i
                   << " for columns " << j << " and " << k;
@@ -1092,8 +1122,9 @@ TEST(CsRank, MathTest) {
 }
 
 // Test for Imbalance
-TEST(Imbalance, MathTest) {
-  FactorTree tree(nstock);
+TEST(Imbalance, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "imbalance(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1125,8 +1156,9 @@ TEST(Imbalance, MathTest) {
 }
 
 // Test for CsOLSRes
-TEST(CsOLSRes, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsOLSRes, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_ols_res(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1190,8 +1222,9 @@ TEST(CsOLSRes, MathTest) {
 }
 
 // Test for CsGroupDemean
-TEST(CsGroupDemean, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsGroupDemean, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_group_demean(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1259,8 +1292,9 @@ TEST(CsGroupDemean, MathTest) {
 }
 
 // Test for CsGroupRankOp
-TEST(CsGroupRank, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsGroupRank, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_group_rank(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1334,8 +1368,9 @@ TEST(CsGroupRank, MathTest) {
 }
 
 // Test for CsGroupMinMaxOp
-TEST(CsGroupMinMax, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsGroupMinMax, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_group_minmax(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1397,7 +1432,7 @@ TEST(CsGroupMinMax, MathTest) {
         }
       } else {
         // All values are the same
-        double position = 0.5; // Middle position
+        double position = 0.5;  // Middle position
         for (const auto &[_, index] : values) {
           expected[index] = position;
         }
@@ -1419,8 +1454,9 @@ TEST(CsGroupMinMax, MathTest) {
 }
 
 // Test for CsGroupZscoreOp
-TEST(CsGroupZscore, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsGroupZscore, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_group_zscore(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1508,8 +1544,9 @@ TEST(CsGroupZscore, MathTest) {
 }
 
 // Test for CsGroupMeanOp
-TEST(CsGroupMean, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsGroupMean, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_group_mean(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1578,8 +1615,9 @@ TEST(CsGroupMean, MathTest) {
 }
 
 // Test for CsGroupSumOp
-TEST(CsGroupSum, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsGroupSum, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_group_sum(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1647,8 +1685,9 @@ TEST(CsGroupSum, MathTest) {
 }
 
 // Test for CsGroupStdOp
-TEST(CsGroupStd, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsGroupStd, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "cs_group_std(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1729,8 +1768,9 @@ TEST(CsGroupStd, MathTest) {
 }
 
 // Test for CsMaskOp
-TEST(CsMask, MathTest) {
-  FactorTree tree(nstock);
+TEST(CsMask, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "mask(@open,@close)";
   BuildTree(tree, expression);
 
@@ -1773,8 +1813,9 @@ TEST(CsMask, MathTest) {
 }
 
 // Test for Symlog1pOp
-TEST(Symlog1p, MathTest) {
-  FactorTree tree(nstock);
+TEST(Symlog1p, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "symlog1p(@open)";
   BuildTree(tree, expression);
 
@@ -1819,8 +1860,9 @@ TEST(Symlog1p, MathTest) {
 }
 
 // Test for SignOp
-TEST(Sign, MathTest) {
-  FactorTree tree(nstock);
+TEST(Sign, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   std::string expression = "sign(@open)";
   BuildTree(tree, expression);
 
@@ -1862,10 +1904,11 @@ TEST(Sign, MathTest) {
 }
 
 // Test for CsQuantilizeOp
-TEST(CsQuantilize, MathTest) {
+TEST(CsQuantilize, MathTest)
+{
   // Test with default 10 bins
   {
-    FactorTree tree(nstock);
+    TestExecutorAdapter tree(nstock);
     std::string expression = "cs_quantilize(@open,10)";
     BuildTree(tree, expression);
 
@@ -1893,9 +1936,9 @@ TEST(CsQuantilize, MathTest) {
 
       if (!values_with_indices.empty()) {
         // Sort values for quantile calculation
-        std::sort(
-            values_with_indices.begin(), values_with_indices.end(),
-            [](const auto &a, const auto &b) { return a.first < b.first; });
+        std::sort(values_with_indices.begin(), values_with_indices.end(),
+                  [](const auto &a, const auto &b)
+                  { return a.first < b.first; });
 
         // Calculate bin size for 10 bins
         size_t total_values = values_with_indices.size();
@@ -1904,8 +1947,7 @@ TEST(CsQuantilize, MathTest) {
         // Assign bin values (0 to 9)
         for (size_t j = 0; j < total_values; ++j) {
           int bin = static_cast<int>(j / bin_size);
-          if (bin >= 10)
-            bin = 9; // Ensure bin is within range
+          if (bin >= 10) bin = 9;  // Ensure bin is within range
           expected[values_with_indices[j].second] = static_cast<double>(bin);
         }
       }
@@ -1927,15 +1969,16 @@ TEST(CsQuantilize, MathTest) {
 }
 
 // Test for purely constant values
-TEST(ConstantOnly, MathTest) {
-  FactorTree tree(nstock);
+TEST(ConstantOnly, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   double constant_value = 3.14;
   std::string expression = std::to_string(constant_value);
   BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
-  for (size_t i = 0; i < 5; i++) { // 只测试前几行，提高效率
+  for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 
@@ -1950,7 +1993,8 @@ TEST(ConstantOnly, MathTest) {
 }
 
 // Test for constant with different arithmetic operations
-TEST(ConstantArithmetic, MathTest) {
+TEST(ConstantArithmetic, MathTest)
+{
   // 测试各种算术操作与常量的组合
   struct TestCase {
     std::string op;
@@ -1966,7 +2010,7 @@ TEST(ConstantArithmetic, MathTest) {
   };
 
   for (const auto &test_case : test_cases) {
-    FactorTree tree(nstock);
+    TestExecutorAdapter tree(nstock);
     std::string expression =
         test_case.op + "(@open," + std::to_string(test_case.constant) + ")";
     BuildTree(tree, expression);
@@ -1974,7 +2018,7 @@ TEST(ConstantArithmetic, MathTest) {
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
 
-    for (size_t i = 0; i < 5; i++) { // 只测试前几行，提高效率
+    for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
 
@@ -1998,27 +2042,28 @@ TEST(ConstantArithmetic, MathTest) {
 }
 
 // Test for special constant values
-TEST(SpecialConstants, MathTest) {
+TEST(SpecialConstants, MathTest)
+{
   // 测试各种特殊常量值
   std::vector<double> special_constants = {
       0.0,  // 零
       1.0,  // 单位值
-      -1.0, // 负单位值
+      -1.0,  // 负单位值
       1e6,  // 大正数
-      -1e6, // 大负数
-      1e-6, // 接近零的正数
-      -1e-6 // 接近零的负数
+      -1e6,  // 大负数
+      1e-6,  // 接近零的正数
+      -1e-6  // 接近零的负数
   };
 
   for (double constant : special_constants) {
-    FactorTree tree(nstock);
+    TestExecutorAdapter tree(nstock);
     std::string expression = "multiply(@open," + std::to_string(constant) + ")";
     BuildTree(tree, expression);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
 
-    for (size_t i = 0; i < 5; i++) { // 只测试前几行，提高效率
+    for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
 
@@ -2042,7 +2087,8 @@ TEST(SpecialConstants, MathTest) {
 }
 
 // Test for constant in complex expressions
-TEST(ComplexConstantExpressions, MathTest) {
+TEST(ComplexConstantExpressions, MathTest)
+{
   std::vector<std::pair<std::string, std::function<double(double)>>>
       test_expressions = {{"add(multiply(@open,2.0),5.0)",
                            [](double x) { return x * 2.0 + 5.0; }},
@@ -2054,13 +2100,13 @@ TEST(ComplexConstantExpressions, MathTest) {
                            [](double x) { return (x + 1.0) * (3.0 - x); }}};
 
   for (const auto &test_case : test_expressions) {
-    FactorTree tree(nstock);
+    TestExecutorAdapter tree(nstock);
     BuildTree(tree, test_case.first);
 
     xt::xtensor<double, 2> open =
         generate_2d_tensor(timestamp, nstock, num_nan);
 
-    for (size_t i = 0; i < 5; i++) { // 只测试前几行，提高效率
+    for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
       std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
           {"open", xt::view(open, i, xt::all())}};
 
@@ -2084,15 +2130,16 @@ TEST(ComplexConstantExpressions, MathTest) {
 }
 
 // Test for multiple constants in same expression
-TEST(MultipleConstants, MathTest) {
-  FactorTree tree(nstock);
+TEST(MultipleConstants, MathTest)
+{
+  TestExecutorAdapter tree(nstock);
   // 表达式: 2.5 * @open + 3.7
   std::string expression = "add(multiply(@open,2.5),3.7)";
   BuildTree(tree, expression);
 
   xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
 
-  for (size_t i = 0; i < 5; i++) { // 只测试前几行，提高效率
+  for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
     std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
         {"open", xt::view(open, i, xt::all())}};
 

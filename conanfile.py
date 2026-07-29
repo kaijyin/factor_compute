@@ -3,7 +3,7 @@ from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
 from conan.tools.build import check_min_cppstd
 
 
-class FactorTreeConan(ConanFile):
+class FactorComputeConan(ConanFile):
     required_conan_version = ">=2.0"
     name = "factor-tree"
     description = "Expression-based financial factor calculation library."

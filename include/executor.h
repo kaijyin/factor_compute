@@ -1,126 +1,78 @@
 #ifndef FACTOR_COMPUTE_EXECUTOR_H_
 #define FACTOR_COMPUTE_EXECUTOR_H_
 
-#include "dag_graph.h"
-#include "graph_partition/subgraph_partitioner.h"
-#include "operators/baseoperator.h"
-
 #include <cereal/archives/binary.hpp>
-
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
+#include <string>
 #include <vector>
+
+#include "factor_graph.h"
+#include "graph_partition/subgraph_partitioner.h"
+#include "operators/baseoperator.h"
 
 namespace factor_compute {
 
 using InputColumns = std::vector<std::span<const double>>;
 using OutputColumns = std::vector<std::span<double>>;
 
+struct ExecutorConfig;
+
 // Owns the runtime operators created from a logical DAG and its execution plan.
 class Executor {
 public:
+  explicit Executor(InitArgsPtr init_args);
   virtual ~Executor() = default;
 
-  virtual void Build(std::shared_ptr<const DagGraph> graph) = 0;
+  static std::unique_ptr<Executor> Create(
+      std::shared_ptr<const FactorGraph> graph, const ExecutorConfig &config);
+
   virtual void SetInput(const InputColumns &columns) = 0;
   virtual void SetOutput(const OutputColumns &columns) = 0;
   virtual void Execute() = 0;
   virtual void OnDayBegin() = 0;
   virtual void OnDayEnd() = 0;
-  virtual void SaveCheckpoint(cereal::BinaryOutputArchive &archive) const = 0;
-  virtual void LoadCheckpoint(cereal::BinaryInputArchive &archive) = 0;
   virtual void ExpandStockNumber(size_t stock_num) = 0;
-};
 
-// Executes nodes synchronously in their topological order.
-class SequentialExecutor final : public Executor {
-public:
-  SequentialExecutor();
-  explicit SequentialExecutor(InitArgsPtr init_args);
-  ~SequentialExecutor() override;
+  void SaveCheckpoint(const std::string &filepath) const;
+  void LoadCheckpoint(const std::string &filepath);
 
-  void Build(std::shared_ptr<const DagGraph> graph) override;
-  void SetInput(const InputColumns &columns) override;
-  void SetOutput(const OutputColumns &columns) override;
-  void Execute() override;
-  void OnDayBegin() override;
-  void OnDayEnd() override;
-  void SaveCheckpoint(cereal::BinaryOutputArchive &archive) const override;
-  void LoadCheckpoint(cereal::BinaryInputArchive &archive) override;
-  void ExpandStockNumber(size_t stock_num) override;
+  size_t GetOutputColumnSize() const;
+  size_t GetOutputSize() const;
+  const std::vector<std::string> &GetFields() const;
+  std::vector<std::string> GetFactorExpressions() const;
+  const FactorGraph &GetGraph() const;
 
 private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+  virtual void Build(std::shared_ptr<const FactorGraph> graph) = 0;
+  virtual void SaveCheckpointToArchive(
+      cereal::BinaryOutputArchive &archive) const = 0;
+  virtual void LoadCheckpointFromArchive(
+      cereal::BinaryInputArchive &archive) = 0;
+  void SetGraph(std::shared_ptr<const FactorGraph> graph);
+
+  InitArgsPtr init_args_;
+  std::shared_ptr<const FactorGraph> graph_;
 };
 
-// Executes ready nodes concurrently and waits for the whole DAG to finish.
-class ParallelExecutor final : public Executor {
-public:
-  explicit ParallelExecutor(size_t thread_num);
-  ParallelExecutor(InitArgsPtr init_args, size_t thread_num);
-  ~ParallelExecutor() override;
-
-  ParallelExecutor(const ParallelExecutor &) = delete;
-  ParallelExecutor &operator=(const ParallelExecutor &) = delete;
-
-  void Build(std::shared_ptr<const DagGraph> graph) override;
-  void SetInput(const InputColumns &columns) override;
-  void SetOutput(const OutputColumns &columns) override;
-  void Execute() override;
-  void OnDayBegin() override;
-  void OnDayEnd() override;
-  void SaveCheckpoint(cereal::BinaryOutputArchive &archive) const override;
-  void LoadCheckpoint(cereal::BinaryInputArchive &archive) override;
-  void ExpandStockNumber(size_t stock_num) override;
-  size_t GetThreadNum() const;
-
-private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+enum class ExecutorStrategy {
+  kAuto,
+  kSequential,
+  kParallel,
+  kSubgraph,
 };
 
-// Partitions factors evenly, creates one independent DAG per partition, and
-// executes each partition sequentially on the thread pool.
-class SubgraphExecutor final : public Executor {
-public:
-  SubgraphExecutor(InitArgsPtr init_args, size_t thread_num);
-  SubgraphExecutor(InitArgsPtr init_args, size_t thread_num,
-                   SubgraphPartitionOptions partition_options);
-  ~SubgraphExecutor() override;
-
-  SubgraphExecutor(const SubgraphExecutor &) = delete;
-  SubgraphExecutor &operator=(const SubgraphExecutor &) = delete;
-
-  void Build(std::shared_ptr<const DagGraph> graph) override;
-  void SetInput(const InputColumns &columns) override;
-  void SetOutput(const OutputColumns &columns) override;
-  void Execute() override;
-  void OnDayBegin() override;
-  void OnDayEnd() override;
-  void SaveCheckpoint(cereal::BinaryOutputArchive &archive) const override;
-  void LoadCheckpoint(cereal::BinaryInputArchive &archive) override;
-  void ExpandStockNumber(size_t stock_num) override;
-  size_t GetThreadNum() const;
-  SubgraphPartitionResult GetPartitionResult() const;
-
-private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+struct ExecutorConfig {
+  InitArgs init_args;
+  ExecutorStrategy strategy = ExecutorStrategy::kAuto;
+  std::optional<SubgraphPartitionOptions> subgraph_partition_options;
 };
 
-// Uses graph parallelism when multiple worker threads are configured.
-std::unique_ptr<Executor> CreateDefaultExecutor(InitArgsPtr init_args);
-std::unique_ptr<Executor> CreateDefaultExecutor(const InitArgs &init_args);
+std::unique_ptr<Executor> CreateExecutor(
+    std::shared_ptr<const FactorGraph> graph, const ExecutorConfig &config);
 
-// Multi-factor execution uses independent static subgraphs when multiple
-// worker threads are configured.
-std::unique_ptr<Executor> CreateFactorGraphExecutor(InitArgsPtr init_args);
-std::unique_ptr<Executor>
-CreateFactorGraphExecutor(InitArgsPtr init_args,
-                          SubgraphPartitionOptions partition_options);
+}  // namespace factor_compute
 
-} // namespace factor_compute
-
-#endif // FACTOR_COMPUTE_EXECUTOR_H_
+#endif  // FACTOR_COMPUTE_EXECUTOR_H_

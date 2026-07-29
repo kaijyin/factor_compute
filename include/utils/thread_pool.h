@@ -28,7 +28,8 @@ public:
 
   template <typename F, typename... Args>
   auto Submit(F &&function, Args &&...args)
-      -> std::future<std::invoke_result_t<F, Args...>> {
+      -> std::future<std::invoke_result_t<F, Args...>>
+  {
     using ReturnType = std::invoke_result_t<F, Args...>;
 
     auto task = std::make_shared<std::packaged_task<ReturnType()>>(
@@ -62,4 +63,4 @@ private:
   std::exception_ptr first_exception_;
 };
 
-} // namespace factor_compute
+}  // namespace factor_compute

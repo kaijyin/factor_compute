@@ -483,15 +483,20 @@ Conan 的 `with_ortools` 选项同样默认开启。设置
 实现。未启用 OR-Tools、求解时间为 0，或者限时内没有找到可行解时，
 执行器使用确定性的等量分区。
 
-求解时间和 worker 数可以通过 `FactorGraph` 构造参数设置：
+求解时间和 worker 数可以通过 `ExecutorConfig` 设置：
 
 ```cpp
-FactorGraph graph(
-    init_args,
-    SubgraphPartitionOptions{
-        .partition_count = init_args.thread_num,
-        .solver_time_limit_seconds = 1.0,
-        .solver_worker_count = 1,
+auto graph = BuildFactorGraph(fields, expressions);
+auto executor = CreateExecutor(
+    graph,
+    ExecutorConfig{
+        .init_args = init_args,
+        .strategy = ExecutorStrategy::kSubgraph,
+        .subgraph_partition_options = SubgraphPartitionOptions{
+            .partition_count = init_args.thread_num,
+            .solver_time_limit_seconds = 1.0,
+            .solver_worker_count = 1,
+        },
     });
 ```
 

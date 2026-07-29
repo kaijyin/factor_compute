@@ -1,5 +1,3 @@
-#include "factor_tree.h"
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -13,6 +11,10 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "executor.h"
+#include "factor_graph.h"
+#include "utils/factor_utils.h"
 
 namespace {
 
@@ -39,13 +41,15 @@ struct Result {
   double checksum;
 };
 
-void ClobberMemory() {
+void ClobberMemory()
+{
 #if defined(__GNUC__) || defined(__clang__)
   asm volatile("" : : : "memory");
 #endif
 }
 
-size_t ParsePositiveSize(const char* value, const std::string& name) {
+size_t ParsePositiveSize(const char *value, const std::string &name)
+{
   size_t consumed = 0;
   const size_t parsed = std::stoull(value, &consumed);
   if (parsed == 0 || consumed != std::string(value).size()) {
@@ -54,7 +58,8 @@ size_t ParsePositiveSize(const char* value, const std::string& name) {
   return parsed;
 }
 
-Config ParseConfig(int argc, char** argv) {
+Config ParseConfig(int argc, char **argv)
+{
   if (argc > 5) {
     throw std::invalid_argument(
         "usage: operator_bench [stock_num] [iterations] [samples] [warmup]");
@@ -71,14 +76,14 @@ Config ParseConfig(int argc, char** argv) {
     config.samples = ParsePositiveSize(argv[3], "samples");
   }
   if (argc > 4) {
-    config.warmup_iterations =
-        ParsePositiveSize(argv[4], "warmup_iterations");
+    config.warmup_iterations = ParsePositiveSize(argv[4], "warmup_iterations");
   }
   return config;
 }
 
-void FillColumn(std::span<double> column, const std::string& field,
-                size_t field_index) {
+void FillColumn(std::span<double> column, const std::string &field,
+                size_t field_index)
+{
   if (field == "group") {
     for (size_t i = 0; i < column.size(); ++i) {
       column[i] = static_cast<double>(i % 10);
@@ -87,23 +92,25 @@ void FillColumn(std::span<double> column, const std::string& field,
   }
 
   for (size_t i = 0; i < column.size(); ++i) {
-    const int centered = static_cast<int>((i * 37 + field_index * 101) % 2001) -
-                         1000;
+    const int centered =
+        static_cast<int>((i * 37 + field_index * 101) % 2001) - 1000;
     column[i] = 0.1 + static_cast<double>(centered) / 1000.0;
   }
 }
 
 std::vector<std::span<const double>> MakeInputSpans(
-    const std::vector<std::vector<double>>& columns) {
+    const std::vector<std::vector<double>> &columns)
+{
   std::vector<std::span<const double>> spans;
   spans.reserve(columns.size());
-  for (const std::vector<double>& column : columns) {
+  for (const std::vector<double> &column : columns) {
     spans.emplace_back(column);
   }
   return spans;
 }
 
-double Checksum(std::span<const double> values) {
+double Checksum(std::span<const double> values)
+{
   if (values.empty()) {
     return 0.0;
   }
@@ -117,41 +124,50 @@ double Checksum(std::span<const double> values) {
   return checksum;
 }
 
-double Median(std::vector<double> samples) {
+double Median(std::vector<double> samples)
+{
   std::sort(samples.begin(), samples.end());
   return samples[samples.size() / 2];
 }
 
-Result RunCase(const Case& benchmark_case, const Config& config) {
-  const factor_compute::ParsedExpression parsed =
-      factor_compute::FactorTree::ParseExpression(benchmark_case.expression);
+Result RunCase(const Case &benchmark_case, const Config &config)
+{
+  const std::string normalized_expression =
+      factor_compute::FactorUtils::NormalizeExpression(
+          benchmark_case.expression);
+  const std::vector<std::string> fields =
+      factor_compute::FactorUtils::ExtractInputFields(normalized_expression);
+  const auto graph =
+      factor_compute::BuildFactorGraph(fields, {normalized_expression});
 
   std::vector<double> samples;
   samples.reserve(config.samples);
   double checksum = 0.0;
   for (size_t sample = 0; sample < config.samples; ++sample) {
-    factor_compute::FactorTree tree(config.stock_num);
-    tree.Build(benchmark_case.expression, parsed.fields);
+    std::unique_ptr<factor_compute::Executor> executor =
+        factor_compute::CreateExecutor(
+            graph,
+            factor_compute::ExecutorConfig{
+                .init_args = factor_compute::InitArgs(config.stock_num),
+            });
 
     std::vector<std::vector<double>> columns(
-        parsed.fields.size(), std::vector<double>(config.stock_num));
-    for (size_t field = 0; field < parsed.fields.size(); ++field) {
-      FillColumn(columns[field], parsed.fields[field], field);
+        fields.size(), std::vector<double>(config.stock_num));
+    for (size_t field = 0; field < fields.size(); ++field) {
+      FillColumn(columns[field], fields[field], field);
     }
     std::vector<double> output(config.stock_num);
-    tree.SetInput(
-        factor_compute::FactorTreeInput(MakeInputSpans(columns)));
-    tree.SetOutput(
-        factor_compute::FactorTreeOutput(std::span<double>(output)));
+    executor->SetInput(MakeInputSpans(columns));
+    executor->SetOutput({std::span<double>(output)});
 
     for (size_t i = 0; i < config.warmup_iterations; ++i) {
-      tree.Execute();
+      executor->Execute();
       ClobberMemory();
     }
 
     const auto start = Clock::now();
     for (size_t i = 0; i < config.iterations; ++i) {
-      tree.Execute();
+      executor->Execute();
       ClobberMemory();
     }
     samples.push_back(
@@ -159,27 +175,31 @@ Result RunCase(const Case& benchmark_case, const Config& config) {
     checksum += Checksum(output);
   }
 
-  return {benchmark_case.name, parsed.fields.size(),
-          Median(std::move(samples)), checksum};
+  return {benchmark_case.name, fields.size(), Median(std::move(samples)),
+          checksum};
 }
 
-std::string UnaryWindowExpression(const std::string& operator_name,
-                                  size_t window) {
+std::string UnaryWindowExpression(const std::string &operator_name,
+                                  size_t window)
+{
   return operator_name + "(@open," + std::to_string(window) + ")";
 }
 
-std::string BinaryWindowExpression(const std::string& operator_name,
-                                   size_t window) {
+std::string BinaryWindowExpression(const std::string &operator_name,
+                                   size_t window)
+{
   return operator_name + "(@open,@close," + std::to_string(window) + ")";
 }
 
-std::string FilterExpression(const std::string& operator_name,
-                             const std::string& parameter) {
+std::string FilterExpression(const std::string &operator_name,
+                             const std::string &parameter)
+{
   return operator_name + "(@open,@close," + std::to_string(kWindow) + "," +
-         parameter + ")";
+      parameter + ")";
 }
 
-std::vector<Case> BuildCases() {
+std::vector<Case> BuildCases()
+{
   std::vector<Case> cases = {
       {"null", "null(@open)"},
       {"abs", "abs(@open)"},
@@ -253,18 +273,14 @@ std::vector<Case> BuildCases() {
       {"ts_botk_mean", FilterExpression("ts_botk_mean", "0.5")},
       {"ts_topk_std", FilterExpression("ts_topk_std", "0.5")},
       {"ts_botk_std", FilterExpression("ts_botk_std", "0.5")},
-      {"ts_topk_squaremean",
-       FilterExpression("ts_topk_squaremean", "0.5")},
-      {"ts_botk_squaremean",
-       FilterExpression("ts_botk_squaremean", "0.5")},
+      {"ts_topk_squaremean", FilterExpression("ts_topk_squaremean", "0.5")},
+      {"ts_botk_squaremean", FilterExpression("ts_botk_squaremean", "0.5")},
       {"ts_topk_skew", FilterExpression("ts_topk_skew", "0.5")},
       {"ts_botk_skew", FilterExpression("ts_botk_skew", "0.5")},
       {"ts_topk_rawskew", FilterExpression("ts_topk_rawskew", "0.5")},
       {"ts_botk_rawskew", FilterExpression("ts_botk_rawskew", "0.5")},
-      {"ts_filter_top_ratio",
-       FilterExpression("ts_filter_top_ratio", "0.2")},
-      {"ts_filter_bot_ratio",
-       FilterExpression("ts_filter_bot_ratio", "0.2")},
+      {"ts_filter_top_ratio", FilterExpression("ts_filter_top_ratio", "0.2")},
+      {"ts_filter_bot_ratio", FilterExpression("ts_filter_bot_ratio", "0.2")},
       {"ts_filter_up", BinaryWindowExpression("ts_filter_up", kWindow)},
       {"ts_filter_down", BinaryWindowExpression("ts_filter_down", kWindow)},
       {"ts_ema", UnaryWindowExpression("ts_ema", kWindow)},
@@ -278,7 +294,8 @@ std::vector<Case> BuildCases() {
   return cases;
 }
 
-void PrintResults(const std::vector<Result>& results, const Config& config) {
+void PrintResults(const std::vector<Result> &results, const Config &config)
+{
   std::cout << "# stock_num=" << config.stock_num
             << ", iterations=" << config.iterations
             << ", samples=" << config.samples
@@ -289,10 +306,10 @@ void PrintResults(const std::vector<Result>& results, const Config& config) {
             << std::setw(16) << "checksum" << '\n';
   std::cout << std::string(106, '-') << '\n';
 
-  for (const Result& result : results) {
+  for (const Result &result : results) {
     const double iteration_count = static_cast<double>(config.iterations);
-    const double value_count = static_cast<double>(config.stock_num) *
-                               iteration_count;
+    const double value_count =
+        static_cast<double>(config.stock_num) * iteration_count;
     std::cout << std::left << std::setw(34) << result.name << std::right
               << std::setw(8) << result.field_count << std::fixed
               << std::setprecision(3) << std::setw(16)
@@ -303,10 +320,11 @@ void PrintResults(const std::vector<Result>& results, const Config& config) {
   }
 }
 
-int RunCases(const std::vector<Case>& cases, const Config& config) {
+int RunCases(const std::vector<Case> &cases, const Config &config)
+{
   std::vector<Result> results;
   results.reserve(cases.size());
-  for (const Case& benchmark_case : cases) {
+  for (const Case &benchmark_case : cases) {
     results.push_back(RunCase(benchmark_case, config));
   }
   PrintResults(results, config);
@@ -315,10 +333,12 @@ int RunCases(const std::vector<Case>& cases, const Config& config) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv)
+{
   try {
     return RunCases(BuildCases(), ParseConfig(argc, argv));
-  } catch (const std::exception& error) {
+  }
+  catch (const std::exception &error) {
     std::cerr << "benchmark failed: " << error.what() << '\n';
     return EXIT_FAILURE;
   }

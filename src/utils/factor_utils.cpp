@@ -1,10 +1,7 @@
 #include "utils/factor_utils.h"
 
-#include "operators/op_factory.h"
-
 #include <algorithm>
 #include <cctype>
-
 #include <functional>
 #include <limits>
 #include <regex>
@@ -16,20 +13,25 @@
 #include <utility>
 #include <vector>
 
+#include "operators/op_factory.h"
+
 namespace factor_compute::FactorUtils {
 namespace {
 
-bool IsIdentifierStart(char value) {
+bool IsIdentifierStart(char value)
+{
   const unsigned char character = static_cast<unsigned char>(value);
   return std::isalpha(character) || value == '_';
 }
 
-bool IsIdentifierCharacter(char value) {
+bool IsIdentifierCharacter(char value)
+{
   const unsigned char character = static_cast<unsigned char>(value);
   return std::isalnum(character) || value == '_';
 }
 
-bool IsIdentifier(const std::string &value) {
+bool IsIdentifier(const std::string &value)
+{
   if (value.empty() || !IsIdentifierStart(value.front())) {
     return false;
   }
@@ -41,11 +43,12 @@ bool IsIdentifier(const std::string &value) {
   return true;
 }
 
-std::pair<std::string, int>
-ConvertMultiplyOp(const std::vector<std::string> &tokens, int start_index);
+std::pair<std::string, int> ConvertMultiplyOp(
+    const std::vector<std::string> &tokens, int start_index);
 
-std::pair<std::string, int>
-ConvertSingleOp(const std::vector<std::string> &tokens, int start_index) {
+std::pair<std::string, int> ConvertSingleOp(
+    const std::vector<std::string> &tokens, int start_index)
+{
   if (start_index >= static_cast<int>(tokens.size())) {
     throw std::runtime_error("expression parse error");
   }
@@ -112,8 +115,9 @@ ConvertSingleOp(const std::vector<std::string> &tokens, int start_index) {
   throw std::runtime_error("expression parse error,unknown token");
 }
 
-std::pair<std::string, int>
-ConvertMultiplyOp(const std::vector<std::string> &tokens, int start_index) {
+std::pair<std::string, int> ConvertMultiplyOp(
+    const std::vector<std::string> &tokens, int start_index)
+{
   if (start_index >= static_cast<int>(tokens.size())) {
     throw std::runtime_error("expression parse error");
   }
@@ -189,7 +193,8 @@ ConvertMultiplyOp(const std::vector<std::string> &tokens, int start_index) {
   return {left_value, next_index - 1};
 }
 
-std::vector<std::string> SplitExpression(const std::string &expression) {
+std::vector<std::string> SplitExpression(const std::string &expression)
+{
   std::vector<std::string> tokens;
   const std::regex separator("[ \\t\\n\\r\\f\\v(),]");
   std::sregex_token_iterator iterator(expression.begin(), expression.end(),
@@ -210,7 +215,8 @@ std::vector<std::string> SplitExpression(const std::string &expression) {
 }
 
 void ReplaceAll(std::string &text, const std::string &pattern,
-                const std::string &replacement) {
+                const std::string &replacement)
+{
   size_t position = 0;
   while ((position = text.find(pattern, position)) != std::string::npos) {
     text.replace(position, pattern.size(), replacement);
@@ -219,7 +225,8 @@ void ReplaceAll(std::string &text, const std::string &pattern,
 }
 
 std::string GetCombinedExpression(OperatorType type,
-                                  const std::vector<std::string> &arguments) {
+                                  const std::vector<std::string> &arguments)
+{
   const CombinedOperatorInfo *info = FindCombinedOperator(type);
   if (info == nullptr) {
     return {};
@@ -233,10 +240,9 @@ std::string GetCombinedExpression(OperatorType type,
   size_t operator_index = 0;
   for (size_t index = 0; index < argument_types.size(); ++index) {
     if (argument_types[index] == ArgType::Operator) {
-      const std::string placeholder =
-          operator_count == 1
-              ? "@child_data"
-              : "@child_data" + std::to_string(++operator_index);
+      const std::string placeholder = operator_count == 1
+          ? "@child_data"
+          : "@child_data" + std::to_string(++operator_index);
       ReplaceAll(expression, placeholder, "(" + arguments[index] + ")");
     } else if (argument_types[index] == ArgType::Integer) {
       ReplaceAll(expression, "{param}", arguments[index]);
@@ -245,9 +251,11 @@ std::string GetCombinedExpression(OperatorType type,
   return expression;
 }
 
-std::string LowerCombinedExpression(const std::string &expression) {
+std::string LowerCombinedExpression(const std::string &expression)
+{
   const std::vector<std::string> tokens = SplitExpression(expression);
-  std::function<std::string(int &)> lower = [&](int &index) -> std::string {
+  std::function<std::string(int &)> lower = [&](int &index) -> std::string
+  {
     if (index < 0 || static_cast<size_t>(index) >= tokens.size()) {
       throw std::runtime_error("invalid combined operator expression");
     }
@@ -301,9 +309,10 @@ std::string LowerCombinedExpression(const std::string &expression) {
   return lowered;
 }
 
-} // namespace
+}  // namespace
 
-void ValidateInitArgs(const InitArgs &init_args) {
+void ValidateInitArgs(const InitArgs &init_args)
+{
   if (init_args.stock_num == 0) {
     throw std::invalid_argument("stock_num must be greater than zero");
   }
@@ -315,7 +324,8 @@ void ValidateInitArgs(const InitArgs &init_args) {
   }
 }
 
-void ValidateFields(const std::vector<std::string> &fields) {
+void ValidateFields(const std::vector<std::string> &fields)
+{
   std::unordered_set<std::string> unique_fields;
   for (const std::string &field : fields) {
     if (field.empty()) {
@@ -327,9 +337,11 @@ void ValidateFields(const std::vector<std::string> &fields) {
   }
 }
 
-std::string NormalizeExpression(const std::string &expression) {
-  const std::regex token_regex("([\\(\\)\\+\\-\\*\\/<>,@])|([^ "
-                               "\\t\\n\\r\\f\\v\\(\\)\\+\\-\\*\\/<>,@]+)");
+std::string NormalizeExpression(const std::string &expression)
+{
+  const std::regex token_regex(
+      "([\\(\\)\\+\\-\\*\\/<>,@])|([^ "
+      "\\t\\n\\r\\f\\v\\(\\)\\+\\-\\*\\/<>,@]+)");
   std::vector<std::string> tokens;
   const auto words_begin =
       std::sregex_iterator(expression.begin(), expression.end(), token_regex);
@@ -351,7 +363,8 @@ std::string NormalizeExpression(const std::string &expression) {
   return result;
 }
 
-std::vector<std::string> ExtractInputFields(std::string_view expression) {
+std::vector<std::string> ExtractInputFields(std::string_view expression)
+{
   std::vector<std::string> fields;
   std::unordered_set<std::string> seen;
 
@@ -382,10 +395,10 @@ std::vector<std::string> ExtractInputFields(std::string_view expression) {
   return fields;
 }
 
-std::string
-ExpandExpression(const std::string &expression,
-                 const std::vector<std::string> &fields,
-                 const std::map<std::string, std::string> &nicknames) {
+std::string ExpandExpression(
+    const std::string &expression, const std::vector<std::string> &fields,
+    const std::map<std::string, std::string> &nicknames)
+{
   const std::unordered_set<std::string> field_names(fields.begin(),
                                                     fields.end());
   for (const auto &[name, nickname_expression] : nicknames) {
@@ -406,7 +419,8 @@ ExpandExpression(const std::string &expression,
   std::function<std::string(const std::string &)> expand_text;
   std::function<std::string(const std::string &)> expand_nickname;
 
-  expand_nickname = [&](const std::string &name) -> std::string {
+  expand_nickname = [&](const std::string &name) -> std::string
+  {
     if (states[name] == 1) {
       throw std::invalid_argument("cyclic nickname definition: " + name);
     }
@@ -420,7 +434,8 @@ ExpandExpression(const std::string &expression,
     return expanded;
   };
 
-  expand_text = [&](const std::string &text) {
+  expand_text = [&](const std::string &text)
+  {
     std::string result;
     size_t position = 0;
     while (position < text.size()) {
@@ -462,14 +477,17 @@ ExpandExpression(const std::string &expression,
   return expand_text(expression);
 }
 
-DagGraph BuildDagGraph(const std::vector<std::string> &fields,
-                       const std::vector<std::string> &factor_expressions) {
-  std::vector<DagNode> nodes;
-  std::unordered_map<std::string, DagNodeId> node_ids;
-  std::function<std::pair<DagNodeId, std::string>(
+FactorGraph CompileFactorGraph(
+    const std::vector<std::string> &fields,
+    const std::vector<std::string> &factor_expressions)
+{
+  std::vector<FactorNode> nodes;
+  std::unordered_map<std::string, FactorNodeId> node_ids;
+  std::function<std::pair<FactorNodeId, std::string>(
       const std::vector<std::string> &, int &)>
       parse = [&](const std::vector<std::string> &values,
-                  int &index) -> std::pair<DagNodeId, std::string> {
+                  int &index) -> std::pair<FactorNodeId, std::string>
+  {
     if (index < 0 || static_cast<size_t>(index) >= values.size()) {
       throw std::runtime_error(
           "parse expression failed, please check the operator document");
@@ -481,8 +499,8 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
       --index;
     }
 
-    std::vector<DagArgument> arguments;
-    std::vector<DagNodeId> dependencies;
+    std::vector<FactorArgument> arguments;
+    std::vector<FactorNodeId> dependencies;
     std::string structural_key =
         std::to_string(static_cast<int>(operator_type)) + "(";
     for (const ArgType argument_type :
@@ -522,10 +540,10 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
     if (existing != node_ids.end()) {
       return {existing->second, structural_key};
     }
-    const DagNodeId node_id = nodes.size();
+    const FactorNodeId node_id = nodes.size();
     node_ids.emplace(structural_key, node_id);
     const bool is_executable = operator_type != OperatorType::Data;
-    nodes.push_back(DagNode{
+    nodes.push_back(FactorNode{
         .operator_type = operator_type,
         .arguments = std::move(arguments),
         .dependencies = std::move(dependencies),
@@ -535,7 +553,7 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
     return {node_id, structural_key};
   };
 
-  std::vector<DagNodeId> factor_roots;
+  std::vector<FactorNodeId> factor_roots;
   factor_roots.reserve(factor_expressions.size());
   for (const std::string &expression : factor_expressions) {
     try {
@@ -550,7 +568,8 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
         throw std::runtime_error("expression contains unused tokens");
       }
       factor_roots.push_back(root);
-    } catch (const std::exception &error) {
+    }
+    catch (const std::exception &error) {
       std::ostringstream message;
       message << "something wrong while parsing expression:" << expression
               << " please check the operator document."
@@ -558,7 +577,7 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
       throw std::runtime_error(message.str());
     }
   }
-  return DagGraph(fields, std::move(nodes), std::move(factor_roots));
+  return FactorGraph(fields, std::move(nodes), std::move(factor_roots));
 }
 
-} // namespace factor_compute::FactorUtils
+}  // namespace factor_compute::FactorUtils

@@ -1,15 +1,14 @@
-#include "Checkpoint.hpp"
-#include "factor_tree.h"
-#include "test_utils.h"
-
 #include <cassert>
 #include <cstdio>
+#include <gtest/gtest.h>
 #include <unordered_map>
 #include <xtensor/xrandom.hpp>
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xview.hpp>
 
-#include <gtest/gtest.h>
+#include "Checkpoint.hpp"
+#include "executor_test_adapter.h"
+#include "test_utils.h"
 
 using namespace factor_compute;
 int nstock = 50;
@@ -17,17 +16,19 @@ int timestamp = 10000;
 int window = 30;
 
 // Helper function to compare two values, considering NaN equality
-bool AreEqual(double a, double b) {
+bool AreEqual(double a, double b)
+{
   return (std::isnan(a) && std::isnan(b)) || (a == b);
 }
 
-TEST(Serialize, TsMeanOp) {
+TEST(Serialize, TsMeanOp)
+{
   // 创建测试所需的数据
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
-  // 创建第一个 FactorTree 实例
-  FactorTree tree(nstock);
+  // 创建第一个 TestExecutorAdapter 实例
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_mean(@open, " + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -39,7 +40,7 @@ TEST(Serialize, TsMeanOp) {
     ExecuteTree(tree, values);
   }
 
-  // 使用Checkpoint序列化FactorTree
+  // 使用Checkpoint序列化TestExecutorAdapter
   std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
   {
     auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
@@ -48,11 +49,11 @@ TEST(Serialize, TsMeanOp) {
     g_ckpt->ar(tree);
   }
 
-  // 创建新的FactorTree实例并反序列化
-  FactorTree restored_tree(nstock);
-  BuildTree(restored_tree, expression); // 需要先创建相同的树结构
+  // 创建新的TestExecutorAdapter实例并反序列化
+  TestExecutorAdapter restored_tree(nstock);
+  BuildTree(restored_tree, expression);  // 需要先创建相同的树结构
   {
-    ss->seekg(0); // 重置流位置
+    ss->seekg(0);  // 重置流位置
     auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
     auto g_ckpt = std::make_shared<Checkpoint>();
     g_ckpt->set_archive(archive);
@@ -76,18 +77,19 @@ TEST(Serialize, TsMeanOp) {
   }
 }
 
-TEST(Serialize, ExpandingNstockTest) {
+TEST(Serialize, ExpandingNstockTest)
+{
   // 定义初始股票数量和扩展后的股票数量
   int initial_nstock = 50;
-  int expanded_nstock = 100; // 扩大的股票数量
+  int expanded_nstock = 100;  // 扩大的股票数量
 
   // 创建测试所需的数据
   // 注意：数据维度应足够大以适应扩展后的股票数量
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, expanded_nstock}, 0, 1);
 
-  // 创建使用初始股票数量的 FactorTree 实例
-  FactorTree tree(initial_nstock);
+  // 创建使用初始股票数量的 TestExecutorAdapter 实例
+  TestExecutorAdapter tree(initial_nstock);
   std::string expression = "ts_mean(@open, " + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -106,7 +108,7 @@ TEST(Serialize, ExpandingNstockTest) {
        xt::view(open, halfway_point - 1, xt::range(0, initial_nstock))}};
   auto last_output_original = ExecuteTree(tree, last_values);
 
-  // 使用Checkpoint序列化FactorTree
+  // 使用Checkpoint序列化TestExecutorAdapter
   std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
   {
     auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
@@ -115,8 +117,8 @@ TEST(Serialize, ExpandingNstockTest) {
     g_ckpt->ar(tree);
   }
 
-  // 创建扩展股票数量的新FactorTree实例并反序列化
-  FactorTree expanded_tree(expanded_nstock);
+  // 创建扩展股票数量的新TestExecutorAdapter实例并反序列化
+  TestExecutorAdapter expanded_tree(expanded_nstock);
   BuildTree(expanded_tree, expression);
   {
     ss->seekg(0);
@@ -150,7 +152,8 @@ TEST(Serialize, ExpandingNstockTest) {
   }
 }
 
-TEST(Serialize, MultipleExpansionTest) {
+TEST(Serialize, MultipleExpansionTest)
+{
   // 测试多次扩展股票数量的情况
   int initial_nstock = 30;
   int middle_nstock = 60;
@@ -162,10 +165,10 @@ TEST(Serialize, MultipleExpansionTest) {
 
   // 表达式使用多个操作符以测试复杂情况
   std::string expression = "ts_ema(ts_std(@open, " + std::to_string(window) +
-                           "), " + std::to_string(window) + ")";
+      "), " + std::to_string(window) + ")";
 
   // 第一阶段：创建初始树并更新
-  FactorTree initial_tree(initial_nstock);
+  TestExecutorAdapter initial_tree(initial_nstock);
   BuildTree(initial_tree, expression);
 
   int first_point = timestamp / 4;
@@ -186,7 +189,7 @@ TEST(Serialize, MultipleExpansionTest) {
   }
 
   // 第二阶段：创建中等大小的树并反序列化
-  FactorTree middle_tree(middle_nstock);
+  TestExecutorAdapter middle_tree(middle_nstock);
   BuildTree(middle_tree, expression);
   {
     ss1->seekg(0);
@@ -221,7 +224,7 @@ TEST(Serialize, MultipleExpansionTest) {
   }
 
   // 第三阶段：创建最终大小的树并反序列化
-  FactorTree final_tree(final_nstock);
+  TestExecutorAdapter final_tree(final_nstock);
   BuildTree(final_tree, expression);
   {
     ss2->seekg(0);
@@ -262,18 +265,19 @@ TEST(Serialize, MultipleExpansionTest) {
   }
 }
 
-TEST(Serialize, ComplexOperatorTree) {
+TEST(Serialize, ComplexOperatorTree)
+{
   // 创建一个更复杂的表达式
-  std::string expression =
-      "ts_mean(ts_ema(ts_std(@open, " + std::to_string(window) + "), " +
-      std::to_string(window) + "), " + std::to_string(window) + ")";
+  std::string expression = "ts_mean(ts_ema(ts_std(@open, " +
+      std::to_string(window) + "), " + std::to_string(window) + "), " +
+      std::to_string(window) + ")";
 
   // 生成测试数据
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   // 创建原始树并处理一部分数据
-  FactorTree tree(nstock);
+  TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
   int halfway_point = timestamp / 2;
@@ -293,7 +297,7 @@ TEST(Serialize, ComplexOperatorTree) {
   }
 
   // 创建新树并反序列化
-  FactorTree restored_tree(nstock);
+  TestExecutorAdapter restored_tree(nstock);
   BuildTree(restored_tree, expression);
   {
     ss->seekg(0);
@@ -318,11 +322,11 @@ TEST(Serialize, ComplexOperatorTree) {
   }
 }
 
-TEST(Serialize, MultiInputTree) {
+TEST(Serialize, MultiInputTree)
+{
   // 测试多输入操作符
   std::string expression = "ts_filter_up(@low, ts_ema(@high, " +
-                           std::to_string(window) + "), " +
-                           std::to_string(window) + ")";
+      std::to_string(window) + "), " + std::to_string(window) + ")";
 
   // 生成测试数据
   xt::xtensor<double, 2> low =
@@ -331,7 +335,7 @@ TEST(Serialize, MultiInputTree) {
       xt::random::randn<double>({timestamp, nstock}, 0, 3);
 
   // 创建原始树并处理一部分数据
-  FactorTree tree(nstock);
+  TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
   int checkpoint_point = timestamp / 3;
@@ -352,7 +356,7 @@ TEST(Serialize, MultiInputTree) {
   }
 
   // 创建新树并恢复状态
-  FactorTree restored_tree(nstock);
+  TestExecutorAdapter restored_tree(nstock);
   BuildTree(restored_tree, expression);
   {
     ss->seekg(0);
@@ -379,7 +383,8 @@ TEST(Serialize, MultiInputTree) {
 }
 
 // 测试包含NaN值和特殊情况
-TEST(Serialize, RobustnessTest) {
+TEST(Serialize, RobustnessTest)
+{
   std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
 
   // 生成包含一些特殊模式的数据
@@ -401,7 +406,7 @@ TEST(Serialize, RobustnessTest) {
   }
 
   // 创建原始树并处理一部分数据
-  FactorTree tree(nstock);
+  TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
   int checkpoint_point = timestamp / 2;
@@ -421,7 +426,7 @@ TEST(Serialize, RobustnessTest) {
   }
 
   // 创建新树并恢复状态
-  FactorTree restored_tree(nstock);
+  TestExecutorAdapter restored_tree(nstock);
   BuildTree(restored_tree, expression);
   {
     ss->seekg(0);
@@ -446,13 +451,14 @@ TEST(Serialize, RobustnessTest) {
   }
 }
 
-TEST(Serialize, TsMaxOp) {
+TEST(Serialize, TsMaxOp)
+{
   // 创建测试所需的数据
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
-  // 创建第一个 FactorTree 实例
-  FactorTree tree(nstock);
+  // 创建第一个 TestExecutorAdapter 实例
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_max(@open, " + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -464,7 +470,7 @@ TEST(Serialize, TsMaxOp) {
     ExecuteTree(tree, values);
   }
 
-  // 使用Checkpoint序列化FactorTree
+  // 使用Checkpoint序列化TestExecutorAdapter
   std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
   {
     auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
@@ -473,11 +479,11 @@ TEST(Serialize, TsMaxOp) {
     g_ckpt->ar(tree);
   }
 
-  // 创建新的FactorTree实例并反序列化
-  FactorTree restored_tree(nstock);
-  BuildTree(restored_tree, expression); // 需要先创建相同的树结构
+  // 创建新的TestExecutorAdapter实例并反序列化
+  TestExecutorAdapter restored_tree(nstock);
+  BuildTree(restored_tree, expression);  // 需要先创建相同的树结构
   {
-    ss->seekg(0); // 重置流位置
+    ss->seekg(0);  // 重置流位置
     auto archive = std::make_shared<cereal::BinaryInputArchive>(*ss);
     auto g_ckpt = std::make_shared<Checkpoint>();
     g_ckpt->set_archive(archive);
@@ -501,19 +507,19 @@ TEST(Serialize, TsMaxOp) {
   }
 }
 
-TEST(Serialize, TsTopkMeanOp) {
+TEST(Serialize, TsTopkMeanOp)
+{
   // 创建测试所需的数据
   xt::xtensor<double, 2> price =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
   xt::xtensor<double, 2> volume =
       xt::random::randn<double>({timestamp, nstock}, 1, 2);
 
-  // 创建第一个 FactorTree 实例
-  FactorTree tree(nstock);
-  double ratio = 0.3; // 选择top 30%
+  // 创建第一个 TestExecutorAdapter 实例
+  TestExecutorAdapter tree(nstock);
+  double ratio = 0.3;  // 选择top 30%
   std::string expression = "ts_topk_mean(@price, @volume, " +
-                           std::to_string(window) + ", " +
-                           std::to_string(ratio) + ")";
+      std::to_string(window) + ", " + std::to_string(ratio) + ")";
   BuildTree(tree, expression);
 
   // 运行一半的时间点来填充树的内部状态
@@ -525,7 +531,7 @@ TEST(Serialize, TsTopkMeanOp) {
     ExecuteTree(tree, values);
   }
 
-  // 使用Checkpoint序列化FactorTree
+  // 使用Checkpoint序列化TestExecutorAdapter
   std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
   {
     auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
@@ -534,8 +540,8 @@ TEST(Serialize, TsTopkMeanOp) {
     g_ckpt->ar(tree);
   }
 
-  // 创建新的FactorTree实例并反序列化
-  FactorTree restored_tree(nstock);
+  // 创建新的TestExecutorAdapter实例并反序列化
+  TestExecutorAdapter restored_tree(nstock);
   BuildTree(restored_tree, expression);
   {
     ss->seekg(0);
@@ -563,13 +569,14 @@ TEST(Serialize, TsTopkMeanOp) {
   }
 }
 
-TEST(Serialize, TsRankOp) {
+TEST(Serialize, TsRankOp)
+{
   // 创建测试所需的数据
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
-  // 创建第一个 FactorTree 实例
-  FactorTree tree(nstock);
+  // 创建第一个 TestExecutorAdapter 实例
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -581,7 +588,7 @@ TEST(Serialize, TsRankOp) {
     ExecuteTree(tree, values);
   }
 
-  // 使用Checkpoint序列化FactorTree
+  // 使用Checkpoint序列化TestExecutorAdapter
   std::shared_ptr<std::stringstream> ss = std::make_shared<std::stringstream>();
   {
     auto archive = std::make_shared<cereal::BinaryOutputArchive>(*ss);
@@ -590,8 +597,8 @@ TEST(Serialize, TsRankOp) {
     g_ckpt->ar(tree);
   }
 
-  // 创建新的FactorTree实例并反序列化
-  FactorTree restored_tree(nstock);
+  // 创建新的TestExecutorAdapter实例并反序列化
+  TestExecutorAdapter restored_tree(nstock);
   BuildTree(restored_tree, expression);
   {
     ss->seekg(0);
@@ -618,21 +625,22 @@ TEST(Serialize, TsRankOp) {
   }
 }
 
-TEST(Serialize, TsRankWithNaNValues) {
+TEST(Serialize, TsRankWithNaNValues)
+{
   // 测试TsRank在包含NaN值情况下的序列化
   xt::xtensor<double, 2> open =
       xt::random::randn<double>({timestamp, nstock}, 0, 1);
 
   // 人为添加一些NaN值
   for (int i = 0; i < timestamp; i++) {
-    if (i % 7 == 0) { // 每7个时间点设置一些NaN值
+    if (i % 7 == 0) {  // 每7个时间点设置一些NaN值
       for (int j = 0; j < nstock; j += 3) {
         open(i, j) = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
 
-  FactorTree tree(nstock);
+  TestExecutorAdapter tree(nstock);
   std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
@@ -653,7 +661,7 @@ TEST(Serialize, TsRankWithNaNValues) {
   }
 
   // 反序列化
-  FactorTree restored_tree(nstock);
+  TestExecutorAdapter restored_tree(nstock);
   BuildTree(restored_tree, expression);
   {
     ss->seekg(0);
@@ -678,17 +686,18 @@ TEST(Serialize, TsRankWithNaNValues) {
   }
 }
 
-TEST(Serialize, CombinedOperatorsTest) {
+TEST(Serialize, CombinedOperatorsTest)
+{
   // 测试组合使用这些操作符的复杂表达式
   xt::xtensor<double, 2> price =
       xt::random::randn<double>({timestamp, nstock}, 10, 5);
   xt::xtensor<double, 2> volume =
       xt::random::randn<double>({timestamp, nstock}, 100, 50);
 
-  FactorTree tree(nstock);
+  TestExecutorAdapter tree(nstock);
   // 复杂表达式：结合rank、max和topk_mean
   std::string expression = "ts_rank(ts_max(@price, " + std::to_string(window) +
-                           "), " + std::to_string(window) + ")";
+      "), " + std::to_string(window) + ")";
   BuildTree(tree, expression);
 
   int checkpoint_point = timestamp / 3;
@@ -709,7 +718,7 @@ TEST(Serialize, CombinedOperatorsTest) {
   }
 
   // 反序列化
-  FactorTree restored_tree(nstock);
+  TestExecutorAdapter restored_tree(nstock);
   BuildTree(restored_tree, expression);
   {
     ss->seekg(0);
@@ -735,7 +744,8 @@ TEST(Serialize, CombinedOperatorsTest) {
   }
 }
 
-TEST(Serialize, TsTopkMeanExpandStockTest) {
+TEST(Serialize, TsTopkMeanExpandStockTest)
+{
   // 测试TsTopkMean在股票数量扩展时的序列化
   int initial_nstock = 40;
   int expanded_nstock = 80;
@@ -745,11 +755,10 @@ TEST(Serialize, TsTopkMeanExpandStockTest) {
   xt::xtensor<double, 2> volume =
       xt::random::randn<double>({timestamp, expanded_nstock}, 1, 2);
 
-  FactorTree tree(initial_nstock);
+  TestExecutorAdapter tree(initial_nstock);
   double ratio = 0.25;
   std::string expression = "ts_topk_mean(@price, @volume, " +
-                           std::to_string(window) + ", " +
-                           std::to_string(ratio) + ")";
+      std::to_string(window) + ", " + std::to_string(ratio) + ")";
   BuildTree(tree, expression);
 
   int halfway_point = timestamp / 2;
@@ -770,7 +779,7 @@ TEST(Serialize, TsTopkMeanExpandStockTest) {
   }
 
   // 用扩展的股票数量反序列化
-  FactorTree expanded_tree(expanded_nstock);
+  TestExecutorAdapter expanded_tree(expanded_nstock);
   BuildTree(expanded_tree, expression);
   {
     ss->seekg(0);
@@ -801,12 +810,13 @@ TEST(Serialize, TsTopkMeanExpandStockTest) {
   }
 }
 
-TEST(Serialize, TsTopkMeanMultipleExpansionTest) {
+TEST(Serialize, TsTopkMeanMultipleExpansionTest)
+{
   // 测试TsTopkMean在连续多次扩展股票数量时的序列化和状态保持
   int stage1_nstock = 20;  // 第一阶段股票数
   int stage2_nstock = 50;  // 第二阶段股票数
-  int stage3_nstock = 100; // 第三阶段股票数
-  int stage4_nstock = 150; // 第四阶段股票数
+  int stage3_nstock = 100;  // 第三阶段股票数
+  int stage4_nstock = 150;  // 第四阶段股票数
 
   // 创建足够大的测试数据以支持所有阶段
   xt::xtensor<double, 2> price =
@@ -814,13 +824,12 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest) {
   xt::xtensor<double, 2> volume =
       xt::random::randn<double>({timestamp, stage4_nstock}, 100, 50);
 
-  double ratio = 0.3; // 选择top 30%
+  double ratio = 0.3;  // 选择top 30%
   std::string expression = "ts_topk_mean(@price, @volume, " +
-                           std::to_string(window) + ", " +
-                           std::to_string(ratio) + ")";
+      std::to_string(window) + ", " + std::to_string(ratio) + ")";
 
   // === 第一阶段：创建初始树 ===
-  FactorTree stage1_tree(stage1_nstock);
+  TestExecutorAdapter stage1_tree(stage1_nstock);
   BuildTree(stage1_tree, expression);
 
   int stage1_end = timestamp / 5;
@@ -842,7 +851,7 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest) {
   }
 
   // === 第二阶段：扩展到50只股票 ===
-  FactorTree stage2_tree(stage2_nstock);
+  TestExecutorAdapter stage2_tree(stage2_nstock);
   BuildTree(stage2_tree, expression);
   {
     ss1->seekg(0);
@@ -884,7 +893,7 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest) {
   }
 
   // === 第三阶段：扩展到100只股票 ===
-  FactorTree stage3_tree(stage3_nstock);
+  TestExecutorAdapter stage3_tree(stage3_nstock);
   BuildTree(stage3_tree, expression);
   {
     ss2->seekg(0);
@@ -937,7 +946,7 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest) {
   }
 
   // === 第四阶段：最终扩展到150只股票 ===
-  FactorTree stage4_tree(stage4_nstock);
+  TestExecutorAdapter stage4_tree(stage4_nstock);
   BuildTree(stage4_tree, expression);
   {
     ss3->seekg(0);

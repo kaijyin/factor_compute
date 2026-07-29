@@ -17,22 +17,23 @@ private:
     std::shared_ptr<cereal::BinaryInputArchive> input_archive;
 
     ArchiveData() {}  // union需要默认构造函数
-    ~ArchiveData() {} // union不能有非平凡析构函数
+    ~ArchiveData() {}  // union不能有非平凡析构函数
   };
 
   ArchiveData ar_data_;
   ArchiveType ar_type_;
 
-  void cleanup() {
+  void cleanup()
+  {
     switch (ar_type_) {
-    case ArchiveType::BinaryOutput:
-      ar_data_.output_archive.~shared_ptr();
-      break;
-    case ArchiveType::BinaryInput:
-      ar_data_.input_archive.~shared_ptr();
-      break;
-    case ArchiveType::None:
-      break;
+      case ArchiveType::BinaryOutput:
+        ar_data_.output_archive.~shared_ptr();
+        break;
+      case ArchiveType::BinaryInput:
+        ar_data_.input_archive.~shared_ptr();
+        break;
+      case ArchiveType::None:
+        break;
     }
     ar_type_ = ArchiveType::None;
   }
@@ -43,28 +44,9 @@ public:
   ~Checkpoint() { cleanup(); }
 
   // 拷贝构造函数
-  Checkpoint(const Checkpoint &other) : ar_type_(other.ar_type_) {
+  Checkpoint(const Checkpoint &other) : ar_type_(other.ar_type_)
+  {
     switch (ar_type_) {
-    case ArchiveType::BinaryOutput:
-      new (&ar_data_.output_archive)
-          std::shared_ptr<cereal::BinaryOutputArchive>(
-              other.ar_data_.output_archive);
-      break;
-    case ArchiveType::BinaryInput:
-      new (&ar_data_.input_archive) std::shared_ptr<cereal::BinaryInputArchive>(
-          other.ar_data_.input_archive);
-      break;
-    case ArchiveType::None:
-      break;
-    }
-  }
-
-  // 赋值操作符
-  Checkpoint &operator=(const Checkpoint &other) {
-    if (this != &other) {
-      cleanup();
-      ar_type_ = other.ar_type_;
-      switch (ar_type_) {
       case ArchiveType::BinaryOutput:
         new (&ar_data_.output_archive)
             std::shared_ptr<cereal::BinaryOutputArchive>(
@@ -77,12 +59,36 @@ public:
         break;
       case ArchiveType::None:
         break;
+    }
+  }
+
+  // 赋值操作符
+  Checkpoint &operator=(const Checkpoint &other)
+  {
+    if (this != &other) {
+      cleanup();
+      ar_type_ = other.ar_type_;
+      switch (ar_type_) {
+        case ArchiveType::BinaryOutput:
+          new (&ar_data_.output_archive)
+              std::shared_ptr<cereal::BinaryOutputArchive>(
+                  other.ar_data_.output_archive);
+          break;
+        case ArchiveType::BinaryInput:
+          new (&ar_data_.input_archive)
+              std::shared_ptr<cereal::BinaryInputArchive>(
+                  other.ar_data_.input_archive);
+          break;
+        case ArchiveType::None:
+          break;
       }
     }
     return *this;
   }
 
-  template <typename T> void set_archive(const T &value) {
+  template <typename T>
+  void set_archive(const T &value)
+  {
     cleanup();
     if (std::is_same<T, std::shared_ptr<cereal::BinaryOutputArchive>>::value) {
       ar_type_ = ArchiveType::BinaryOutput;
@@ -99,7 +105,9 @@ public:
     }
   }
 
-  template <typename T> T get_archive() const {
+  template <typename T>
+  T get_archive() const
+  {
     if (std::is_same<T, std::shared_ptr<cereal::BinaryOutputArchive>>::value) {
       if (ar_type_ != ArchiveType::BinaryOutput) {
         std::exit(EXIT_FAILURE);
@@ -115,7 +123,8 @@ public:
     std::exit(EXIT_FAILURE);
   }
 
-  bool isSameType(const std::type_info &type) const {
+  bool isSameType(const std::type_info &type) const
+  {
     if (type == typeid(std::shared_ptr<cereal::BinaryOutputArchive>)) {
       return ar_type_ == ArchiveType::BinaryOutput;
     } else if (type == typeid(std::shared_ptr<cereal::BinaryInputArchive>)) {
@@ -124,17 +133,19 @@ public:
     return false;
   }
 
-  template <class Object> void ar(Object &obj) {
+  template <class Object>
+  void ar(Object &obj)
+  {
     switch (ar_type_) {
-    case ArchiveType::BinaryOutput:
-      (*ar_data_.output_archive)(obj);
-      break;
-    case ArchiveType::BinaryInput:
-      (*ar_data_.input_archive)(obj);
-      break;
-    case ArchiveType::None:
-      std::exit(EXIT_FAILURE);
-      break;
+      case ArchiveType::BinaryOutput:
+        (*ar_data_.output_archive)(obj);
+        break;
+      case ArchiveType::BinaryInput:
+        (*ar_data_.input_archive)(obj);
+        break;
+      case ArchiveType::None:
+        std::exit(EXIT_FAILURE);
+        break;
     }
   }
 };

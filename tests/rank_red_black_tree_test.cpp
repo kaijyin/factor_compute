@@ -1,24 +1,24 @@
-#include "factor_tree.h"
-#include "operators/baseoperator.h"
 #include "utils/rank_red_black_tree.h"
 
+#include <algorithm>
 #include <cereal/archives/binary.hpp>
 #include <cereal/types/tuple.hpp>
 #include <cereal/types/utility.hpp>
 #include <cereal/types/vector.hpp>
-
-#include <algorithm>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <random>
 #include <set>
 #include <sstream>
 #include <vector>
 
-#include <gtest/gtest.h>
+#include "executor_test_adapter.h"
+#include "operators/baseoperator.h"
 
 using namespace factor_compute;
 // 基本功能测试 - 空树
-TEST(RankRedBlackTreeTest, EmptyTree) {
+TEST(RankRedBlackTreeTest, EmptyTree)
+{
   RankRedBlackTree tree;
 
   EXPECT_TRUE(tree.empty());
@@ -35,7 +35,8 @@ TEST(RankRedBlackTreeTest, EmptyTree) {
 }
 
 // 基本插入功能测试
-TEST(RankRedBlackTreeTest, BasicInsert) {
+TEST(RankRedBlackTreeTest, BasicInsert)
+{
   RankRedBlackTree tree;
 
   tree.insert(5.0);
@@ -50,7 +51,7 @@ TEST(RankRedBlackTreeTest, BasicInsert) {
   EXPECT_EQ(tree.size(), 2);
 
   auto [less_than2, equal_to2] = tree.get_rank(5.0);
-  EXPECT_EQ(less_than2, 1); // 3.0 小于 5.0
+  EXPECT_EQ(less_than2, 1);  // 3.0 小于 5.0
   EXPECT_EQ(equal_to2, 1);
 
   auto [less_than3, equal_to3] = tree.get_rank(3.0);
@@ -59,7 +60,8 @@ TEST(RankRedBlackTreeTest, BasicInsert) {
 }
 
 // 测试插入重复值
-TEST(RankRedBlackTreeTest, InsertDuplicates) {
+TEST(RankRedBlackTreeTest, InsertDuplicates)
+{
   RankRedBlackTree tree;
 
   tree.insert(5.0);
@@ -76,12 +78,13 @@ TEST(RankRedBlackTreeTest, InsertDuplicates) {
   tree.insert(3.0);
 
   auto [less_than2, equal_to2] = tree.get_rank(5.0);
-  EXPECT_EQ(less_than2, 2); // 两个 3.0 小于 5.0
+  EXPECT_EQ(less_than2, 2);  // 两个 3.0 小于 5.0
   EXPECT_EQ(equal_to2, 3);
 }
 
 // 测试删除功能
-TEST(RankRedBlackTreeTest, BasicRemove) {
+TEST(RankRedBlackTreeTest, BasicRemove)
+{
   RankRedBlackTree tree;
 
   tree.insert(5.0);
@@ -95,15 +98,16 @@ TEST(RankRedBlackTreeTest, BasicRemove) {
 
   auto [less_than, equal_to] = tree.get_rank(3.0);
   EXPECT_EQ(less_than, 0);
-  EXPECT_EQ(equal_to, 0); // 3.0 已被删除
+  EXPECT_EQ(equal_to, 0);  // 3.0 已被删除
 
   auto [less_than2, equal_to2] = tree.get_rank(5.0);
-  EXPECT_EQ(less_than2, 0); // 没有值小于 5.0 了
+  EXPECT_EQ(less_than2, 0);  // 没有值小于 5.0 了
   EXPECT_EQ(equal_to2, 1);
 }
 
 // 测试删除重复值
-TEST(RankRedBlackTreeTest, RemoveDuplicates) {
+TEST(RankRedBlackTreeTest, RemoveDuplicates)
+{
   RankRedBlackTree tree;
 
   tree.insert(5.0);
@@ -117,7 +121,7 @@ TEST(RankRedBlackTreeTest, RemoveDuplicates) {
 
   auto [less_than, equal_to] = tree.get_rank(5.0);
   EXPECT_EQ(less_than, 0);
-  EXPECT_EQ(equal_to, 2); // 还剩两个 5.0
+  EXPECT_EQ(equal_to, 2);  // 还剩两个 5.0
 
   tree.remove(5.0);
   tree.remove(5.0);
@@ -127,7 +131,8 @@ TEST(RankRedBlackTreeTest, RemoveDuplicates) {
 }
 
 // 测试排名计算
-TEST(RankRedBlackTreeTest, RankComputation) {
+TEST(RankRedBlackTreeTest, RankComputation)
+{
   RankRedBlackTree tree;
 
   // 插入一系列有序值
@@ -147,16 +152,17 @@ TEST(RankRedBlackTreeTest, RankComputation) {
   EXPECT_EQ(equal_to2, 1);
 
   auto [less_than3, equal_to3] = tree.get_rank(3.0);
-  EXPECT_EQ(less_than3, 2); // 1.0 和 2.0 小于 3.0
+  EXPECT_EQ(less_than3, 2);  // 1.0 和 2.0 小于 3.0
   EXPECT_EQ(equal_to3, 1);
 
   auto [less_than4, equal_to4] = tree.get_rank(6.0);
-  EXPECT_EQ(less_than4, 5); // 所有 5 个值都小于 6.0
+  EXPECT_EQ(less_than4, 5);  // 所有 5 个值都小于 6.0
   EXPECT_EQ(equal_to4, 0);
 }
 
 // 测试树的再平衡 - 插入多个递增值
-TEST(RankRedBlackTreeTest, InsertIncreasing) {
+TEST(RankRedBlackTreeTest, InsertIncreasing)
+{
   RankRedBlackTree tree;
 
   for (int i = 0; i < 100; ++i) {
@@ -176,7 +182,8 @@ TEST(RankRedBlackTreeTest, InsertIncreasing) {
 }
 
 // 测试树的再平衡 - 插入多个递减值
-TEST(RankRedBlackTreeTest, InsertDecreasing) {
+TEST(RankRedBlackTreeTest, InsertDecreasing)
+{
   RankRedBlackTree tree;
 
   for (int i = 100; i > 0; --i) {
@@ -196,12 +203,13 @@ TEST(RankRedBlackTreeTest, InsertDecreasing) {
 }
 
 // 测试复杂操作序列
-TEST(RankRedBlackTreeTest, ComplexOperationSequence) {
+TEST(RankRedBlackTreeTest, ComplexOperationSequence)
+{
   RankRedBlackTree tree;
   std::vector<double> values;
 
   // 插入一些随机值
-  const unsigned int SEED = 42; // 使用固定种子
+  const unsigned int SEED = 42;  // 使用固定种子
   std::mt19937 gen(SEED);
   std::uniform_real_distribution<> dis(1.0, 100.0);
 
@@ -221,15 +229,14 @@ TEST(RankRedBlackTreeTest, ComplexOperationSequence) {
     // 计算期望的小于当前值的元素数量
     size_t expected_less_than = 0;
     for (size_t j = 0; j < i; ++j) {
-      if (values[j] < values[i] - 1e-10) // 考虑浮点精度
+      if (values[j] < values[i] - 1e-10)  // 考虑浮点精度
         expected_less_than++;
     }
 
     // 计算期望的等于当前值的元素数量
     size_t expected_equal_to = 0;
     for (size_t j = 0; j < values.size(); ++j) {
-      if (std::abs(values[j] - values[i]) < 1e-10)
-        expected_equal_to++;
+      if (std::abs(values[j] - values[i]) < 1e-10) expected_equal_to++;
     }
 
     EXPECT_EQ(less_than, expected_less_than);
@@ -251,7 +258,8 @@ TEST(RankRedBlackTreeTest, ComplexOperationSequence) {
 }
 
 // 测试清空功能
-TEST(RankRedBlackTreeTest, ClearTree) {
+TEST(RankRedBlackTreeTest, ClearTree)
+{
   RankRedBlackTree tree;
 
   for (int i = 0; i < 10; ++i) {
@@ -271,9 +279,10 @@ TEST(RankRedBlackTreeTest, ClearTree) {
 }
 
 // 测试性能 - 大量数据
-TEST(RankRedBlackTreeTest, LargeDataPerformance) {
+TEST(RankRedBlackTreeTest, LargeDataPerformance)
+{
   RankRedBlackTree tree;
-  std::multiset<double> control_set; // 用标准库的multiset进行对比验证
+  std::multiset<double> control_set;  // 用标准库的multiset进行对比验证
 
   // 插入大量随机数据
   std::random_device rd;
@@ -304,14 +313,12 @@ TEST(RankRedBlackTreeTest, LargeDataPerformance) {
     // 使用标准库计算控制组的排名
     size_t control_less_than = 0;
     for (const auto &v : control_set) {
-      if (v < val - 1e-10)
-        control_less_than++;
+      if (v < val - 1e-10) control_less_than++;
     }
 
     size_t control_equal_to = 0;
     for (const auto &v : control_set) {
-      if (std::abs(v - val) < 1e-10)
-        control_equal_to++;
+      if (std::abs(v - val) < 1e-10) control_equal_to++;
     }
 
     EXPECT_EQ(less_than, control_less_than);
@@ -325,8 +332,7 @@ TEST(RankRedBlackTreeTest, LargeDataPerformance) {
 
     // 在控制组中只删除一次该值
     auto it = control_set.find(val);
-    if (it != control_set.end())
-      control_set.erase(it);
+    if (it != control_set.end()) control_set.erase(it);
   }
 
   // 验证删除后的大小
@@ -335,7 +341,8 @@ TEST(RankRedBlackTreeTest, LargeDataPerformance) {
 }
 
 // 测试特殊情况 - 删除树的根节点
-TEST(RankRedBlackTreeTest, RemoveRoot) {
+TEST(RankRedBlackTreeTest, RemoveRoot)
+{
   RankRedBlackTree tree;
 
   tree.insert(50.0);
@@ -344,7 +351,7 @@ TEST(RankRedBlackTreeTest, RemoveRoot) {
 
   // 根节点应该是 50
   auto [less_than50, equal_to50] = tree.get_rank(50.0);
-  EXPECT_EQ(less_than50, 1); // 25.0 小于 50.0
+  EXPECT_EQ(less_than50, 1);  // 25.0 小于 50.0
   EXPECT_EQ(equal_to50, 1);
 
   // 删除根节点
@@ -358,12 +365,13 @@ TEST(RankRedBlackTreeTest, RemoveRoot) {
   EXPECT_EQ(equal_to25, 1);
 
   auto [less_than75, equal_to75] = tree.get_rank(75.0);
-  EXPECT_EQ(less_than75, 1); // 25.0 小于 75.0
+  EXPECT_EQ(less_than75, 1);  // 25.0 小于 75.0
   EXPECT_EQ(equal_to75, 1);
 }
 
 // 测试获取特定排名的值
-TEST(RankRedBlackTreeTest, GetValueByRank) {
+TEST(RankRedBlackTreeTest, GetValueByRank)
+{
   RankRedBlackTree tree;
 
   // 插入有序值
@@ -372,9 +380,9 @@ TEST(RankRedBlackTreeTest, GetValueByRank) {
   }
 
   // 测试获取各个排名的值
-  EXPECT_DOUBLE_EQ(tree.get_value(1), 1.0);   // 排名1应该是值1.0
-  EXPECT_DOUBLE_EQ(tree.get_value(5), 5.0);   // 排名5应该是值5.0
-  EXPECT_DOUBLE_EQ(tree.get_value(10), 10.0); // 排名10应该是值10.0
+  EXPECT_DOUBLE_EQ(tree.get_value(1), 1.0);  // 排名1应该是值1.0
+  EXPECT_DOUBLE_EQ(tree.get_value(5), 5.0);  // 排名5应该是值5.0
+  EXPECT_DOUBLE_EQ(tree.get_value(10), 10.0);  // 排名10应该是值10.0
 
   // 测试排名超出范围
   EXPECT_TRUE(std::isnan(tree.get_value(11)));
@@ -386,13 +394,14 @@ TEST(RankRedBlackTreeTest, GetValueByRank) {
 
   // 现在树中有12个节点，其中3个是5.0
   EXPECT_DOUBLE_EQ(tree.get_value(5), 5.0);
-  EXPECT_DOUBLE_EQ(tree.get_value(6), 5.0); // 第6个也是5.0
-  EXPECT_DOUBLE_EQ(tree.get_value(7), 5.0); // 第7个也是5.0
-  EXPECT_DOUBLE_EQ(tree.get_value(8), 6.0); // 第8个是6.0
+  EXPECT_DOUBLE_EQ(tree.get_value(6), 5.0);  // 第6个也是5.0
+  EXPECT_DOUBLE_EQ(tree.get_value(7), 5.0);  // 第7个也是5.0
+  EXPECT_DOUBLE_EQ(tree.get_value(8), 6.0);  // 第8个是6.0
 }
 
 // 测试极值和边界情况
-TEST(RankRedBlackTreeTest, ExtremeCases) {
+TEST(RankRedBlackTreeTest, ExtremeCases)
+{
   RankRedBlackTree tree;
 
   // 测试插入非常大和非常小的数
@@ -407,7 +416,7 @@ TEST(RankRedBlackTreeTest, ExtremeCases) {
   EXPECT_EQ(equal_to_min, 1);
 
   auto [less_than_max, equal_to_max] = tree.get_rank(max_val);
-  EXPECT_EQ(less_than_max, 1); // min_val小于max_val
+  EXPECT_EQ(less_than_max, 1);  // min_val小于max_val
   EXPECT_EQ(equal_to_max, 1);
 
   // 测试NaN和Infinity
@@ -422,13 +431,14 @@ TEST(RankRedBlackTreeTest, ExtremeCases) {
   EXPECT_NO_THROW(tree.insert(nan_val));
 }
 // 测试随机混合操作序列
-TEST(RankRedBlackTreeTest, RandomOperationMix) {
+TEST(RankRedBlackTreeTest, RandomOperationMix)
+{
   RankRedBlackTree tree;
-  std::multiset<double> control; // 用于验证结果
+  std::multiset<double> control;  // 用于验证结果
 
-  std::mt19937 gen(42); // 使用固定种子以便结果可重现
+  std::mt19937 gen(42);  // 使用固定种子以便结果可重现
   std::uniform_real_distribution<> val_dis(1.0, 1000.0);
-  std::uniform_int_distribution<> op_dis(0, 2); // 0=插入, 1=删除, 2=获取排名
+  std::uniform_int_distribution<> op_dis(0, 2);  // 0=插入, 1=删除, 2=获取排名
 
   const int OPERATIONS = 5000;
 
@@ -436,50 +446,50 @@ TEST(RankRedBlackTreeTest, RandomOperationMix) {
     int operation = op_dis(gen);
 
     switch (operation) {
-    case 0: { // 插入操作
-      double val = val_dis(gen);
-      tree.insert(val);
-      control.insert(val);
-      break;
-    }
-    case 1: { // 删除操作
-      if (!control.empty()) {
-        // 随机选择一个已有的值删除
-        std::uniform_int_distribution<> idx_dis(0, control.size() - 1);
-        auto it = control.begin();
-        std::advance(it, idx_dis(gen));
-        double val = *it;
-
-        tree.remove(val);
-        control.erase(it);
+      case 0: {  // 插入操作
+        double val = val_dis(gen);
+        tree.insert(val);
+        control.insert(val);
+        break;
       }
-      break;
-    }
-    case 2: { // 获取排名
-      if (!control.empty()) {
-        // 随机选择一个已有的值查询排名
-        std::uniform_int_distribution<> idx_dis(0, control.size() - 1);
-        auto it = control.begin();
-        std::advance(it, idx_dis(gen));
-        double val = *it;
+      case 1: {  // 删除操作
+        if (!control.empty()) {
+          // 随机选择一个已有的值删除
+          std::uniform_int_distribution<> idx_dis(0, control.size() - 1);
+          auto it = control.begin();
+          std::advance(it, idx_dis(gen));
+          double val = *it;
 
-        auto [less_than, equal_to] = tree.get_rank(val);
-
-        // 计算控制组中的排名
-        size_t expected_less = 0;
-        size_t expected_equal = 0;
-        for (const auto &v : control) {
-          if (v < val - 1e-10)
-            expected_less++;
-          else if (std::abs(v - val) < 1e-10)
-            expected_equal++;
+          tree.remove(val);
+          control.erase(it);
         }
-
-        EXPECT_EQ(less_than, expected_less);
-        EXPECT_EQ(equal_to, expected_equal);
+        break;
       }
-      break;
-    }
+      case 2: {  // 获取排名
+        if (!control.empty()) {
+          // 随机选择一个已有的值查询排名
+          std::uniform_int_distribution<> idx_dis(0, control.size() - 1);
+          auto it = control.begin();
+          std::advance(it, idx_dis(gen));
+          double val = *it;
+
+          auto [less_than, equal_to] = tree.get_rank(val);
+
+          // 计算控制组中的排名
+          size_t expected_less = 0;
+          size_t expected_equal = 0;
+          for (const auto &v : control) {
+            if (v < val - 1e-10)
+              expected_less++;
+            else if (std::abs(v - val) < 1e-10)
+              expected_equal++;
+          }
+
+          EXPECT_EQ(less_than, expected_less);
+          EXPECT_EQ(equal_to, expected_equal);
+        }
+        break;
+      }
     }
 
     // 每500次操作验证树的大小
@@ -493,7 +503,8 @@ TEST(RankRedBlackTreeTest, RandomOperationMix) {
 }
 
 // 测试所有值都相同的极端情况
-TEST(RankRedBlackTreeTest, AllSameValues) {
+TEST(RankRedBlackTreeTest, AllSameValues)
+{
   RankRedBlackTree tree;
 
   // 插入1000个相同的值
@@ -512,7 +523,7 @@ TEST(RankRedBlackTreeTest, AllSameValues) {
   tree.insert(41.0);
 
   auto [less_than2, equal_to2] = tree.get_rank(42.0);
-  EXPECT_EQ(less_than2, 1); // 现在有一个值比42.0小
+  EXPECT_EQ(less_than2, 1);  // 现在有一个值比42.0小
   EXPECT_EQ(equal_to2, COUNT);
 
   // 尝试删除一些值
@@ -520,7 +531,7 @@ TEST(RankRedBlackTreeTest, AllSameValues) {
     tree.remove(42.0);
   }
 
-  EXPECT_EQ(tree.size(), COUNT / 2 + 1); // 删除一半的42.0，加上一个41.0
+  EXPECT_EQ(tree.size(), COUNT / 2 + 1);  // 删除一半的42.0，加上一个41.0
 
   auto [less_than3, equal_to3] = tree.get_rank(42.0);
   EXPECT_EQ(less_than3, 1);
@@ -528,7 +539,8 @@ TEST(RankRedBlackTreeTest, AllSameValues) {
 }
 
 // 测试复现67.664多次插入多次删除的错误
-TEST(RankRedBlackTreeTest, ReproduceMultipleRemoveIssue) {
+TEST(RankRedBlackTreeTest, ReproduceMultipleRemoveIssue)
+{
   RankRedBlackTree tree;
 
   // 记录每次操作后树的状态，便于调试
@@ -554,7 +566,7 @@ TEST(RankRedBlackTreeTest, ReproduceMultipleRemoveIssue) {
             << ", 剩余=" << remaining1 << std::endl;
   std::cout << "删除后树大小: " << tree.size() << std::endl;
   EXPECT_TRUE(removed1);
-  EXPECT_EQ(remaining1, 1); // 应该还剩1个
+  EXPECT_EQ(remaining1, 1);  // 应该还剩1个
 
   // 第二次删除67.664
   auto [removed2, remaining2] = tree.remove(67.664);
@@ -574,7 +586,8 @@ TEST(RankRedBlackTreeTest, ReproduceMultipleRemoveIssue) {
   EXPECT_EQ(remaining3, 0);
 }
 // 测试完整复现错误序列
-TEST(RankRedBlackTreeTest, ReproduceFullErrorSequence) {
+TEST(RankRedBlackTreeTest, ReproduceFullErrorSequence)
+{
   RankRedBlackTree tree;
 
   // 按照日志中的顺序重现插入和删除操作
@@ -602,7 +615,7 @@ TEST(RankRedBlackTreeTest, ReproduceFullErrorSequence) {
     }
 
     // 在问题出现的地方进行断言
-    if (i == 13 || i == 14) { // 这是删除两个67.664的位置
+    if (i == 13 || i == 14) {  // 这是删除两个67.664的位置
       std::cout << "检查树大小: " << tree.size() << std::endl;
       auto [less, equal] = tree.get_rank(67.664);
       std::cout << "67.664的排名：小于数=" << less << ", 等于数=" << equal
@@ -620,7 +633,8 @@ TEST(RankRedBlackTreeTest, ReproduceFullErrorSequence) {
 }
 
 // 测试边缘情况：插入、删除相同值后再插入
-TEST(RankRedBlackTreeTest, InsertRemoveInsertSameValue) {
+TEST(RankRedBlackTreeTest, InsertRemoveInsertSameValue)
+{
   RankRedBlackTree tree;
 
   // 第一步：插入两次相同的值

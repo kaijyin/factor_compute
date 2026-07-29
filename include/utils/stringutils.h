@@ -6,14 +6,16 @@
 namespace factor_compute {
 namespace StringUtils {
 
-template <typename T, typename = typename std::enable_if<
-                          std::is_floating_point<T>::value>::type>
-std::string ToString(T value) {
+template <
+    typename T,
+    typename = typename std::enable_if<std::is_floating_point<T>::value>::type>
+std::string ToString(T value)
+{
   std::ostringstream ss;
   ss << std::defaultfloat << value;
   return ss.str();
 }
 
-} // namespace StringUtils
+}  // namespace StringUtils
 
-} // namespace factor_compute
+}  // namespace factor_compute

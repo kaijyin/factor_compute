@@ -1,9 +1,10 @@
 #pragma once
 
-#include "xtensor/xtensor_forward.hpp"
 #include <cstddef>
 #include <xtensor/xtensor.hpp>
 #include <xtensor/xview.hpp>
+
+#include "xtensor/xtensor_forward.hpp"
 
 // 导入cereal库
 #include <cereal/archives/binary.hpp>
@@ -13,7 +14,8 @@
 // First, define serialization functions for xtensor
 namespace cereal {
 template <class Archive>
-void save(Archive &ar, const xt::xtensor<double, 2> &tensor) {
+void save(Archive &ar, const xt::xtensor<double, 2> &tensor)
+{
   std::vector<size_t> shape = {tensor.shape()[0], tensor.shape()[1]};
   std::vector<double> data(tensor.begin(), tensor.end());
   ar(shape);
@@ -21,7 +23,8 @@ void save(Archive &ar, const xt::xtensor<double, 2> &tensor) {
 }
 
 template <class Archive>
-void load(Archive &ar, xt::xtensor<double, 2> &tensor) {
+void load(Archive &ar, xt::xtensor<double, 2> &tensor)
+{
   std::vector<size_t> shape;
   std::vector<double> data;
   ar(shape);
@@ -31,7 +34,8 @@ void load(Archive &ar, xt::xtensor<double, 2> &tensor) {
 }
 
 template <class Archive>
-void save(Archive &ar, const xt::xtensor<double, 1> &tensor) {
+void save(Archive &ar, const xt::xtensor<double, 1> &tensor)
+{
   size_t length = {tensor.size()};
   std::vector<double> data(tensor.begin(), tensor.end());
   ar(length);
@@ -39,7 +43,8 @@ void save(Archive &ar, const xt::xtensor<double, 1> &tensor) {
 }
 
 template <class Archive>
-void load(Archive &ar, xt::xtensor<double, 1> &tensor) {
+void load(Archive &ar, xt::xtensor<double, 1> &tensor)
+{
   size_t length;
   std::vector<double> data;
   ar(length);
@@ -49,14 +54,17 @@ void load(Archive &ar, xt::xtensor<double, 1> &tensor) {
 }
 
 template <class Archive>
-void save(Archive &ar, const xt::xtensor<int, 1> &tensor) {
+void save(Archive &ar, const xt::xtensor<int, 1> &tensor)
+{
   size_t length = {tensor.size()};
   std::vector<int> data(tensor.begin(), tensor.end());
   ar(length);
   ar(data);
 }
 
-template <class Archive> void load(Archive &ar, xt::xtensor<int, 1> &tensor) {
+template <class Archive>
+void load(Archive &ar, xt::xtensor<int, 1> &tensor)
+{
   size_t length;
   std::vector<int> data;
   ar(length);
@@ -66,22 +74,25 @@ template <class Archive> void load(Archive &ar, xt::xtensor<int, 1> &tensor) {
 }
 
 template <class Archive>
-void save(Archive &ar, const std::pair<double, size_t> &pair) {
+void save(Archive &ar, const std::pair<double, size_t> &pair)
+{
   ar(pair.first);
   ar(pair.second);
 }
 
 template <class Archive>
-void load(Archive &ar, std::pair<double, size_t> &pair) {
+void load(Archive &ar, std::pair<double, size_t> &pair)
+{
   ar(pair.first);
   ar(pair.second);
 }
 
-} // namespace cereal
+}  // namespace cereal
 template <typename T, size_t N,
           typename std::enable_if<N == 1 || N == 2, int>::type = 0>
 inline void expand_tensor(xt::xtensor<T, N> &tensor, size_t new_size,
-                          T fill_value = 0) {
+                          T fill_value = 0)
+{
   if constexpr (N == 1) {
     if (new_size > tensor.shape()[0]) {
       xt::xtensor<T, 1> new_tensor = xt::empty<T>({new_size});
@@ -110,20 +121,23 @@ namespace factor_compute {
 
 class RingBuffer {
 public:
-  RingBuffer(size_t window_size, size_t nstock)
-      : buffer_(xt::empty<double>({window_size, nstock})),
-        window_size_(window_size), buffer_index_(-1), buffer_size_(0) {
+  RingBuffer(size_t window_size, size_t nstock) :
+      buffer_(xt::empty<double>({window_size, nstock})),
+      window_size_(window_size), buffer_index_(-1), buffer_size_(0)
+  {
     buffer_.fill(std::numeric_limits<double>::quiet_NaN());
   }
 
-  void expand_stock_number(size_t nstock) {
+  void expand_stock_number(size_t nstock)
+  {
     if (nstock > buffer_.shape()[1]) {
       expand_tensor(buffer_, nstock, std::numeric_limits<double>::quiet_NaN());
     }
   }
 
   // Push new data into buffer
-  void push(const xt::xtensor<double, 1> &data) {
+  void push(const xt::xtensor<double, 1> &data)
+  {
     buffer_index_ = (buffer_index_ + 1) % window_size_;
     xt::view(buffer_, static_cast<size_t>(buffer_index_), xt::all()) = data;
     if (buffer_size_ < window_size_) {
@@ -132,17 +146,20 @@ public:
   }
 
   // Reset buffer
-  void reset() {
+  void reset()
+  {
     buffer_index_ = -1;
     buffer_size_ = 0;
     buffer_.fill(std::numeric_limits<double>::quiet_NaN());
   }
 
-  template <class Archive> void serialize(Archive &ar) {
+  template <class Archive>
+  void serialize(Archive &ar)
+  {
     ar(window_size_);
     ar(buffer_index_);
     ar(buffer_size_);
-    ar(buffer_); // 使用自定义的 xtensor 序列化
+    ar(buffer_);  // 使用自定义的 xtensor 序列化
   }
 
   // Getters
@@ -151,7 +168,8 @@ public:
   size_t last_index() const { return buffer_index_; }
   size_t next_index() const { return (buffer_index_ + 1) % window_size_; }
 
-  size_t oldest_index() const {
+  size_t oldest_index() const
+  {
     if (this->is_full()) {
       return (buffer_index_ + 1) % window_size_;
     } else {
@@ -159,7 +177,8 @@ public:
     }
   }
 
-  size_t first_index() const {
+  size_t first_index() const
+  {
     if (this->is_full()) {
       return (buffer_index_ + 1) % window_size_;
     } else {
@@ -175,7 +194,8 @@ public:
   auto data(size_t n) const { return xt::view(buffer_, n, xt::all()); }
 
   // Access a specific element by position and feature index
-  double at(size_t position, size_t feature_index) const {
+  double at(size_t position, size_t feature_index) const
+  {
     return buffer_(position, feature_index);
   }
 
@@ -186,4 +206,4 @@ private:
   size_t buffer_size_;
 };
 
-} // namespace factor_compute
+}  // namespace factor_compute

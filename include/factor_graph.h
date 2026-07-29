@@ -1,84 +1,74 @@
-#pragma once
-
-#include "executor.h"
-#include "operators/baseoperator.h"
+#ifndef FACTOR_COMPUTE_FACTOR_GRAPH_H_
+#define FACTOR_COMPUTE_FACTOR_GRAPH_H_
 
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
-#include <span>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
+
+#include "operators/baseoperator.h"
 
 namespace factor_compute {
 
-// Non-owning field columns. Column order must match the fields passed to
-// FactorGraph::Build().
-class FactorGraphInput {
-public:
-  FactorGraphInput() = default;
-  explicit FactorGraphInput(std::vector<std::span<const double>> columns)
-      : columns_(std::move(columns)) {}
+using FactorNodeId = size_t;
+inline constexpr FactorNodeId kInvalidFactorNodeId =
+    std::numeric_limits<FactorNodeId>::max();
 
-  const std::vector<std::span<const double>> &GetColumns() const {
-    return columns_;
+using FactorArgument = std::variant<FactorNodeId, int, double, std::string>;
+
+struct FactorNode {
+  OperatorType operator_type = OperatorType::Constant;
+  std::vector<FactorArgument> arguments;
+  std::vector<FactorNodeId> dependencies;
+  int64_t estimated_cost = 1;
+  bool is_executable = true;
+};
+
+// Immutable logical description of a group of factor expressions.
+class FactorGraph final {
+public:
+  FactorGraph(std::vector<std::string> fields,
+              std::vector<FactorNode> nodes = {},
+              std::vector<FactorNodeId> factor_roots = {}) :
+      fields_(std::move(fields)), nodes_(std::move(nodes)),
+      factor_roots_(std::move(factor_roots))
+  {
   }
 
-private:
-  std::vector<std::span<const double>> columns_;
-};
+  static std::shared_ptr<FactorGraph> Build(
+      const std::vector<std::string> &fields,
+      const std::vector<std::string> &factor_expressions,
+      const std::map<std::string, std::string> &nicknames = {});
 
-// Non-owning factor columns. Column order must match factor_expressions passed
-// to FactorGraph::Build().
-class FactorGraphOutput {
-public:
-  FactorGraphOutput() = default;
-  explicit FactorGraphOutput(std::vector<std::span<double>> columns)
-      : columns_(std::move(columns)) {}
-
-  const std::vector<std::span<double>> &GetColumns() const { return columns_; }
-
-private:
-  std::vector<std::span<double>> columns_;
-};
-
-// Executes multiple factor expressions as one graph. Each output column
-// contains stock_num values.
-class FactorGraph {
-public:
-  explicit FactorGraph(const InitArgs &init_args);
-  FactorGraph(const InitArgs &init_args,
-              SubgraphPartitionOptions partition_options);
-
-  void Build(const std::vector<std::string> &fields,
-             const std::vector<std::string> &factor_expressions,
-             const std::map<std::string, std::string> &nicknames = {});
-
-  void SetInput(FactorGraphInput input);
-  void SetOutput(FactorGraphOutput output);
-  void Execute();
-
-  void OnDayBegin();
-  void OnDayEnd();
-
-  void SaveCheckpoint(const std::string &filepath);
-  void LoadCheckpoint(const std::string &filepath);
-
-  size_t GetOutputColumnSize() const;
-  size_t GetOutputSize() const;
   const std::vector<std::string> &GetFields() const { return fields_; }
-  const std::vector<std::string> &GetFactorExpressions() const {
-    return factor_expressions_;
+  const std::vector<FactorNode> &GetNodes() const { return nodes_; }
+  const std::vector<FactorNodeId> &GetFactorRoots() const
+  {
+    return factor_roots_;
   }
+  size_t GetFactorCount() const { return factor_roots_.size(); }
+  size_t GetNodeCount() const { return nodes_.size(); }
+  std::vector<std::string> GetFactorExpressions() const;
 
 private:
-  InitArgsPtr init_args_;
-  std::unique_ptr<Executor> executor_;
-  std::shared_ptr<const DagGraph> graph_;
+  std::string BuildExpression(FactorNodeId node_id) const;
+
   std::vector<std::string> fields_;
-  std::vector<std::string> factor_expressions_;
-  bool built_ = false;
+  std::vector<FactorNode> nodes_;
+  std::vector<FactorNodeId> factor_roots_;
 };
 
-} // namespace factor_compute
+// Compiles expressions and returns their immutable logical graph.
+std::shared_ptr<FactorGraph> BuildFactorGraph(
+    const std::vector<std::string> &fields,
+    const std::vector<std::string> &factor_expressions,
+    const std::map<std::string, std::string> &nicknames = {});
+
+}  // namespace factor_compute
+
+#endif  // FACTOR_COMPUTE_FACTOR_GRAPH_H_

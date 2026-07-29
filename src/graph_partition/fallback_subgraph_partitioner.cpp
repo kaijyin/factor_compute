@@ -1,13 +1,15 @@
-#include "subgraph_partitioner_internal.h"
-
 #include <utility>
+
+#include "subgraph_partitioner_internal.h"
 
 namespace factor_compute {
 namespace internal {
 
-SubgraphPartitionResult RunPartitionOptimizer(
-    const DagGraph&, const SubgraphPartitionOptions&,
-    const FactorNodeUsage&, SubgraphPartitionResult fallback) {
+SubgraphPartitionResult RunPartitionOptimizer(const FactorGraph &,
+                                              const SubgraphPartitionOptions &,
+                                              const FactorNodeUsage &,
+                                              SubgraphPartitionResult fallback)
+{
   return fallback;
 }
 
