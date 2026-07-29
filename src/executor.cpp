@@ -1,6 +1,6 @@
 #include "executor.h"
 
-#include "operators/op_factor.h"
+#include "operators/op_factory.h"
 #include "utils/buffer.h"
 #include "utils/factor_utils.h"
 #include "utils/thread_pool.h"
@@ -74,9 +74,9 @@ RuntimeGraph BuildRuntimeGraph(const DagGraph &graph,
         arguments.emplace_back(*text);
       }
     }
-    OperatorPtr op = OperatorFactor::Create(std::move(arguments),
-                                            OpInitArgs{.config = init_args},
-                                            node.operator_type);
+    OperatorPtr op = OperatorFactory::Create(std::move(arguments),
+                                             OpInitArgs{.config = init_args},
+                                             node.operator_type);
     runtime_nodes[node_id] = op;
     if (node.operator_type != OperatorType::Data) {
       runtime_graph.output_buffers[node_id].Resize(init_args->stock_num);

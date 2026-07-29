@@ -1,6 +1,6 @@
 #include "utils/factor_utils.h"
 
-#include "operators/op_factor.h"
+#include "operators/op_factory.h"
 
 #include <algorithm>
 #include <cctype>
@@ -252,13 +252,13 @@ std::string LowerCombinedExpression(const std::string &expression) {
       throw std::runtime_error("invalid combined operator expression");
     }
     const std::string operator_name = tokens[index++];
-    const OperatorType operator_type = OperatorFactor::StrToOp(operator_name);
+    const OperatorType operator_type = OperatorFactory::StrToOp(operator_name);
     if (operator_type == OperatorType::Constant) {
       return operator_name;
     }
 
     const std::vector<ArgType> argument_types =
-        OperatorFactor::GetArgTypes(operator_type);
+        OperatorFactory::GetArgTypes(operator_type);
     std::vector<std::string> arguments;
     arguments.reserve(argument_types.size());
     for (const ArgType argument_type : argument_types) {
@@ -281,7 +281,7 @@ std::string LowerCombinedExpression(const std::string &expression) {
       return LowerCombinedExpression(combined);
     }
 
-    std::string lowered = OperatorFactor::OpToStr(operator_type) + "(";
+    std::string lowered = OperatorFactory::OpToStr(operator_type) + "(";
     for (size_t argument = 0; argument < arguments.size(); ++argument) {
       if (argument != 0) {
         lowered += ",";
@@ -476,7 +476,7 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
     }
 
     const std::string operator_name = values[index++];
-    const OperatorType operator_type = OperatorFactor::StrToOp(operator_name);
+    const OperatorType operator_type = OperatorFactory::StrToOp(operator_name);
     if (operator_type == OperatorType::Constant) {
       --index;
     }
@@ -486,7 +486,7 @@ DagGraph BuildDagGraph(const std::vector<std::string> &fields,
     std::string structural_key =
         std::to_string(static_cast<int>(operator_type)) + "(";
     for (const ArgType argument_type :
-         OperatorFactor::GetArgTypes(operator_type)) {
+         OperatorFactory::GetArgTypes(operator_type)) {
       if (static_cast<size_t>(index) >= values.size()) {
         throw std::runtime_error(
             "parse expression failed, please check the operator document");

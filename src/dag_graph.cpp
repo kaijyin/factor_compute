@@ -1,6 +1,6 @@
 #include "dag_graph.h"
 
-#include "operators/op_factor.h"
+#include "operators/op_factory.h"
 
 #include <array>
 #include <charconv>
@@ -43,7 +43,7 @@ std::string DagGraph::BuildExpression(DagNodeId node_id) const {
     return FormatDouble(std::get<double>(node.arguments[0]));
   }
 
-  std::string expression = OperatorFactor::OpToStr(node.operator_type) + "(";
+  std::string expression = OperatorFactory::OpToStr(node.operator_type) + "(";
   for (size_t index = 0; index < node.arguments.size(); ++index) {
     if (index != 0) {
       expression += ",";

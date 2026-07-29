@@ -142,7 +142,7 @@ bool IsNumber(const std::string &str) {
   ENTRY(TsTopkRawSkew, TsTopkRawSkewOp, "ts_topk_rawskew")                     \
   ENTRY(TsBotkRawSkew, TsBotkRawSkewOp, "ts_botk_rawskew")
 
-class OperatorFactor {
+class OperatorFactory {
 public:
   static std::string OpToStr(OperatorType type) {
     if (const CombinedOperatorInfo *info = FindCombinedOperator(type)) {
