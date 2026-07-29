@@ -157,6 +157,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.python-packages/
 env/
 venv/
 ENV/
