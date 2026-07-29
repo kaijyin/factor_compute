@@ -50,7 +50,7 @@ struct BenchmarkCase {
 };
 
 struct Config {
-  size_t iterations = 50;
+  size_t iterations = 500;
   size_t samples = 3;
   size_t warmup_iterations = 3;
   std::vector<BenchmarkCase> cases = {

@@ -9,9 +9,6 @@ endif()
 add_executable(xtensor_bench xtensor_bench.cpp)
 target_link_libraries(xtensor_bench PRIVATE xtensor xsimd)
 
-add_executable(performance_bench performance_bench.cpp)
-target_link_libraries(performance_bench PRIVATE FactorTree)
-
 add_executable(executor_bench executor_bench.cpp)
 target_link_libraries(executor_bench PRIVATE FactorTree)
 
