@@ -10,7 +10,7 @@ add_executable(xtensor_bench xtensor_bench.cpp)
 target_link_libraries(xtensor_bench PRIVATE xtensor xsimd)
 
 add_executable(executor_bench executor_bench.cpp)
-target_link_libraries(executor_bench PRIVATE FactorTree)
+target_link_libraries(executor_bench PRIVATE factor_compute)
 
 add_executable(operator_bench operator_bench.cpp)
-target_link_libraries(operator_bench PRIVATE FactorTree)
+target_link_libraries(operator_bench PRIVATE factor_compute)

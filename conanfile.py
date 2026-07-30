@@ -75,8 +75,8 @@ class FactorComputeConan(ConanFile):
         cmake.install()
 
     def package_info(self):
-        self.cpp_info.set_property("cmake_file_name", "FactorTree")
+        self.cpp_info.set_property("cmake_file_name", "factor_compute")
         self.cpp_info.set_property(
-            "cmake_target_name", "FactorTree::FactorTree"
+            "cmake_target_name", "factor_compute::factor_compute"
         )
-        self.cpp_info.libs = ["FactorTree"]
+        self.cpp_info.libs = ["factor_compute"]

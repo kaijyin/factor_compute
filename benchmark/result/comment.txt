@@ -1,4 +1,4 @@
-FactorTree benchmark 结果与结论
+factor_compute benchmark 结果与结论
 
 测试使用固定输入反复调用 Execute。以下主要采用 fixed_matrix 数据；fixed_columns
 结果通常接近。当前 samples=1，适合判断数量级和趋势，不适合解释几个百分点的
@@ -72,7 +72,7 @@ multiply 为 2.45 us，ts_mean 为 25.78 us，ts_std 为 62.65 us，cs_mean 为
 cs_rank 为 306.49/306.02 us，15_mixed 为 440.89/437.92 us，其中前者为
 fixed_matrix，后者为 fixed_columns。
 
-说明 FactorTree 更依赖每个字段列内部连续，不强依赖所有字段来自同一块矩阵。
+说明 factor_compute 更依赖每个字段列内部连续，不强依赖所有字段来自同一块矩阵。
 少数数学 case 存在约 5%-15% 波动，但 samples=1 时不能据此判断哪种布局更快。
 
 六、重新分配内存对轻量因子影响最大
@@ -92,5 +92,5 @@ fixed_matrix，后者为 fixed_columns。
 
 七、单品种与股票截面场景应分开理解
 
-stock_num=1 适合评估单品种数学和时序算子。此时 FactorTree 的框架开销占比
+stock_num=1 适合评估单品种数学和时序算子。此时 factor_compute 的框架开销占比
 较高，扁平化 ExecutePlan 对降低单次调用延迟可能更有价值。

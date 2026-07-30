@@ -12,7 +12,7 @@ BUILD_TYPE="Release"
 CLEAN_BUILD=false
 
 function display_help {
-    echo "FactorTree 编译脚本"
+    echo "factor_compute 编译脚本"
     echo "用法: $0 [选项]"
     echo
     echo "选项:"

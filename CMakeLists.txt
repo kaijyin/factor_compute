@@ -95,29 +95,29 @@ else()
         src/graph_partition/fallback_subgraph_partitioner.cpp)
 endif()
 
-add_library(FactorTree STATIC ${SOURCES})
-target_compile_features(FactorTree PUBLIC cxx_std_20)
-target_include_directories(FactorTree PUBLIC
+add_library(factor_compute STATIC ${SOURCES})
+target_compile_features(factor_compute PUBLIC cxx_std_20)
+target_include_directories(factor_compute PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include/factor_tree>)
-target_compile_definitions(FactorTree PUBLIC
+    $<INSTALL_INTERFACE:include/factor_compute>)
+target_compile_definitions(factor_compute PUBLIC
     FACTOR_OPERATOR_ALWAYS_INLINE=$<BOOL:${FACTOR_OPERATOR_ALWAYS_INLINE}>)
-target_link_libraries(FactorTree PUBLIC cereal::cereal xtensor)
+target_link_libraries(factor_compute PUBLIC cereal::cereal xtensor)
 if(FACTOR_COMPUTE_WITH_ORTOOLS)
-    target_link_libraries(FactorTree PRIVATE ortools::ortools)
+    target_link_libraries(factor_compute PRIVATE ortools::ortools)
 endif()
 
 # 设置位置无关代码，这样静态库可以被链接到共享库中
-set_target_properties(FactorTree PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(factor_compute PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
 # 创建一个包含所有依赖的合并静态库
-add_custom_target(FactorTree_merged ALL
-    COMMAND ${CMAKE_AR} -x $<TARGET_FILE:FactorTree>
-    COMMAND ${CMAKE_AR} -qcs libFactorTree_merged.a *.o
+add_custom_target(factor_compute_merged ALL
+    COMMAND ${CMAKE_AR} -x $<TARGET_FILE:factor_compute>
+    COMMAND ${CMAKE_AR} -qcs libfactor_compute_merged.a *.o
     COMMAND ${CMAKE_COMMAND} -E remove *.o
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-    DEPENDS FactorTree
+    DEPENDS factor_compute
     COMMENT "Creating merged static library"
 )
 
@@ -167,11 +167,13 @@ if(BUILD_PYTHON_BINDINGS)
     message(STATUS "Python modules will be installed to: ${PYTHON_SITE_PACKAGES}")
 
     # 尝试静态链接更多库（但不包括 glibc）
-    pybind11_add_module(factor_compute factor_compute/pybind_wrapper.cpp)
-    target_link_libraries(factor_compute PRIVATE FactorTree)
+    pybind11_add_module(factor_compute_python factor_compute/pybind_wrapper.cpp)
+    set_target_properties(
+        factor_compute_python PROPERTIES OUTPUT_NAME factor_compute)
+    target_link_libraries(factor_compute_python PRIVATE factor_compute)
 
     # 安装Python模块到指定目录
-    install(TARGETS factor_compute
+    install(TARGETS factor_compute_python
         LIBRARY DESTINATION "${PYTHON_SITE_PACKAGES}"
         COMPONENT python)
 
@@ -183,29 +185,29 @@ else()
     message(STATUS "Python bindings disabled")
 endif()
 
-# 安装库文件 - 只安装 FactorTree 共享库
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libFactorTree_merged.a
+# 安装库文件
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libfactor_compute_merged.a
     DESTINATION lib
-    RENAME libFactorTree.a
+    RENAME libfactor_compute.a
     COMPONENT lib)
 
 # 安装头文件 - 只安装特定的公开API头文件
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/include/executor.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_graph.h"
-    DESTINATION include/factor_tree
+    DESTINATION include/factor_compute
     COMPONENT dev)
 
 # 安装图划分公开头文件
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/include/graph_partition/subgraph_partitioner.h"
-    DESTINATION include/factor_tree/graph_partition
+    DESTINATION include/factor_compute/graph_partition
     COMPONENT dev)
 
 # 安装基础操作符头文件
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/include/operators/baseoperator.h"
-    DESTINATION include/factor_tree/operators
+    DESTINATION include/factor_compute/operators
     COMPONENT dev)
 
 # 条件编译测试程序

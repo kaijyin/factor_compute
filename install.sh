@@ -22,7 +22,7 @@ else
 fi
 
 function display_help {
-    echo "FactorTree 安装脚本 (使用 Release 版本)"
+    echo "factor_compute 安装脚本 (使用 Release 版本)"
     echo "用法: $0 [选项]"
     echo
     echo "选项:"
@@ -89,7 +89,7 @@ echo -e "${YELLOW}安装配置:${NC}"
 echo -e "  版本类型: ${GREEN}${BUILD_TYPE}${NC}"
 echo -e "  安装类型: ${GREEN}${INSTALL_TYPE}${NC}"
 echo -e "  C++库安装位置:"
-echo -e "    • 库文件: ${GREEN}${INSTALL_PREFIX}/lib/libFactorTree.a${NC}"
+echo -e "    • 库文件: ${GREEN}${INSTALL_PREFIX}/lib/libfactor_compute.a${NC}"
 echo -e "    • 头文件: ${GREEN}${INSTALL_PREFIX}/include/factor_tree/${NC}"
 echo -e "  Python模块安装位置:"
 echo -e "    • 模块文件: ${GREEN}${PYTHON_SITE_PACKAGES}/factor_compute.*.so${NC}"
