@@ -1,11 +1,14 @@
+import os
+
 from conan import ConanFile
 from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
 from conan.tools.build import check_min_cppstd
+from conan.tools.files import copy
 
 
 class FactorComputeConan(ConanFile):
     required_conan_version = ">=2.0"
-    name = "factor-tree"
+    name = "factor_compute"
     description = "Expression-based financial factor calculation library."
     license = "Proprietary"
     topics = ("quant", "factor", "time-series")
@@ -71,12 +74,53 @@ class FactorComputeConan(ConanFile):
         cmake.build()
 
     def package(self):
-        cmake = CMake(self)
-        cmake.install()
+        copy(
+            self,
+            "*.h",
+            src=os.path.join(self.source_folder, "include"),
+            dst=os.path.join(self.package_folder, "include", "factor_compute"),
+        )
+        copy(
+            self,
+            "libfactor_compute.a",
+            src=self.build_folder,
+            dst=os.path.join(self.package_folder, "lib"),
+            keep_path=False,
+        )
+        if self.options.with_python:
+            python_package = os.path.join(
+                self.package_folder, "lib", "python"
+            )
+            copy(
+                self,
+                "factor_compute*.so",
+                src=self.build_folder,
+                dst=python_package,
+                keep_path=False,
+            )
+            copy(
+                self,
+                "factor_compute*.pyd",
+                src=self.build_folder,
+                dst=python_package,
+                keep_path=False,
+            )
+            copy(
+                self,
+                "factor_compute.pyi",
+                src=os.path.join(self.source_folder, "factor_compute"),
+                dst=python_package,
+                keep_path=False,
+            )
 
     def package_info(self):
         self.cpp_info.set_property("cmake_file_name", "factor_compute")
         self.cpp_info.set_property(
             "cmake_target_name", "factor_compute::factor_compute"
         )
+        self.cpp_info.includedirs = ["include/factor_compute"]
         self.cpp_info.libs = ["factor_compute"]
+        if self.options.with_python:
+            self.runenv_info.prepend_path(
+                "PYTHONPATH", os.path.join(self.package_folder, "lib", "python")
+            )

@@ -128,87 +128,13 @@ option(BUILD_BENCHMARKS "Build benchmark programs" ON)
 
 if(BUILD_PYTHON_BINDINGS)
     find_package(pybind11 CONFIG REQUIRED)
-    # 尝试查找Python解释器，如果没找到则使用默认路径
-    find_package(Python COMPONENTS Interpreter QUIET)
-
-    if(NOT Python_FOUND)
-        message(STATUS "Python package not found, using default paths")
-        # 设置默认Python路径
-        set(Python_EXECUTABLE "/usr/bin/python")
-    endif()
-
-    execute_process(
-        COMMAND "${Python_EXECUTABLE}" -c "import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")"
-        OUTPUT_VARIABLE PYTHON_VERSION
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-     )
-
-    # 手动设置Python包安装路径
-    if(CMAKE_INSTALL_PREFIX STREQUAL "/usr/local" OR CMAKE_INSTALL_PREFIX STREQUAL "/usr")
-        # 系统级安装 - 尝试获取系统Python路径，如果失败则使用默认路径
-        execute_process(
-            COMMAND "${Python_EXECUTABLE}" -c "import site; print(site.getsitepackages()[0])"
-            OUTPUT_VARIABLE PYTHON_SITE_PACKAGES
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            ERROR_QUIET
-            RESULT_VARIABLE PYTHON_SITE_RESULT
-        )
-        # 如果获取site-packages失败，使用默认路径
-        if(NOT PYTHON_SITE_RESULT EQUAL 0 OR NOT PYTHON_SITE_PACKAGES)
-            set(PYTHON_SITE_PACKAGES "/usr/local/lib/python${PYTHON_VERSION}/site-packages")
-            message(STATUS "Could not get Python site-packages, using default: ${PYTHON_SITE_PACKAGES}")
-        endif()
-    else()
-        # 用户级或自定义安装 - 构建预计路径
-        set(PYTHON_SITE_PACKAGES "${CMAKE_INSTALL_PREFIX}/lib/python${PYTHON_VERSION}/site-packages")
-    endif()
-
-    message(STATUS "Python version: ${PYTHON_VERSION}")
-    message(STATUS "Python modules will be installed to: ${PYTHON_SITE_PACKAGES}")
-
-    # 尝试静态链接更多库（但不包括 glibc）
     pybind11_add_module(factor_compute_python factor_compute/pybind_wrapper.cpp)
     set_target_properties(
         factor_compute_python PROPERTIES OUTPUT_NAME factor_compute)
     target_link_libraries(factor_compute_python PRIVATE factor_compute)
-
-    # 安装Python模块到指定目录
-    install(TARGETS factor_compute_python
-        LIBRARY DESTINATION "${PYTHON_SITE_PACKAGES}"
-        COMPONENT python)
-
-    # 安装类型存根文件
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/factor_compute/factor_compute.pyi"
-        DESTINATION "${PYTHON_SITE_PACKAGES}"
-        COMPONENT python)
 else()
     message(STATUS "Python bindings disabled")
 endif()
-
-# 安装库文件
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/libfactor_compute_merged.a
-    DESTINATION lib
-    RENAME libfactor_compute.a
-    COMPONENT lib)
-
-# 安装头文件 - 只安装特定的公开API头文件
-install(FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/executor.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/factor_graph.h"
-    DESTINATION include/factor_compute
-    COMPONENT dev)
-
-# 安装图划分公开头文件
-install(FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/graph_partition/subgraph_partitioner.h"
-    DESTINATION include/factor_compute/graph_partition
-    COMPONENT dev)
-
-# 安装基础操作符头文件
-install(FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/operators/baseoperator.h"
-    DESTINATION include/factor_compute/operators
-    COMPONENT dev)
 
 # 条件编译测试程序
 if(BUILD_TESTS)
