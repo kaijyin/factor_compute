@@ -283,33 +283,6 @@ void LoadRuntimeGraph(RuntimeGraph &graph, cereal::BinaryInputArchive &archive)
   }
 }
 
-void ExpandRuntimeGraph(RuntimeGraph &graph, size_t stock_num)
-{
-  for (FactorNodeId node_id = 0; node_id < graph.runtime_nodes.size();
-       ++node_id) {
-    const OperatorPtr &node = graph.runtime_nodes[node_id];
-    if (node == nullptr) {
-      continue;
-    }
-    node->ExpandStockNumber(stock_num);
-    if (graph.node_types[node_id] == OperatorType::Data) {
-      graph.results[node_id] = {};
-      continue;
-    }
-
-    graph.output_buffers[node_id].Resize(stock_num);
-    Column output = graph.bound_outputs[node_id];
-    if (output.size() != stock_num) {
-      graph.bound_outputs[node_id] = {};
-      output = graph.output_buffers[node_id].Get();
-    }
-    graph.results[node_id] = output;
-  }
-  for (const FactorNodeId node_id : graph.execution_node_ids) {
-    BindRuntimeNode(graph, node_id);
-  }
-}
-
 }  // namespace executors_internal
 
 Executor::Executor(FactorGraphPtr graph, InitArgsPtr init_args) :
@@ -391,14 +364,11 @@ void Executor::LoadCheckpoint(const std::string &filepath)
   if (checkpoint_factor_count != graph_->GetFactorCount()) {
     throw std::runtime_error("checkpoint factor count does not match graph");
   }
-  if (checkpoint_stock_num > init_args_->stock_num) {
+  if (checkpoint_stock_num != init_args_->stock_num) {
     throw std::runtime_error(
-        "checkpoint stock count exceeds configured stock count");
+        "checkpoint stock count does not match configured stock count");
   }
   LoadCheckpointFromArchive(archive);
-  if (checkpoint_stock_num < init_args_->stock_num) {
-    ExpandStockNumber(init_args_->stock_num);
-  }
 }
 
 size_t Executor::GetOutputColumnSize() const { return init_args_->stock_num; }

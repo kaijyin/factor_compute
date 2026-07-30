@@ -88,34 +88,6 @@ void load(Archive &ar, std::pair<double, size_t> &pair)
 }
 
 }  // namespace cereal
-template <typename T, size_t N,
-          typename std::enable_if<N == 1 || N == 2, int>::type = 0>
-inline void expand_tensor(xt::xtensor<T, N> &tensor, size_t new_size,
-                          T fill_value = 0)
-{
-  if constexpr (N == 1) {
-    if (new_size > tensor.shape()[0]) {
-      xt::xtensor<T, 1> new_tensor = xt::empty<T>({new_size});
-      new_tensor.fill(fill_value);
-      std::copy(tensor.begin(), tensor.end(), new_tensor.begin());
-      tensor = std::move(new_tensor);
-    }
-  } else if constexpr (N == 2) {
-    if (new_size > tensor.shape()[1]) {
-      // Create a new tensor with the new size
-      xt::xtensor<T, N> new_tensor =
-          xt::empty<T>({tensor.shape()[0], new_size});
-      new_tensor.fill(fill_value);
-      // Copy existing data to the new tensor
-      for (size_t i = 0; i < tensor.shape()[0]; ++i) {
-        xt::view(new_tensor, i, xt::range(0, tensor.shape()[1])) =
-            xt::view(tensor, i, xt::range(0, tensor.shape()[1]));
-      }
-      // Update the original tensor to the new one
-      tensor = std::move(new_tensor);
-    }
-  }
-}
 
 namespace factor_compute {
 
@@ -126,13 +98,6 @@ public:
       window_size_(window_size), buffer_index_(-1), buffer_size_(0)
   {
     buffer_.fill(std::numeric_limits<double>::quiet_NaN());
-  }
-
-  void expand_stock_number(size_t nstock)
-  {
-    if (nstock > buffer_.shape()[1]) {
-      expand_tensor(buffer_, nstock, std::numeric_limits<double>::quiet_NaN());
-    }
   }
 
   // Push new data into buffer

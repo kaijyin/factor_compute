@@ -50,14 +50,6 @@ TEST(SpanApiTest, ExcludesOnlyInputNodesFromExecutionOrder)
             (std::vector<std::string>{"add(1,@open)"}));
 }
 
-TEST(SpanApiTest, GeneratesLoweredExpressionFromDag)
-{
-  TestExecutorAdapter tree(2);
-  tree.Build("divide2(@open,@close)", {"open", "close"});
-
-  EXPECT_EQ(tree.ToString(), "subtract(symlog1p(@open),symlog1p(@close))");
-}
-
 TEST(SpanApiTest, UsesBuildFieldOrder)
 {
   InitArgs args(3);

@@ -48,7 +48,6 @@ void SaveRuntimeGraph(const RuntimeGraph &graph,
                       cereal::BinaryOutputArchive &archive);
 void LoadRuntimeGraph(RuntimeGraph &graph,
                       cereal::BinaryInputArchive &archive);
-void ExpandRuntimeGraph(RuntimeGraph &graph, size_t stock_num);
 
 }  // namespace factor_compute::executors_internal
 

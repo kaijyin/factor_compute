@@ -232,9 +232,6 @@ public:
   inline virtual void OnDayBegin() {};
   inline virtual void OnDayEnd() {};
 
-  //   股票池数量变化时，扩展缓存空间
-  inline virtual void ExpandStockNumber(size_t nstock) {}
-
 private:
   OpInitArgs op_config_;
 };
@@ -242,7 +239,6 @@ private:
 struct BaseState {
   virtual void OnDayBegin() {};
   virtual void OnDayEnd() {};
-  virtual void ExpandStockNumber(size_t nstock) = 0;
 };
 
 template <typename State>

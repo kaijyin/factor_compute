@@ -40,10 +40,6 @@ struct TsUnaryState : public BaseState {
     ar(buffer);
   }
 
-  void ExpandStockNumber(size_t nstock) override
-  {
-    buffer.expand_stock_number(nstock);
-  }
 };
 
 template <typename RealOp, typename State>
@@ -93,11 +89,6 @@ struct TsBinaryState : public BaseState {
     ar(left_buffer, right_buffer);
   }
 
-  void ExpandStockNumber(size_t nstock) override
-  {
-    left_buffer.expand_stock_number(nstock);
-    right_buffer.expand_stock_number(nstock);
-  }
 };
 
 template <typename RealOp, typename State>
@@ -224,11 +215,6 @@ struct TsSumOpState : public TsUnaryState {
     ar(sum);
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-  }
 };
 
 class TsSumOp : public TsUnaryOp<TsSumOp, TsSumOpState> {
@@ -280,12 +266,6 @@ struct TsMeanState : public TsUnaryState {
     ar(sum, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
-  }
 };
 class TsMeanOp : public TsUnaryOp<TsMeanOp, TsMeanState> {
 public:
@@ -343,12 +323,6 @@ struct TsDemeanOpState : public TsUnaryState {
     ar(sum, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
-  }
 };
 
 class TsDemeanOp : public TsUnaryOp<TsDemeanOp, TsDemeanOpState> {
@@ -411,13 +385,6 @@ struct TsStdOpState : public TsUnaryState {
     ar(sum, sum_of_squares, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(sum_of_squares, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
-  }
 };
 
 class TsStdOp : public TsUnaryOp<TsStdOp, TsStdOpState> {
@@ -491,14 +458,6 @@ struct TsSkewOpState : public TsUnaryState {
     ar(sum_x, sum_x2, sum_x3, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_x3, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
-  }
 };
 
 class TsSkewOp : public TsUnaryOp<TsSkewOp, TsSkewOpState> {
@@ -592,15 +551,6 @@ struct TsKurtOpState : public TsUnaryState {
     ar(sum_x, sum_x2, sum_x3, sum_x4, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_x3, nstock, 0.0);
-    expand_tensor(sum_x4, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
-  }
 };
 
 class TsKurtOp : public TsUnaryOp<TsKurtOp, TsKurtOpState> {
@@ -700,12 +650,6 @@ struct TsEmaOpState : public BaseState {
   {
     ar(current_ema, has_value, nan_counts);
   }
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    expand_tensor(current_ema, nstock, 0.0);
-    has_value.resize(nstock, false);
-    nan_counts.resize(nstock, 0);
-  }
 };
 
 class TsEmaOp : public TsUnaryOp<TsEmaOp, TsEmaOpState> {
@@ -795,13 +739,6 @@ struct TsRankOpState : public TsUnaryState {
     }
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    if (nstock > rank_trees.size()) {
-      rank_trees.resize(nstock);
-    }
-  }
 };
 
 class TsRankOp : public TsUnaryOp<TsRankOp, TsRankOpState> {
@@ -871,12 +808,6 @@ struct TsMaxOpState : public BaseState {
   {
     ar(deques, current_index);  // 序列化基类的成员变量
   }
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    if (nstock > deques.size()) {
-      deques.resize(nstock);
-    }
-  }
 };
 
 class TsMaxOp : public TsUnaryOp<TsMaxOp, TsMaxOpState> {
@@ -930,12 +861,6 @@ struct TsMinOpState : public BaseState {
     ar(deques, current_index);  // 序列化基类的成员变量
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    if (nstock > deques.size()) {
-      deques.resize(nstock);
-    }
-  }
 };
 class TsMinOp : public TsUnaryOp<TsMinOp, TsMinOpState> {
 public:
@@ -990,13 +915,6 @@ struct TsZscoreOpState : public TsUnaryState {
   {
     TsUnaryState::serialize(ar);
     ar(sum, sum_of_squares, count);
-  }
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(sum_of_squares, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
   }
 };
 class TsZscoreOp : public TsUnaryOp<TsZscoreOp, TsZscoreOpState> {
@@ -1075,16 +993,6 @@ struct TsCorrOpState : public TsBinaryState {
     ar(sum_x, sum_y, sum_xy, sum_x2, sum_y2, count);
   }
 
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_y2, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
-  }
 };
 
 class TsCorrOp : public TsBinaryOp<TsCorrOp, TsCorrOpState> {

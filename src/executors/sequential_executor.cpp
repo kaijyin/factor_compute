@@ -9,7 +9,6 @@ namespace {
 using executors_internal::BindRuntimeOutputs;
 using executors_internal::BuildRuntimeGraph;
 using executors_internal::ExecuteRuntimeNode;
-using executors_internal::ExpandRuntimeGraph;
 using executors_internal::LoadRuntimeGraph;
 using executors_internal::OnRuntimeDayBegin;
 using executors_internal::OnRuntimeDayEnd;
@@ -76,12 +75,6 @@ void SequentialExecutor::LoadCheckpointFromArchive(
     cereal::BinaryInputArchive &archive)
 {
   LoadRuntimeGraph(runtime_graph_, archive);
-}
-
-void SequentialExecutor::ExpandStockNumber(size_t stock_num)
-{
-  executor_init_args_->stock_num = stock_num;
-  ExpandRuntimeGraph(runtime_graph_, stock_num);
 }
 
 }  // namespace factor_compute

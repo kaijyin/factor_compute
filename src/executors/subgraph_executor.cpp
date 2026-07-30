@@ -12,7 +12,6 @@ namespace {
 using executors_internal::BindRuntimeOutputs;
 using executors_internal::BuildRuntimeGraph;
 using executors_internal::ExecuteRuntimeNode;
-using executors_internal::ExpandRuntimeGraph;
 using executors_internal::LoadRuntimeGraph;
 using executors_internal::OnRuntimeDayBegin;
 using executors_internal::OnRuntimeDayEnd;
@@ -216,14 +215,6 @@ void SubgraphExecutor::LoadCheckpointFromArchive(
 {
   for (RuntimeGraph &graph : runtime_graphs_) {
     LoadRuntimeGraph(graph, archive);
-  }
-}
-
-void SubgraphExecutor::ExpandStockNumber(size_t stock_num)
-{
-  executor_init_args_->stock_num = stock_num;
-  for (RuntimeGraph &graph : runtime_graphs_) {
-    ExpandRuntimeGraph(graph, stock_num);
   }
 }
 

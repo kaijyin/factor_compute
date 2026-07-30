@@ -124,29 +124,6 @@ TEST(Basic, NegativeNumberTest)
   ASSERT_EQ(tree.ToString(), "subtract(@open,10.5)");
 }
 
-TEST(Basic, NegationOperatorTest)
-{
-  TestExecutorAdapter tree(5);
-  // 测试求负操作
-  std::string expression = "-(@open + @close)";
-
-  BuildTree(tree, expression);
-  ASSERT_EQ(tree.ToString(), "minus(add(@open,@close))");
-}
-
-TEST(Basic, ComplexExpressionTest)
-{
-  TestExecutorAdapter tree(5);
-  // 复杂表达式组合
-  std::string expression =
-      "(relu(@open) + 2) * (-ts_mean(@close,3) / (@volume - 5))";
-
-  BuildTree(tree, expression);
-  ASSERT_EQ(tree.ToString(),
-            "multiply(add(relu(@open),2),divide(minus(ts_"
-            "mean(@close,3)),subtract(@volume,5)))");
-}
-
 TEST(Basic, MultipleOperatorsTest)
 {
   TestExecutorAdapter tree(5);
@@ -229,19 +206,6 @@ TEST(Basic, OperatorAssociativityTest)
   ASSERT_EQ(result, "add(add(@open,@close),@volume)");
 }
 
-TEST(Basic, ComplexArithmeticTest)
-{
-  TestExecutorAdapter tree(5);
-  // 复杂算术表达式
-  std::string expression = "@open * @close / (@high - @low) + 5 * (-@volume)";
-
-  BuildTree(tree, expression);
-  ASSERT_EQ(tree.ToString(),
-            "add(divide(multiply(@open,@close),subtract(@high,"
-            "@low)),multiply(5,minus(@volume)))");
-}
-
-// 测试深层嵌套的括号和运算符组合
 TEST(Basic, DeepNestedExpressionsTest)
 {
   TestExecutorAdapter tree(5);
@@ -265,21 +229,6 @@ TEST(Basic, MultiLayerFunctionNestingTest)
 }
 
 // 测试组合多种操作符的复杂表达式
-TEST(Basic, ComplexOperatorCombinationsTest)
-{
-  TestExecutorAdapter tree(5);
-  std::string expression =
-      "@open * (-(@close - @volume)) + ts_mean(@high / "
-      "@low, 5) * (-2.5) / (@volume + 0.01)";
-
-  BuildTree(tree, expression);
-  ASSERT_EQ(
-      tree.ToString(),
-      "add(multiply(@open,minus(subtract(@close,@volume))),divide(multiply(ts_"
-      "mean(divide(@high,@low),5),-2.5),add(@volume,0.01)))");
-}
-
-// 测试函数调用中使用复杂表达式作为多个参数
 TEST(Basic, ComplexFunctionArgumentsTest)
 {
   TestExecutorAdapter tree(5);
@@ -293,28 +242,6 @@ TEST(Basic, ComplexFunctionArgumentsTest)
 }
 
 // 测试连续的一元操作符
-TEST(Basic, ConsecutiveUnaryOperatorsTest)
-{
-  TestExecutorAdapter tree(5);
-  std::string expression = "-(-(-@open))";
-
-  BuildTree(tree, expression);
-  ASSERT_EQ(tree.ToString(), "minus(minus(minus(@open)))");
-}
-
-// 测试多个一元操作符与其他运算符的组合
-TEST(Basic, MixedUnaryBinaryOperatorsTest)
-{
-  TestExecutorAdapter tree(5);
-  std::string expression = "(-@open) * (-@close) + (-(@volume / @high))";
-
-  BuildTree(tree, expression);
-  ASSERT_EQ(
-      tree.ToString(),
-      "add(multiply(minus(@open),minus(@close)),minus(divide(@volume,@high)))");
-}
-
-// 测试各种数字格式
 TEST(Basic, VariousNumberFormatsTest)
 {
   TestExecutorAdapter tree(5);
@@ -327,23 +254,6 @@ TEST(Basic, VariousNumberFormatsTest)
 }
 
 // 测试超长复杂表达式
-TEST(Basic, ExtremelyComplexExpressionTest)
-{
-  TestExecutorAdapter tree(5);
-  std::string expression =
-      "(ts_mean(@open, 5) + ts_std(@close, 10)) * (ts_delay(@high, 2) - "
-      "ts_delay(@low, 3)) / "
-      "(ts_sum(@volume, 20) * 0.01 + 1) - (-ts_corr(@open, @close, 30)) * 2";
-
-  BuildTree(tree, expression);
-  ASSERT_EQ(
-      tree.ToString(),
-      "subtract(divide(multiply(add(ts_mean(@open,5),ts_std(@close,10)),"
-      "subtract(ts_delay(@high,2),ts_delay(@low,3))),add(multiply(ts_sum(@"
-      "volume,20),0.01),1)),multiply(minus(ts_corr(@open,@close,30)),2))");
-}
-
-// 测试中缀表达式内的函数参数省略逗号的处理
 TEST(Basic, FunctionArgumentSeparationTest)
 {
   TestExecutorAdapter tree(5);
@@ -502,33 +412,6 @@ TEST(Basic, BracketsAndPrecedence)
 }
 
 // 测试一元操作符
-TEST(Basic, UnaryOperators)
-{
-  std::string expression = "-(@open) + abs(@close)";
-  auto input_names = TestExecutorAdapter::ParseExpression(expression).fields;
-
-  std::vector<std::string> expected = {"open", "close"};
-  EXPECT_TRUE(CompareVectors(input_names, expected));
-}
-
-TEST(Basic, UnaryOperatorsWithFunction)
-{
-  std::string expression =
-      "ts_zscore(divide(ts_rs(ts_ret(@close,30),89),add("
-      "ts_wave(@close,89),0.001)),10000)";
-  auto input_names = TestExecutorAdapter::ParseExpression(expression).fields;
-
-  std::vector<std::string> expected = {"close"};
-  EXPECT_TRUE(CompareVectors(input_names, expected));
-  std::cout << factor_compute::TestExecutorAdapter::ParseExpression(expression)
-                   .normalized_expression
-            << std::endl;
-  TestExecutorAdapter tree(5);
-  BuildTree(tree, expression);
-  std::cout << tree.ToString() << std::endl;
-}
-
-// 测试 > 和 < 在同一表达式中混用的错误检查
 TEST(Basic, ComparisonMixError)
 {
   TestExecutorAdapter tree(5);

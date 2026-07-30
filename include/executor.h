@@ -47,7 +47,6 @@ public:
   virtual void Execute() = 0;
   virtual void OnDayBegin() = 0;
   virtual void OnDayEnd() = 0;
-  virtual void ExpandStockNumber(size_t stock_num) = 0;
 
   void SaveCheckpoint(const std::string &filepath) const;
   void LoadCheckpoint(const std::string &filepath);

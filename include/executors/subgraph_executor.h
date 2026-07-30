@@ -29,7 +29,6 @@ public:
   void Execute() override;
   void OnDayBegin() override;
   void OnDayEnd() override;
-  void ExpandStockNumber(size_t stock_num) override;
   size_t GetThreadNum() const;
   SubgraphPartitionResult GetPartitionResult() const;
 

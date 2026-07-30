@@ -12,7 +12,6 @@ namespace {
 using executors_internal::BindRuntimeOutputs;
 using executors_internal::BuildRuntimeGraph;
 using executors_internal::ExecuteRuntimeNode;
-using executors_internal::ExpandRuntimeGraph;
 using executors_internal::LoadRuntimeGraph;
 using executors_internal::OnRuntimeDayBegin;
 using executors_internal::OnRuntimeDayEnd;
@@ -139,12 +138,6 @@ void ParallelExecutor::LoadCheckpointFromArchive(
     cereal::BinaryInputArchive &archive)
 {
   LoadRuntimeGraph(runtime_graph_, archive);
-}
-
-void ParallelExecutor::ExpandStockNumber(size_t stock_num)
-{
-  executor_init_args_->stock_num = stock_num;
-  ExpandRuntimeGraph(runtime_graph_, stock_num);
 }
 
 size_t ParallelExecutor::GetThreadNum() const
