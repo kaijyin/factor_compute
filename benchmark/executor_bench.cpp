@@ -72,8 +72,8 @@ struct Config {
           .name = "subgraph_advantage",
           .graph_shape = GraphShape::kIndependentFactors,
           .thread_count = 2,
-          .stock_count = 500,
-          .factor_count = 1000,
+          .stock_count = 5000,
+          .factor_count = 100,
       },
       {
           .name = "branched_single_stock",
@@ -87,7 +87,7 @@ struct Config {
           .graph_shape = GraphShape::kIndependentFactors,
           .thread_count = 2,
           .stock_count = 1,
-          .factor_count = 10000,
+          .factor_count = 1000,
       },
   };
 };
