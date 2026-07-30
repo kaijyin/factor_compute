@@ -42,7 +42,11 @@ find_package(xtensor CONFIG REQUIRED)
 find_package(xsimd CONFIG REQUIRED)
 if(FACTOR_COMPUTE_WITH_ORTOOLS)
     find_package(ortools CONFIG QUIET)
-    if(NOT TARGET ortools::ortools)
+    if(TARGET ortools::ortools)
+        message(STATUS "Using local OR-Tools package for CP-SAT")
+    else()
+        message(STATUS
+            "Local OR-Tools package not found; downloading OR-Tools v9.14")
         include(FetchContent)
 
         # Only CP-SAT is needed. Disable unrelated OR-Tools components to
