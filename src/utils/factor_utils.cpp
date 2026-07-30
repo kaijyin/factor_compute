@@ -1,6 +1,5 @@
 #include "utils/factor_utils.h"
 
-#include <algorithm>
 #include <cctype>
 #include <functional>
 #include <limits>
@@ -212,101 +211,6 @@ std::vector<std::string> SplitExpression(const std::string &expression)
     }
   }
   return tokens;
-}
-
-void ReplaceAll(std::string &text, const std::string &pattern,
-                const std::string &replacement)
-{
-  size_t position = 0;
-  while ((position = text.find(pattern, position)) != std::string::npos) {
-    text.replace(position, pattern.size(), replacement);
-    position += replacement.size();
-  }
-}
-
-std::string GetCombinedExpression(OperatorType type,
-                                  const std::vector<std::string> &arguments)
-{
-  const CombinedOperatorInfo *info = FindCombinedOperator(type);
-  if (info == nullptr) {
-    return {};
-  }
-  std::string expression(info->expression);
-
-  const std::vector<ArgType> argument_types =
-      GetCombinedOperatorArgTypes(info->shape);
-  const size_t operator_count = std::count(
-      argument_types.begin(), argument_types.end(), ArgType::Operator);
-  size_t operator_index = 0;
-  for (size_t index = 0; index < argument_types.size(); ++index) {
-    if (argument_types[index] == ArgType::Operator) {
-      const std::string placeholder = operator_count == 1
-          ? "@child_data"
-          : "@child_data" + std::to_string(++operator_index);
-      ReplaceAll(expression, placeholder, "(" + arguments[index] + ")");
-    } else if (argument_types[index] == ArgType::Integer) {
-      ReplaceAll(expression, "{param}", arguments[index]);
-    }
-  }
-  return expression;
-}
-
-std::string LowerCombinedExpression(const std::string &expression)
-{
-  const std::vector<std::string> tokens = SplitExpression(expression);
-  std::function<std::string(int &)> lower = [&](int &index) -> std::string
-  {
-    if (index < 0 || static_cast<size_t>(index) >= tokens.size()) {
-      throw std::runtime_error("invalid combined operator expression");
-    }
-    const std::string operator_name = tokens[index++];
-    const OperatorType operator_type = OperatorFactory::StrToOp(operator_name);
-    if (operator_type == OperatorType::Constant) {
-      return operator_name;
-    }
-
-    const std::vector<ArgType> argument_types =
-        OperatorFactory::GetArgTypes(operator_type);
-    std::vector<std::string> arguments;
-    arguments.reserve(argument_types.size());
-    for (const ArgType argument_type : argument_types) {
-      if (argument_type == ArgType::Operator) {
-        arguments.push_back(lower(index));
-      } else {
-        if (static_cast<size_t>(index) >= tokens.size()) {
-          throw std::runtime_error("combined operator argument is missing");
-        }
-        arguments.push_back(tokens[index++]);
-      }
-    }
-
-    if (operator_type == OperatorType::Data) {
-      return "@" + arguments.at(0);
-    }
-    const std::string combined =
-        GetCombinedExpression(operator_type, arguments);
-    if (!combined.empty()) {
-      return LowerCombinedExpression(combined);
-    }
-
-    std::string lowered = OperatorFactory::OpToStr(operator_type) + "(";
-    for (size_t argument = 0; argument < arguments.size(); ++argument) {
-      if (argument != 0) {
-        lowered += ",";
-      }
-      lowered += arguments[argument];
-    }
-    lowered += ")";
-    return lowered;
-  };
-
-  int index = 0;
-  std::string lowered = lower(index);
-  if (index != static_cast<int>(tokens.size())) {
-    throw std::runtime_error(
-        "combined operator expression contains unused tokens");
-  }
-  return lowered;
 }
 
 }  // namespace
@@ -557,10 +461,8 @@ FactorGraph CompileFactorGraph(
   factor_roots.reserve(factor_expressions.size());
   for (const std::string &expression : factor_expressions) {
     try {
-      const std::string lowered_expression =
-          LowerCombinedExpression(expression);
       const std::vector<std::string> tokens =
-          SplitExpression(lowered_expression);
+          SplitExpression(expression);
       int index = 0;
       const auto [root, structural_key] = parse(tokens, index);
       static_cast<void>(structural_key);

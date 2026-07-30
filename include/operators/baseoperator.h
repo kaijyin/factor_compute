@@ -59,7 +59,6 @@ enum class OperatorType : int {
   MathSubtract,
   MathMultiply,
   MathDivide,
-  MathDivide2,
   MathImbalance,
   CsOLSRes,
   TsDiff,
@@ -72,40 +71,25 @@ enum class OperatorType : int {
   TsStd,
   TsSkew,
   TsKurt,
-  TsRawSkew,
-  TsRawKurt,
   TsNeoSkew,
   TsMeanstd,
   TsMom,
   TsSlope,
   TsEma,
   TsRank,
-  TsMinMax,
   TsAccelerate,
   TsMax,
   TsMin,
-  TsAbsMax,
-  TsDemeanMax,
   TsZscore,
   TsTcorr,
   TsCorr,
   TsRankCorr,
-  TsAutoCorr,
   TsCov,
   TsOLSBeta,
   TsOLSAlpha,
   TsConv,
   TsYwap,
   TsTwapywap,
-  TsMinMaxCps,
-  TsRsi,
-  TsSquareMean,
-  TsRms,
-  TsRs,
-  TsWave,
-  TsGammaalpha,
-  TsGammabeta,
-  TsDownvarpct,
   TsTopkMean,
   TsBotkMean,
   TsTopkStd,
@@ -117,9 +101,6 @@ enum class OperatorType : int {
   TsFilterUp,
   TsFilterDown,
   //   tech
-  TsAtr,
-  TsObv,
-
   CsGroupDemean,
   CsGroupRank,
   CsGroupMinMax,
@@ -140,8 +121,6 @@ enum class OperatorType : int {
   TsOlsResStd,
   TsOlsYhatStd,
   TsCoskewness,
-  AdMean,
-  AdSum,
   TsTopkSquareMean,
   TsBotkSquareMean,
   TsTopkSkew,
@@ -344,11 +323,6 @@ public:
   void OnDayBegin() override final { state_.OnDayBegin(); }
 
   void OnDayEnd() override final { state_.OnDayEnd(); }
-
-  void ExpandStockNumber(size_t nstock) override final
-  {
-    state_.ExpandStockNumber(nstock);
-  }
 
 protected:
   State &GetState() { return state_; }

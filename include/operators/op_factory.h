@@ -2,9 +2,7 @@
 
 #include <cctype>
 
-#include "ad_op.h"
 #include "baseoperator.h"
-#include "combined_operator.h"
 #include "data.h"
 #include "math.h"
 #include "ts_op.h"
@@ -132,8 +130,6 @@ bool IsNumber(const std::string &str)
   ENTRY(TsOlsResStd, TsOlsResStdOp, "ts_ols_res_std")                \
   ENTRY(TsOlsYhatStd, TsOlsYhatStdOp, "ts_ols_yhat_std")             \
   ENTRY(TsCoskewness, TsCoskewnessOp, "ts_coskewness")               \
-  ENTRY(AdSum, AdSumOp, "ad_sum")                                    \
-  ENTRY(AdMean, AdMeanOp, "ad_mean")                                 \
   ENTRY(TsTopkSquareMean, TsTopkSquareMeanOp, "ts_topk_squaremean")  \
   ENTRY(TsBotkSquareMean, TsBotkSquareMeanOp, "ts_botk_squaremean")  \
   ENTRY(TsTopkSkew, TsTopkSkewOp, "ts_topk_skew")                    \
@@ -145,9 +141,6 @@ class OperatorFactory {
 public:
   static std::string OpToStr(OperatorType type)
   {
-    if (const CombinedOperatorInfo *info = FindCombinedOperator(type)) {
-      return std::string(info->name);
-    }
     switch (type) {
 #define OP_TOSTR_CASE(op_type, op_class, str_name) \
   case OperatorType::op_type:                      \
@@ -162,9 +155,6 @@ public:
 
   static std::vector<ArgType> GetArgTypes(OperatorType type)
   {
-    if (const CombinedOperatorInfo *info = FindCombinedOperator(type)) {
-      return GetCombinedOperatorArgTypes(info->shape);
-    }
     switch (type) {
 #define OP_GETARG_CASE(op_type, op_class, str_name) \
   case OperatorType::op_type:                       \
@@ -180,10 +170,6 @@ public:
   static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args,
                             OperatorType type)
   {
-    if (FindCombinedOperator(type) != nullptr) {
-      throw std::logic_error(
-          "combined operators must be lowered before runtime creation");
-    }
     switch (type) {
 #define OP_CREATE_CASE(op_type, op_class, str_name) \
   case OperatorType::op_type:                       \
@@ -200,9 +186,6 @@ public:
   {
     if (IsNumber(name)) {
       return OperatorType::Constant;
-    }
-    if (const CombinedOperatorInfo *info = FindCombinedOperator(name)) {
-      return info->type;
     }
     static const std::unordered_map<std::string, OperatorType> map_{
 #define OP_STRMAP_ENTRY(op_type, op_class, str_name) \

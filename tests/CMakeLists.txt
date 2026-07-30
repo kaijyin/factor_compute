@@ -22,9 +22,6 @@ target_link_libraries(ts_op_test PRIVATE factor_compute GTest::gtest_main)
 add_executable(math_test math_test.cpp)
 target_link_libraries(math_test PRIVATE factor_compute GTest::gtest_main)
 
-add_executable(ad_op_test ad_op_test.cpp)
-target_link_libraries(ad_op_test PRIVATE factor_compute GTest::gtest_main)
-
 add_executable(checkpoint_test checkpoint_test.cpp)
 target_link_libraries(checkpoint_test PRIVATE factor_compute GTest::gtest_main)
 
