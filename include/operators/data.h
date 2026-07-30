@@ -23,8 +23,6 @@ public:
   }
   static std::vector<ArgType> ArgTypes() { return {ArgType::String}; }
 
-  //   Data不需要缓存，数据只有data_id,是创建时传入的，不需要保存
-  //   也不需要做日终处理
 
 private:
   explicit DataOp(const OpInitArgs &init_args) : BaseOperator(init_args) {}
@@ -45,9 +43,6 @@ public:
   }
 
   static std::vector<ArgType> ArgTypes() { return {ArgType::Double}; }
-
-  //   Data不需要缓存，数据只有data_id,是创建时传入的，不需要保存
-  //   也不需要做日终处理
 
 private:
   ConstantOp(double constant_value, const OpInitArgs &init_args) :

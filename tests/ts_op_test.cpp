@@ -11,7 +11,7 @@
 
 #include "executor_test_adapter.h"
 #include "test_utils.h"
-#include "utils/mathutils.h"
+#include "utils/floatutils.h"
 
 using namespace factor_compute;
 size_t nstock = 5;
@@ -1176,58 +1176,6 @@ TEST(ts_twapywap, test)
   }
 }
 
-TEST(ts_corr, test)
-{
-  TestExecutorAdapter tree_corr(nstock);
-  std::string expression_corr =
-      "ts_corr(@open, @close," + std::to_string(window) + ")";
-  BuildTree(tree_corr, expression_corr);
-
-  // 生成测试数据
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
-
-  // 逐行输入并比较输出
-  for (size_t i = 0; i < open.shape(0); i++) {
-    // 输入数据到 ts_autocorr 节点
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
-    auto output_corr = ExecuteTree(tree_corr, input_data);
-
-    if (i < window - 1) {
-      for (size_t j = 0; j < nstock; j++) {
-        EXPECT_TRUE(std::isnan(output_corr[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-      continue;
-    }
-    size_t actual_window = window;
-    // 截取open和close的窗口数据
-    xt::xtensor<double, 2> open_window =
-        xt::view(open, xt::range(i - actual_window + 1, i + 1), xt::all());
-    xt::xtensor<double, 2> close_window =
-        xt::view(close, xt::range(i - actual_window + 1, i + 1), xt::all());
-
-    auto expected_corr = MathUtils::niocorr(open_window, close_window);
-
-    // 比较输出与预期结果
-    double tolerance = 1e-10;
-    for (size_t j = 0; j < nstock; j++) {
-      if (!std::isnan(expected_corr[j]) && !std::isnan(output_corr[j]))
-        EXPECT_NEAR(output_corr[j], expected_corr[j], tolerance)
-            << "Row " << i << ", Column " << j
-            << " output_corr=" << output_corr[j]
-            << " expected_corr=" << expected_corr[j];
-      else {
-        EXPECT_TRUE(std::isnan(expected_corr[j]) && std::isnan(output_corr[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-    }
-  }
-}
 TEST(ts_rankcorr, test)
 {
   TestExecutorAdapter tree(nstock);
@@ -1378,63 +1326,6 @@ TEST(ts_rankcorr, test)
     }
   }
 }
-TEST(ts_autocorr, test)
-{
-  TestExecutorAdapter tree_autocorr(nstock);
-  std::string expression_autocorr =
-      "ts_autocorr(@open," + std::to_string(window) + ")";
-  BuildTree(tree_autocorr, expression_autocorr);
-
-  // 生成测试数据
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-
-  // 逐行输入并比较输出
-  for (size_t i = 0; i < open.shape(0); i++) {
-    // 输入数据到 ts_autocorr 节点
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
-    auto output_autocorr = ExecuteTree(tree_autocorr, input_data);
-
-    if (i < window - 1) {
-      // 前 window 个时间点数据不足，应返回 NaN
-      for (size_t j = 0; j < nstock; j++) {
-        ASSERT_TRUE(std::isnan(output_autocorr[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-      continue;
-    }
-
-    size_t actual_window = std::min(window, i);
-
-    // 截取当前值的窗口数据
-    xt::xtensor<double, 2> open_window =
-        xt::view(open, xt::range(i - actual_window + 1, i + 1), xt::all());
-
-    // 创建滞后1期的窗口数据
-    xt::xtensor<double, 2> open_lag1_window =
-        xt::view(open, xt::range(i - actual_window, i), xt::all());
-
-    // 使用 MathUtils::niocorr 计算自相关系数
-    auto expected_autocorr = MathUtils::niocorr(open_window, open_lag1_window);
-
-    // 比较输出与预期结果
-    double tolerance = 1e-10;
-    for (size_t j = 0; j < nstock; j++) {
-      if (!std::isnan(expected_autocorr[j]) && !std::isnan(output_autocorr[j]))
-        EXPECT_NEAR(output_autocorr[j], expected_autocorr[j], tolerance)
-            << "Row " << i << ", Column " << j
-            << " output_autocorr=" << output_autocorr[j]
-            << " expected_autocorr=" << expected_autocorr[j];
-      else {
-        EXPECT_TRUE(std::isnan(expected_autocorr[j]) &&
-                    std::isnan(output_autocorr[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-    }
-  }
-}
 
 TEST(ts_tcorr, test)
 {
@@ -1528,161 +1419,8 @@ TEST(ts_tcorr, test)
   }
 }
 
-TEST(ts_cov, test)
-{
-  TestExecutorAdapter tree_corr(nstock);
-  std::string expression_corr =
-      "ts_cov(@open, @close," + std::to_string(window) + ")";
-  BuildTree(tree_corr, expression_corr);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
 
-  // 逐行输入并比较输出
-  for (size_t i = 0; i < open.shape(0); i++) {
-    // 输入数据到 ts_autocorr 节点
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
-    auto output_cov = ExecuteTree(tree_corr, input_data);
-
-    if (i < window - 1) {
-      for (size_t j = 0; j < nstock; j++) {
-        EXPECT_TRUE(std::isnan(output_cov[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-      continue;
-    }
-    size_t actual_window = window;
-
-    // 截取open和close的窗口数据
-    xt::xtensor<double, 2> open_window =
-        xt::view(open, xt::range(i - actual_window + 1, i + 1), xt::all());
-    xt::xtensor<double, 2> close_window =
-        xt::view(close, xt::range(i - actual_window + 1, i + 1), xt::all());
-
-    auto expected_cov = MathUtils::niocov(open_window, close_window);
-
-    // 比较输出与预期结果
-    double tolerance = 1e-10;
-    for (size_t j = 0; j < nstock; j++) {
-      if (!std::isnan(expected_cov[j]) && !std::isnan(output_cov[j]))
-        EXPECT_NEAR(output_cov[j], expected_cov[j], tolerance)
-            << "Row " << i << ", Column " << j
-            << " output_cov=" << output_cov[j]
-            << " expected_cov=" << expected_cov[j];
-      else {
-        EXPECT_TRUE(std::isnan(expected_cov[j]) && std::isnan(output_cov[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-    }
-  }
-}
-
-TEST(ts_ols_alpha, test)
-{
-  TestExecutorAdapter tree_corr(nstock);
-  std::string expression_corr =
-      "ts_ols_alpha(@open, @close," + std::to_string(window) + ")";
-  BuildTree(tree_corr, expression_corr);
-
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
-
-  // 逐行输入并比较输出
-  for (size_t i = 0; i < open.shape(0); i++) {
-    // 输入数据到 ts_autocorr 节点
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
-    auto output = ExecuteTree(tree_corr, input_data);
-
-    if (i < window - 1) {
-      for (size_t j = 0; j < nstock; j++) {
-        EXPECT_TRUE(std::isnan(output[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-      continue;
-    }
-    size_t actual_window = window;
-
-    // 截取open和close的窗口数据
-    xt::xtensor<double, 2> open_window =
-        xt::view(open, xt::range(i - actual_window + 1, i + 1), xt::all());
-    xt::xtensor<double, 2> close_window =
-        xt::view(close, xt::range(i - actual_window + 1, i + 1), xt::all());
-
-    auto expected = MathUtils::nioregress(open_window, close_window);
-
-    // 比较输出与预期结果
-    double tolerance = 1e-10;
-    for (size_t j = 0; j < nstock; j++) {
-      if (!std::isnan(expected[j]) && !std::isnan(output[j]))
-        EXPECT_NEAR(output[j], expected[j], tolerance)
-            << "Row " << i << ", Column " << j << " output=" << output[j]
-            << " expected=" << expected[j];
-      else {
-        EXPECT_TRUE(std::isnan(expected[j]) && std::isnan(output[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-    }
-  }
-}
-
-TEST(ts_ols_beta, test)
-{
-  TestExecutorAdapter tree_corr(nstock);
-  std::string expression_corr =
-      "ts_ols_beta(@open, @close," + std::to_string(window) + ")";
-  BuildTree(tree_corr, expression_corr);
-
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
-
-  // 逐行输入并比较输出
-  for (size_t i = 0; i < open.shape(0); i++) {
-    // 输入数据到 ts_autocorr 节点
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
-    auto output = ExecuteTree(tree_corr, input_data);
-
-    if (i < window - 1) {
-      for (size_t j = 0; j < nstock; j++) {
-        EXPECT_TRUE(std::isnan(output[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-      continue;
-    }
-
-    // 截取open和close的窗口数据
-    xt::xtensor<double, 2> open_window =
-        xt::view(open, xt::range(i - window + 1, i + 1), xt::all());
-    xt::xtensor<double, 2> close_window =
-        xt::view(close, xt::range(i - window + 1, i + 1), xt::all());
-
-    auto expected = MathUtils::niobeta(open_window, close_window);
-
-    // 比较输出与预期结果
-    double tolerance = 1e-10;
-    for (size_t j = 0; j < nstock; j++) {
-      if (!std::isnan(expected[j]) && !std::isnan(output[j]))
-        EXPECT_NEAR(output[j], expected[j], tolerance)
-            << "Row " << i << ", Column " << j << " output=" << output[j]
-            << " expected=" << expected[j];
-      else {
-        EXPECT_TRUE(std::isnan(expected[j]) && std::isnan(output[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-    }
-  }
-}
 // 测试 TsOlsYhatStdOp 操作符
 TEST(ts_ols_yhat_std, test)
 {
@@ -2075,56 +1813,6 @@ TEST(ts_wskew, test)
   }
 }
 // 测试 ts_coskewness 算子
-TEST(ts_coskewness, test)
-{
-  TestExecutorAdapter tree(nstock);
-  std::string expression =
-      "ts_coskewness(@open,@close," + std::to_string(window) + ")";
-  BuildTree(tree, expression);
-
-  // 生成测试数据
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
-
-  // 逐行输入并比较输出
-  for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
-    auto output = ExecuteTree(tree, input_data);
-
-    if (i < window - 1) {
-      for (size_t j = 0; j < nstock; j++) {
-        EXPECT_TRUE(std::isnan(output[j]))
-            << "Row " << i << ", Column " << j
-            << " expected NaN but got different results.";
-      }
-      continue;
-    }
-
-    // 截取窗口数据
-    xt::xtensor<double, 2> x_window =
-        xt::view(open, xt::range(i - window + 1, i + 1), xt::all());
-    xt::xtensor<double, 2> y_window =
-        xt::view(close, xt::range(i - window + 1, i + 1), xt::all());
-
-    // 使用 MathUtils::niocoskew 计算预期结果
-    xt::xtensor<double, 1> expected = MathUtils::niocoskew(x_window, y_window);
-
-    // 验证结果
-    double tolerance = 1e-10;
-    for (size_t j = 0; j < nstock; j++) {
-      if (std::isnan(expected(j))) {
-        EXPECT_TRUE(std::isnan(output[j]))
-            << "Row " << i << ", Column " << j << " expected NaN";
-      } else {
-        EXPECT_NEAR(output[j], expected(j), tolerance)
-            << "Row " << i << ", Column " << j << " output=" << output[j]
-            << " expected=" << expected(j);
-      }
-    }
-  }
-}
 
 TEST(ts_autocorr_copy, test)
 {

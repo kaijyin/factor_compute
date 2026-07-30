@@ -45,8 +45,6 @@ bool IsNumber(const std::string &str)
   ENTRY(MathNull, NullOp, "null")                                    \
   ENTRY(MathInverse, InverseOp, "inverse")                           \
   ENTRY(MathPower2, Power2Op, "power2")                              \
-  ENTRY(MathPower3, Power3Op, "power3")                              \
-  ENTRY(MathPower4, Power4Op, "power4")                              \
   ENTRY(MathPositive, PositiveOp, "positive")                        \
   ENTRY(MathNegative, NegativeOp, "negative")                        \
   ENTRY(MathRelu, ReluOp, "relu")                                    \
@@ -56,22 +54,17 @@ bool IsNumber(const std::string &str)
   ENTRY(MathAbs, AbsOp, "abs")                                       \
   ENTRY(MathLog1p, Log1pOp, "log1p")                                 \
   ENTRY(MathSqrt, SqrtOp, "sqrt")                                    \
-  ENTRY(MathExpm1, Expm1Op, "expm1")                                 \
-  ENTRY(MathMinus, MinusOp, "minus")                                 \
   ENTRY(CsRank, CsRankOp, "cs_rank")                                 \
   ENTRY(CsZscore, CsZscoreOp, "cs_zscore")                           \
   ENTRY(CsDemean, CsDemeanOp, "cs_demean")                           \
   ENTRY(CsMean, CsMeanOp, "cs_mean")                                 \
   ENTRY(CsStd, CsStdOp, "cs_std")                                    \
   ENTRY(CsSum, CsSumOp, "cs_sum")                                    \
-  ENTRY(CsMinMax, CsMinMaxOp, "cs_minmax")                           \
-  ENTRY(CsWinsorize, CsWinsorizeOp, "cs_winsorize")                  \
   ENTRY(MathAdd, AddOp, "add")                                       \
   ENTRY(MathSubtract, SubtractOp, "subtract")                        \
   ENTRY(MathMultiply, MultiplyOp, "multiply")                        \
   ENTRY(MathDivide, DivideOp, "divide")                              \
   ENTRY(MathImbalance, ImbalanceOp, "imbalance")                     \
-  ENTRY(CsOLSRes, CsOLSResOp, "cs_ols_res")                          \
   ENTRY(TsDelay, TsDelayOp, "ts_delay")                              \
   ENTRY(TsDiff, TsDiffOp, "ts_diff")                                 \
   ENTRY(TsRet, TsRetOp, "ts_ret")                                    \
@@ -81,61 +74,12 @@ bool IsNumber(const std::string &str)
   ENTRY(TsStd, TsStdOp, "ts_std")                                    \
   ENTRY(TsSkew, TsSkewOp, "ts_skew")                                 \
   ENTRY(TsKurt, TsKurtOp, "ts_kurt")                                 \
-  ENTRY(TsNeoSkew, TsNeoSkewOp, "ts_neoskew")                        \
-  ENTRY(TsMeanstd, TsMeanstdOp, "ts_meanstd")                        \
-  ENTRY(TsMom, TsMomOp, "ts_mom")                                    \
-  ENTRY(TsConcent, TsConcentOp, "ts_concent")                        \
   ENTRY(TsEma, TsEmaOp, "ts_ema")                                    \
   ENTRY(TsRank, TsRankOp, "ts_rank")                                 \
-  ENTRY(TsAccelerate, TsAccelerateOp, "ts_accelerate")               \
   ENTRY(TsMax, TsMaxOp, "ts_max")                                    \
   ENTRY(TsMin, TsMinOp, "ts_min")                                    \
   ENTRY(TsZscore, TsZscoreOp, "ts_zscore")                           \
-  ENTRY(TsTcorr, TsTcorrOp, "ts_tcorr")                              \
-  ENTRY(TsCorr, TsCorrOp, "ts_corr")                                 \
-  ENTRY(TsRankCorr, TsRankCorrOp, "ts_rankcorr")                     \
-  ENTRY(TsCov, TsCovOp, "ts_cov")                                    \
-  ENTRY(TsOLSBeta, TsOLSBetaOp, "ts_ols_beta")                       \
-  ENTRY(TsOLSAlpha, TsOLSAlphaOp, "ts_ols_alpha")                    \
-  ENTRY(TsConv, TsConvOp, "ts_conv")                                 \
-  ENTRY(TsYwap, TsYwapOp, "ts_ywap")                                 \
-  ENTRY(TsTwapywap, TsTwapywapOp, "ts_twapywap")                     \
-  ENTRY(TsTopkMean, TsTopkMeanOp, "ts_topk_mean")                    \
-  ENTRY(TsBotkMean, TsBotkMeanOp, "ts_botk_mean")                    \
-  ENTRY(TsTopkStd, TsTopkStdOp, "ts_topk_std")                       \
-  ENTRY(TsBotkStd, TsBotkStdOp, "ts_botk_std")                       \
-  ENTRY(TsTopkRms, TsTopkRmsOp, "ts_topk_rms")                       \
-  ENTRY(TsBotkRms, TsBotkRmsOp, "ts_botk_rms")                       \
-  ENTRY(TsFilterTopRatio, TsFilterTopRatioOp, "ts_filter_top_ratio") \
-  ENTRY(TsFilterBotRatio, TsFilterBotRatioOp, "ts_filter_bot_ratio") \
-  ENTRY(TsFilterUp, TsFilterUpOp, "ts_filter_up")                    \
-  ENTRY(TsFilterDown, TsFilterDownOp, "ts_filter_down")              \
-  ENTRY(CsGroupDemean, CsGroupDemeanOp, "cs_group_demean")           \
-  ENTRY(CsGroupRank, CsGroupRankOp, "cs_group_rank")                 \
-  ENTRY(CsGroupMinMax, CsGroupMinMaxOp, "cs_group_minmax")           \
-  ENTRY(CsGroupZscore, CsGroupZscoreOp, "cs_group_zscore")           \
-  ENTRY(CsGroupMean, CsGroupMeanOp, "cs_group_mean")                 \
-  ENTRY(CsGroupSum, CsGroupSumOp, "cs_group_sum")                    \
-  ENTRY(CsGroupStd, CsGroupStdOp, "cs_group_std")                    \
-  ENTRY(CsMask, CsMaskOp, "mask")                                    \
-  ENTRY(MathSymlog1p, Symlog1pOp, "symlog1p")                        \
-  ENTRY(MathSign, SignOp, "sign")                                    \
-  ENTRY(CsQuantilize, CsQuantilizeOp, "cs_quantilize")               \
-  ENTRY(InTsMean, InTsMeanOp, "in_ts_mean")                          \
-  ENTRY(InTsStd, InTsStdOp, "in_ts_std")                             \
-  ENTRY(InTsEma, InTsEmaOp, "in_ts_ema")                             \
-  ENTRY(TsWmean, TsWmeanOp, "ts_wmean")                              \
-  ENTRY(TsWstd, TsWstdOp, "ts_wstd")                                 \
-  ENTRY(TsWskew, TsWskewOp, "ts_wskew")                              \
-  ENTRY(TsOlsResStd, TsOlsResStdOp, "ts_ols_res_std")                \
-  ENTRY(TsOlsYhatStd, TsOlsYhatStdOp, "ts_ols_yhat_std")             \
-  ENTRY(TsCoskewness, TsCoskewnessOp, "ts_coskewness")               \
-  ENTRY(TsTopkSquareMean, TsTopkSquareMeanOp, "ts_topk_squaremean")  \
-  ENTRY(TsBotkSquareMean, TsBotkSquareMeanOp, "ts_botk_squaremean")  \
-  ENTRY(TsTopkSkew, TsTopkSkewOp, "ts_topk_skew")                    \
-  ENTRY(TsBotkSkew, TsBotkSkewOp, "ts_botk_skew")                    \
-  ENTRY(TsTopkRawSkew, TsTopkRawSkewOp, "ts_topk_rawskew")           \
-  ENTRY(TsBotkRawSkew, TsBotkRawSkewOp, "ts_botk_rawskew")
+  ENTRY(TsCorr, TsCorrOp, "ts_corr")
 
 class OperatorFactory {
 public:
