@@ -99,7 +99,7 @@ endif()
 
 add_library(factor_compute STATIC ${SOURCES})
 target_compile_features(factor_compute PUBLIC cxx_std_20)
-target_compile_options(factor_compute PUBLIC -mavx2)
+target_compile_options(factor_compute PUBLIC -march=native)
 target_include_directories(factor_compute PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include/factor_compute>)

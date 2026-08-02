@@ -49,8 +49,7 @@ int main(int argc, char **argv)
     right[i] = distribution(engine);
   }
 
-  std::cout << "backend=" << factor_compute::simd::backend_name()
-            << " elements=" << size << " iterations=" << iterations << '\n';
+  std::cout << "elements=" << size << " iterations=" << iterations << '\n';
   std::cout << std::left << std::setw(12) << "operation" << std::right
             << std::setw(14) << "kernel ns/el" << std::setw(14)
             << "scalar ns/el" << std::setw(12) << "speedup" << '\n';

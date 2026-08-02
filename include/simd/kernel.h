@@ -10,8 +10,6 @@
 
 namespace factor_compute::simd {
 
-inline constexpr const char *backend_name() { return "avx2"; }
-
 inline void copy(const double *src, double *dst, std::size_t size)
 {
   if (src == dst || size == 0) return;

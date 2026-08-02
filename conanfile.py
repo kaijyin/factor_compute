@@ -119,7 +119,7 @@ class FactorComputeConan(ConanFile):
         )
         self.cpp_info.includedirs = ["include/factor_compute"]
         self.cpp_info.libs = ["factor_compute"]
-        self.cpp_info.cxxflags = ["-mavx2"]
+        self.cpp_info.cxxflags = ["-march=native"]
         if self.options.with_python:
             self.runenv_info.prepend_path(
                 "PYTHONPATH", os.path.join(self.package_folder, "lib", "python")
