@@ -51,7 +51,7 @@ SCALAR_BASELINE void ScalarBinary(const double *left, const double *right,
     if constexpr (Operation == BinaryOperation::multiply)
       output[i] = left[i] * right[i];
     if constexpr (Operation == BinaryOperation::divide)
-      output[i] = std::abs(right[i]) < 1e-9 ? kNan : left[i] / right[i];
+      output[i] = left[i] / right[i];
   }
 }
 
@@ -255,6 +255,24 @@ void Run(std::string name, std::size_t size, std::size_t iterations,
             << std::setw(9) << (speedup > 1.0 ? "faster" : "slower") << '\n';
 }
 
+template <typename Scalar, typename Vectorized, typename Unrolled4>
+void RunBinary(std::string name, std::size_t size, std::size_t iterations,
+               std::size_t samples, Scalar scalar, Vectorized vectorized,
+               Unrolled4 unrolled4)
+{
+  const double scalar_seconds = Measure(scalar, iterations, samples);
+  const double simd_seconds = Measure(vectorized, iterations, samples);
+  const double unrolled4_seconds = Measure(unrolled4, iterations, samples);
+  const double operations = static_cast<double>(size) * iterations;
+  std::cout << std::left << std::setw(12) << name << std::right << std::setw(14)
+            << scalar_seconds * 1e9 / operations << std::setw(14)
+            << simd_seconds * 1e9 / operations << std::setw(18)
+            << unrolled4_seconds * 1e9 / operations << std::setw(14)
+            << scalar_seconds / simd_seconds << std::setw(18)
+            << scalar_seconds / unrolled4_seconds << std::setw(16)
+            << simd_seconds / unrolled4_seconds << '\n';
+}
+
 std::size_t ParseSize(const char *value, const char *name)
 {
   std::size_t consumed = 0;
@@ -268,13 +286,17 @@ std::size_t ParseSize(const char *value, const char *name)
 
 int main(int argc, char **argv)
 {
-  if (argc > 4)
+  if (argc > 5)
     throw std::invalid_argument(
-        "usage: op_simd_bench [stock_count] [iterations] [samples]");
+        "usage: op_simd_bench [stock_count] [iterations] [samples] "
+        "[binary-only]");
   const std::size_t size = argc > 1 ? ParseSize(argv[1], "stock_count") : 16384;
   const std::size_t iterations =
       argc > 2 ? ParseSize(argv[2], "iterations") : 2000;
   const std::size_t samples = argc > 3 ? ParseSize(argv[3], "samples") : 3;
+  const bool binary_only = argc > 4 && std::string(argv[4]) == "binary-only";
+  if (argc > 4 && !binary_only)
+    throw std::invalid_argument("fourth argument must be binary-only");
 
   std::vector<double> old_value(size), new_value(size), values(size);
   for (std::size_t i = 0; i < size; ++i) {
@@ -293,17 +315,21 @@ int main(int argc, char **argv)
   MomentState scalar_std(size), simd_std(size);
   MomentState scalar_skew(size), simd_skew(size);
   MomentState scalar_kurt(size), simd_kurt(size);
-  std::vector<double> scalar_binary(size), simd_binary(size);
+  std::vector<double> scalar_binary(size), simd_binary(size),
+      unrolled4_binary(size);
   double scalar_reduction = 0.0;
   double simd_reduction = 0.0;
 
   std::cout << "elements=" << size << " iterations=" << iterations
             << " samples=" << samples << '\n';
+  std::cout << "\n# binary arithmetic\n";
   std::cout << std::left << std::setw(12) << "operation" << std::right
-            << std::setw(14) << "scalar ns/el" << std::setw(14) << "simd ns/el"
-            << std::setw(11) << "speedup" << std::setw(9) << "result" << '\n';
+            << std::setw(14) << "for ns/el" << std::setw(14) << "simd ns/el"
+            << std::setw(18) << "simd+u4 ns/el" << std::setw(14)
+            << "simd speedup" << std::setw(18) << "simd+u4 speedup"
+            << std::setw(16) << "u4 vs simd" << '\n';
 
-  Run(
+  RunBinary(
       "add", size, iterations, samples,
       [&]
       {
@@ -316,9 +342,15 @@ int main(int argc, char **argv)
         factor_compute::simd::add(old_value.data(), new_value.data(),
                                   simd_binary.data(), size);
         Consume(simd_binary.data());
+      },
+      [&]
+      {
+        factor_compute::simd::add_unrolled4(
+            old_value.data(), new_value.data(), unrolled4_binary.data(), size);
+        Consume(unrolled4_binary.data());
       });
 
-  Run(
+  RunBinary(
       "subtract", size, iterations, samples,
       [&]
       {
@@ -331,9 +363,15 @@ int main(int argc, char **argv)
         factor_compute::simd::subtract(old_value.data(), new_value.data(),
                                        simd_binary.data(), size);
         Consume(simd_binary.data());
+      },
+      [&]
+      {
+        factor_compute::simd::subtract_unrolled4(
+            old_value.data(), new_value.data(), unrolled4_binary.data(), size);
+        Consume(unrolled4_binary.data());
       });
 
-  Run(
+  RunBinary(
       "multiply", size, iterations, samples,
       [&]
       {
@@ -346,9 +384,15 @@ int main(int argc, char **argv)
         factor_compute::simd::multiply(old_value.data(), new_value.data(),
                                        simd_binary.data(), size);
         Consume(simd_binary.data());
+      },
+      [&]
+      {
+        factor_compute::simd::multiply_unrolled4(
+            old_value.data(), new_value.data(), unrolled4_binary.data(), size);
+        Consume(unrolled4_binary.data());
       });
 
-  Run(
+  RunBinary(
       "divide", size, iterations, samples,
       [&]
       {
@@ -358,10 +402,23 @@ int main(int argc, char **argv)
       },
       [&]
       {
-        factor_compute::simd::safe_divide(old_value.data(), new_value.data(),
-                                          simd_binary.data(), size, kNan);
+        factor_compute::simd::divide(old_value.data(), new_value.data(),
+                                     simd_binary.data(), size);
         Consume(simd_binary.data());
+      },
+      [&]
+      {
+        factor_compute::simd::divide_unrolled4(
+            old_value.data(), new_value.data(), unrolled4_binary.data(), size);
+        Consume(unrolled4_binary.data());
       });
+
+  if (binary_only) return 0;
+
+  std::cout << "\n# rolling statistics and reductions\n";
+  std::cout << std::left << std::setw(12) << "operation" << std::right
+            << std::setw(14) << "scalar ns/el" << std::setw(14) << "simd ns/el"
+            << std::setw(11) << "speedup" << std::setw(9) << "result" << '\n';
 
   Run(
       "ts_mean", size, iterations, samples,

@@ -37,6 +37,43 @@ TEST(SimdKernelTest, SafeDivideFillsNearZeroDenominators)
   EXPECT_DOUBLE_EQ(out[4], 1.0);
 }
 
+TEST(SimdKernelTest, UnrolledBinaryOperationsHandleAllLoopSections)
+{
+  constexpr std::size_t size = 23;
+  std::array<double, size> left{};
+  std::array<double, size> right{};
+  std::array<double, size> expected{};
+  std::array<double, size> actual{};
+  for (std::size_t i = 0; i < size; ++i) {
+    left[i] = static_cast<double>(i) - 11.0;
+    right[i] = static_cast<double>(i + 1);
+  }
+
+  add(left.data(), right.data(), expected.data(), size);
+  add_unrolled4(left.data(), right.data(), actual.data(), size);
+  EXPECT_EQ(actual, expected);
+
+  subtract(left.data(), right.data(), expected.data(), size);
+  subtract_unrolled4(left.data(), right.data(), actual.data(), size);
+  EXPECT_EQ(actual, expected);
+
+  multiply(left.data(), right.data(), expected.data(), size);
+  multiply_unrolled4(left.data(), right.data(), actual.data(), size);
+  EXPECT_EQ(actual, expected);
+
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  right[3] = 0.0;
+  right[17] = 1e-10;
+  safe_divide(left.data(), right.data(), expected.data(), size, nan);
+  safe_divide_unrolled4(left.data(), right.data(), actual.data(), size, nan);
+  for (std::size_t i = 0; i < size; ++i) {
+    if (std::isnan(expected[i]))
+      EXPECT_TRUE(std::isnan(actual[i]));
+    else
+      EXPECT_DOUBLE_EQ(actual[i], expected[i]);
+  }
+}
+
 TEST(SimdKernelTest, NanAwareFusedAccumulatorsHandleVectorTail)
 {
   const double nan = std::numeric_limits<double>::quiet_NaN();

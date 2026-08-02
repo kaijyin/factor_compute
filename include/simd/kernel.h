@@ -660,26 +660,52 @@ inline void demean_non_nan(const double *src, double *dst, std::size_t size,
 enum class BinaryOp { add, subtract, multiply, divide };
 
 template <BinaryOp Op>
-inline void binary(const double *left, const double *right, double *dst,
-                   std::size_t size)
+inline void binary_block(const double *left, const double *right, double *dst,
+                         std::size_t offset)
 {
-  std::size_t i = 0;
-  for (; i + 4 <= size; i += 4) {
-    const __m256d a = _mm256_loadu_pd(left + i);
-    const __m256d b = _mm256_loadu_pd(right + i);
-    __m256d out;
-    if constexpr (Op == BinaryOp::add) out = _mm256_add_pd(a, b);
-    if constexpr (Op == BinaryOp::subtract) out = _mm256_sub_pd(a, b);
-    if constexpr (Op == BinaryOp::multiply) out = _mm256_mul_pd(a, b);
-    if constexpr (Op == BinaryOp::divide) out = _mm256_div_pd(a, b);
-    _mm256_storeu_pd(dst + i, out);
-  }
+  const __m256d a = _mm256_loadu_pd(left + offset);
+  const __m256d b = _mm256_loadu_pd(right + offset);
+  __m256d out;
+  if constexpr (Op == BinaryOp::add) out = _mm256_add_pd(a, b);
+  if constexpr (Op == BinaryOp::subtract) out = _mm256_sub_pd(a, b);
+  if constexpr (Op == BinaryOp::multiply) out = _mm256_mul_pd(a, b);
+  if constexpr (Op == BinaryOp::divide) out = _mm256_div_pd(a, b);
+  _mm256_storeu_pd(dst + offset, out);
+}
+
+template <BinaryOp Op>
+inline void binary_tail(const double *left, const double *right, double *dst,
+                        std::size_t begin, std::size_t size)
+{
+  std::size_t i = begin;
+  for (; i + 4 <= size; i += 4) binary_block<Op>(left, right, dst, i);
   for (; i < size; ++i) {
     if constexpr (Op == BinaryOp::add) dst[i] = left[i] + right[i];
     if constexpr (Op == BinaryOp::subtract) dst[i] = left[i] - right[i];
     if constexpr (Op == BinaryOp::multiply) dst[i] = left[i] * right[i];
     if constexpr (Op == BinaryOp::divide) dst[i] = left[i] / right[i];
   }
+}
+
+template <BinaryOp Op>
+inline void binary(const double *left, const double *right, double *dst,
+                   std::size_t size)
+{
+  binary_tail<Op>(left, right, dst, 0, size);
+}
+
+template <BinaryOp Op>
+inline void binary_unrolled4(const double *left, const double *right,
+                             double *dst, std::size_t size)
+{
+  std::size_t i = 0;
+  for (; i + 16 <= size; i += 16) {
+    binary_block<Op>(left, right, dst, i);
+    binary_block<Op>(left, right, dst, i + 4);
+    binary_block<Op>(left, right, dst, i + 8);
+    binary_block<Op>(left, right, dst, i + 12);
+  }
+  binary_tail<Op>(left, right, dst, i, size);
 }
 
 inline void add(const double *a, const double *b, double *out, std::size_t n)
@@ -699,6 +725,27 @@ inline void multiply(const double *a, const double *b, double *out,
 inline void divide(const double *a, const double *b, double *out, std::size_t n)
 {
   binary<BinaryOp::divide>(a, b, out, n);
+}
+
+inline void add_unrolled4(const double *a, const double *b, double *out,
+                          std::size_t n)
+{
+  binary_unrolled4<BinaryOp::add>(a, b, out, n);
+}
+inline void subtract_unrolled4(const double *a, const double *b, double *out,
+                               std::size_t n)
+{
+  binary_unrolled4<BinaryOp::subtract>(a, b, out, n);
+}
+inline void multiply_unrolled4(const double *a, const double *b, double *out,
+                               std::size_t n)
+{
+  binary_unrolled4<BinaryOp::multiply>(a, b, out, n);
+}
+inline void divide_unrolled4(const double *a, const double *b, double *out,
+                             std::size_t n)
+{
+  binary_unrolled4<BinaryOp::divide>(a, b, out, n);
 }
 
 inline void abs(const double *src, double *dst, std::size_t size)
@@ -725,6 +772,16 @@ inline void safe_divide(const double *numerator, const double *denominator,
                         double epsilon = 1e-9)
 {
   divide(numerator, denominator, dst, size);
+  for (std::size_t i = 0; i < size; ++i)
+    if (std::abs(denominator[i]) < epsilon) dst[i] = fill_value;
+}
+
+inline void safe_divide_unrolled4(const double *numerator,
+                                  const double *denominator, double *dst,
+                                  std::size_t size, double fill_value,
+                                  double epsilon = 1e-9)
+{
+  divide_unrolled4(numerator, denominator, dst, size);
   for (std::size_t i = 0; i < size; ++i)
     if (std::abs(denominator[i]) < epsilon) dst[i] = fill_value;
 }
