@@ -13,8 +13,8 @@ target_link_libraries(
 add_executable(basic_gtest basic_gtest.cpp)
 target_link_libraries(basic_gtest PRIVATE factor_compute GTest::gtest_main)
 
-add_executable(xtensor_ptr_test xtensor_ptr_test.cpp)
-target_link_libraries(xtensor_ptr_test PRIVATE factor_compute GTest::gtest_main)
+add_executable(vector_buffer_test vector_buffer_test.cpp)
+target_link_libraries(vector_buffer_test PRIVATE factor_compute GTest::gtest_main)
 
 add_executable(ts_op_test ts_op_test.cpp)
 target_link_libraries(ts_op_test PRIVATE factor_compute GTest::gtest_main)
@@ -42,3 +42,6 @@ target_link_libraries(
 
 add_executable(thread_pool_test thread_pool_test.cpp)
 target_link_libraries(thread_pool_test PRIVATE factor_compute GTest::gtest_main)
+
+add_executable(simd_kernel_test simd_kernel_test.cpp)
+target_link_libraries(simd_kernel_test PRIVATE factor_compute GTest::gtest_main)

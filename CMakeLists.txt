@@ -29,17 +29,15 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-extra -Wno-maybe-uninitialized -Wno
 set(CMAKE_CXX_FLAGS_DEBUG "-Og -g")
 # Release 模式选项 启动O3+native优化
 set(CMAKE_CXX_FLAGS_RELEASE
-    "-O3 -DNDEBUG -march=native -mprefer-vector-width=256")
+    "-O3 -DNDEBUG -mprefer-vector-width=256")
 
 option(FACTOR_OPERATOR_ALWAYS_INLINE
        "Force operator Update methods to inline into Execute" ON)
 option(FACTOR_COMPUTE_WITH_ORTOOLS
        "Enable OR-Tools CP-SAT subgraph partitioning" ON)
 
-# Conan 提供所有第三方依赖及其传递依赖（例如 xtensor 所需的 xtl）。
+# Conan only provides non-numeric infrastructure dependencies.
 find_package(cereal CONFIG REQUIRED)
-find_package(xtensor CONFIG REQUIRED)
-find_package(xsimd CONFIG REQUIRED)
 if(FACTOR_COMPUTE_WITH_ORTOOLS)
     find_package(ortools CONFIG QUIET)
     if(TARGET ortools::ortools)
@@ -101,12 +99,13 @@ endif()
 
 add_library(factor_compute STATIC ${SOURCES})
 target_compile_features(factor_compute PUBLIC cxx_std_20)
+target_compile_options(factor_compute PUBLIC -mavx2)
 target_include_directories(factor_compute PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include/factor_compute>)
 target_compile_definitions(factor_compute PUBLIC
     FACTOR_OPERATOR_ALWAYS_INLINE=$<BOOL:${FACTOR_OPERATOR_ALWAYS_INLINE}>)
-target_link_libraries(factor_compute PUBLIC cereal::cereal xtensor)
+target_link_libraries(factor_compute PUBLIC cereal::cereal)
 if(FACTOR_COMPUTE_WITH_ORTOOLS)
     target_link_libraries(factor_compute PRIVATE ortools::ortools)
 endif()

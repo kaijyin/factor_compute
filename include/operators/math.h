@@ -4,13 +4,11 @@
 #include <stdexcept>
 #include <typeinfo>
 #include <vector>
-#include <xtensor/xmath.hpp>
-#include <xtensor/xnoalias.hpp>
-#include <xtensor/xtensor.hpp>
 
 #include "baseoperator.h"
 #include "utils/floatutils.h"
 #include "utils/mathutils.h"
+#include "simd/kernel.h"
 
 namespace factor_compute {
 
@@ -133,9 +131,9 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::xtensor<double, 1> ones = xt::ones_like(child_output);
-
-    xt::noalias(result) = MathUtils::safe_divide(ones, child_output);
+    std::vector<double> ones(child_output.size(), 1.0);
+    simd::safe_divide(ones.data(), child_output.data(), result.data(),
+                      result.size(), std::numeric_limits<double>::quiet_NaN());
   }
   using StatelessUnaryOp::StatelessUnaryOp;
 };
@@ -235,7 +233,7 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = xt::abs(child_output);
+    simd::abs(child_output.data(), result.data(), result.size());
   }
 
 public:
@@ -248,7 +246,8 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = xt::log1p(child_output);
+    for (std::size_t i = 0; i < result.size(); ++i)
+      result[i] = std::log1p(child_output[i]);
   }
 
 public:
@@ -261,7 +260,8 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = xt::pow<2>(child_output);
+    simd::multiply(child_output.data(), child_output.data(), result.data(),
+                   result.size());
   }
 
 public:
@@ -274,7 +274,8 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = xt::pow<3>(child_output);
+    for (std::size_t i = 0; i < result.size(); ++i)
+      result[i] = child_output[i] * child_output[i] * child_output[i];
   }
 
 public:
@@ -287,7 +288,10 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = xt::pow<4>(child_output);
+    for (std::size_t i = 0; i < result.size(); ++i) {
+      const double square = child_output[i] * child_output[i];
+      result[i] = square * square;
+    }
   }
 
 public:
@@ -300,7 +304,8 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = xt::sqrt(child_output);
+    for (std::size_t i = 0; i < result.size(); ++i)
+      result[i] = std::sqrt(child_output[i]);
   }
 
 public:
@@ -313,7 +318,8 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = xt::expm1(child_output);
+    for (std::size_t i = 0; i < result.size(); ++i)
+      result[i] = std::expm1(child_output[i]);
   }
 
 public:
@@ -326,7 +332,7 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = -child_output;
+    simd::negate(child_output.data(), result.data(), result.size());
   }
 
 public:
@@ -340,7 +346,7 @@ public:
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
     double exp = 1.0;
-    xt::noalias(result) = child_output;
+    simd::copy(child_output.data(), result.data(), result.size());
     MathUtils::power_in_place(result, exp);
   }
 
@@ -354,7 +360,7 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = child_output;
+    simd::copy(child_output.data(), result.data(), result.size());
     MathUtils::normalize_in_place(result, true);
   }
 
@@ -369,7 +375,7 @@ public:
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
-    // Calculate mean manually without using xt::nanmean
+    // Calculate the finite-value mean explicitly.
     double sum = 0.0;
     size_t count = 0;
 
@@ -384,7 +390,7 @@ public:
     // Calculate mean, default to 0 if no valid values
     double mean = (count > 0) ? sum / count : 0.0;
 
-    xt::noalias(result) = child_output;
+    simd::copy(child_output.data(), result.data(), result.size());
     for (size_t i = 0; i < result.size(); ++i) {
       if (!std::isnan(result[i])) {
         result[i] -= mean;
@@ -402,7 +408,7 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    // Calculate mean manually without using xt::nanmean
+    // Calculate the finite-value mean explicitly.
     double sum = 0.0;
     size_t count = 0;
 
@@ -418,7 +424,7 @@ public:
     double mean = (count > 0) ? sum / count : 0.0;
 
     // Create result tensor
-    xt::noalias(result) = child_output;
+    simd::copy(child_output.data(), result.data(), result.size());
 
     // Replace all non-NaN values with the mean
     for (size_t i = 0; i < result.size(); ++i) {
@@ -466,7 +472,7 @@ public:
     double stddev = (count > 0) ? std::sqrt(sum_squared_diff / count) : 0.0;
 
     // Create result tensor
-    xt::noalias(result) = child_output;
+    simd::copy(child_output.data(), result.data(), result.size());
 
     // Replace all non-NaN values with the standard deviation
     for (size_t i = 0; i < result.size(); ++i) {
@@ -498,7 +504,7 @@ public:
     }
 
     // Create result tensor
-    xt::noalias(result) = child_output;
+    simd::copy(child_output.data(), result.data(), result.size());
 
     // Replace all non-NaN values with the sum
     for (size_t i = 0; i < result.size(); ++i) {
@@ -520,7 +526,7 @@ public:
     auto result = output.GetColumn();
 
     // Initialize result with original values (will keep NaNs as NaNs)
-    xt::noalias(result) = child_output;
+    simd::copy(child_output.data(), result.data(), result.size());
 
     // Collect non-NaN values and their indices
     std::vector<std::pair<double, size_t>> values_with_indices;
@@ -566,7 +572,8 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    xt::noalias(result) = MathUtils::winsorize(child_output, GetParam());
+    const auto winsorized = MathUtils::winsorize(child_output, GetParam());
+    simd::copy(winsorized.data(), result.data(), result.size());
   }
 
 public:
@@ -580,7 +587,8 @@ public:
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
-    xt::noalias(result) = xt::greater(left_output, right_output);
+    for (std::size_t i = 0; i < result.size(); ++i)
+      result[i] = left_output[i] > right_output[i];
   }
 
 public:
@@ -594,7 +602,8 @@ public:
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
-    xt::noalias(result) = xt::less(left_output, right_output);
+    for (std::size_t i = 0; i < result.size(); ++i)
+      result[i] = left_output[i] < right_output[i];
   }
 
 public:
@@ -608,7 +617,7 @@ public:
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
-    xt::noalias(result) = left_output + right_output;
+    simd::add(left_output.data(), right_output.data(), result.data(), result.size());
   }
 
 public:
@@ -622,7 +631,7 @@ public:
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
-    xt::noalias(result) = left_output - right_output;
+    simd::subtract(left_output.data(), right_output.data(), result.data(), result.size());
   }
 
 public:
@@ -636,7 +645,7 @@ public:
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
-    xt::noalias(result) = left_output * right_output;
+    simd::multiply(left_output.data(), right_output.data(), result.data(), result.size());
   }
 
 public:
@@ -650,7 +659,8 @@ public:
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
-    xt::noalias(result) = MathUtils::safe_divide(left_output, right_output);
+    simd::safe_divide(left_output.data(), right_output.data(), result.data(),
+                      result.size(), std::numeric_limits<double>::quiet_NaN());
   }
 
 public:
@@ -664,9 +674,15 @@ public:
     auto result = output.GetColumn();
     const auto left_output = input.GetLeftColumnData();
     const auto right_output = input.GetRightColumnData();
-    xt::xtensor<double, 1> diff = left_output - right_output;
-    xt::xtensor<double, 1> sum = xt::abs(left_output) + xt::abs(right_output);
-    xt::noalias(result) = MathUtils::safe_divide(diff, sum);
+    std::vector<double> diff(result.size());
+    std::vector<double> left_abs(result.size()), right_abs(result.size());
+    std::vector<double> sum(result.size());
+    simd::subtract(left_output.data(), right_output.data(), diff.data(), result.size());
+    simd::abs(left_output.data(), left_abs.data(), result.size());
+    simd::abs(right_output.data(), right_abs.data(), result.size());
+    simd::add(left_abs.data(), right_abs.data(), sum.data(), result.size());
+    simd::safe_divide(diff.data(), sum.data(), result.data(), result.size(),
+                      std::numeric_limits<double>::quiet_NaN());
   }
 
 public:
@@ -683,7 +699,7 @@ public:
 
     // Check dimensions early
     if (x.size() != y.size() || x.size() == 0) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
@@ -691,16 +707,16 @@ public:
     double sum_x = 0.0;
     double sum_y = 0.0;
     for (std::size_t i = 0; i < x.size(); ++i) {
-      if (!std::isnan(x(i)) && !std::isnan(y(i))) {
+      if (!std::isnan(x[i]) && !std::isnan(y[i])) {
         ++valid_count;
-        sum_x += x(i);
-        sum_y += y(i);
+        sum_x += x[i];
+        sum_y += y[i];
       }
     }
 
     // Not enough data points for regression
     if (valid_count < 2) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
@@ -712,9 +728,9 @@ public:
     double sum_xy = 0.0;
     double sum_xx = 0.0;
     for (std::size_t i = 0; i < x.size(); ++i) {
-      if (!std::isnan(x(i)) && !std::isnan(y(i))) {
-        const double x_centered = x(i) - mean_x;
-        const double y_centered = y(i) - mean_y;
+      if (!std::isnan(x[i]) && !std::isnan(y[i])) {
+        const double x_centered = x[i] - mean_x;
+        const double y_centered = y[i] - mean_y;
         sum_xy += x_centered * y_centered;
         sum_xx += x_centered * x_centered;
       }
@@ -722,7 +738,7 @@ public:
 
     // Protect against division by zero
     if (FloatUtils::isLess(sum_xx, 1e-9)) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
@@ -732,9 +748,9 @@ public:
     const double nan = std::numeric_limits<double>::quiet_NaN();
 
     for (std::size_t i = 0; i < x.size(); ++i) {
-      result(i) = std::isnan(x(i)) || std::isnan(y(i))
+      result[i] = std::isnan(x[i]) || std::isnan(y[i])
           ? nan
-          : y(i) - (alpha + beta * x(i));
+          : y[i] - (alpha + beta * x[i]);
     }
   }
 
@@ -751,7 +767,7 @@ public:
     const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -802,7 +818,7 @@ public:
     const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -859,7 +875,7 @@ public:
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
     // Create output tensor
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -927,7 +943,7 @@ public:
     const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -998,7 +1014,7 @@ public:
     const auto x_output = input.GetLeftColumnData();
     const auto group_output = input.GetRightColumnData();
 
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1051,7 +1067,7 @@ public:
     const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1103,7 +1119,7 @@ public:
     const auto group_output = input.GetRightColumnData();
 
     // Create output tensor
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Use map to organize values by group
     std::unordered_map<double, std::vector<std::pair<double, size_t>>>
@@ -1168,7 +1184,7 @@ public:
     const auto mask_output = input.GetRightColumnData();
 
     // Create output tensor
-    xt::noalias(result) = x_output;
+    simd::copy(x_output.data(), result.data(), result.size());
 
     // Apply mask: if mask_value <= 0 or is NaN, set result to NaN
     for (size_t i = 0; i < mask_output.size(); ++i) {
@@ -1192,7 +1208,7 @@ public:
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
-    result.fill(std::numeric_limits<double>::quiet_NaN());
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
 
     // Calculate symlog1p: log1p(abs(x))*sign(x) using standard functions
     for (size_t i = 0; i < child_output.size(); ++i) {
@@ -1221,7 +1237,7 @@ public:
     auto result = output.GetColumn();
     const auto child_output = input.GetColumnData();
 
-    result.fill(std::numeric_limits<double>::quiet_NaN());
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
     // Calculate sign(x): 1 if x > 0, -1 if x < 0, 0 if x == 0
     for (size_t i = 0; i < child_output.size(); ++i) {
       double x = child_output[i];
@@ -1251,7 +1267,7 @@ public:
       bins = 1;  // Ensure at least 1 bin
     }
 
-    result.fill(std::numeric_limits<double>::quiet_NaN());
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
 
     // Collect non-NaN values and their indices
     std::vector<std::pair<double, size_t>> values_with_indices;

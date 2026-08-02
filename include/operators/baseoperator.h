@@ -11,9 +11,6 @@
 #include <utility>
 #include <variant>
 #include <vector>
-#include <xtensor/xadapt.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xtensor_forward.hpp>
 
 #ifndef FACTOR_OPERATOR_ALWAYS_INLINE
 #define FACTOR_OPERATOR_ALWAYS_INLINE 0
@@ -163,10 +160,8 @@ class BaseOperator;
 using Column = std::span<double>;
 using ConstColumn = std::span<const double>;
 
-using MutableColumnView =
-    decltype(xt::adapt(std::declval<double *>(), std::array<size_t, 1>{}));
-using ConstColumnView = decltype(xt::adapt(std::declval<const double *>(),
-                                           std::array<size_t, 1>{}));
+using MutableColumnView = std::span<double>;
+using ConstColumnView = std::span<const double>;
 
 using OperatorPtr = std::shared_ptr<BaseOperator>;
 
@@ -178,7 +173,7 @@ public:
 
   MutableColumnView GetColumn()
   {
-    return xt::adapt(data_.data(), std::array<size_t, 1>{data_.size()});
+    return data_;
   }
 
 private:
@@ -219,7 +214,7 @@ public:
 private:
   static ConstColumnView MakeView(ConstColumn input)
   {
-    return xt::adapt(input.data(), std::array<size_t, 1>{input.size()});
+    return input;
   }
 
   std::array<ConstColumn, 3> input_columns_;

@@ -1,90 +1,78 @@
 #pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
 #include <vector>
-#include <xtensor/xmath.hpp>
-#include <xtensor/xnoalias.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xtensor_forward.hpp>
-#include <xtensor/xview.hpp>
 
 #include "baseoperator.h"
+#include "simd/kernel.h"
 #include "utils/ringbuffer.h"
 
 namespace factor_compute {
 
+inline void ExpandFlatRows(std::vector<double> &values, std::size_t rows,
+                           std::size_t old_columns, std::size_t new_columns)
+{
+  if (new_columns <= old_columns) return;
+  std::vector<double> expanded(rows * new_columns, 0.0);
+  for (std::size_t row = 0; row < rows; ++row)
+    std::copy_n(values.data() + row * old_columns, old_columns,
+                expanded.data() + row * new_columns);
+  values = std::move(expanded);
+}
+
 struct AdOpState : public BaseState {
   RingBuffer buffer;
-  //   buffer的形状:<窗口*批次,股票数>
-  AdOpState(size_t window, const InitArgs &init_args) :
-      buffer(window * init_args.batch_per_day, init_args.stock_num)
-  {
-  }
-  template <class Archive>
-  void serialize(Archive &ar)
-  {
-    ar(buffer);
-  }
-
-  void ExpandStockNumber(size_t nstock) override
-  {
-    buffer.expand_stock_number(nstock);
-  }
+  AdOpState(std::size_t window, const InitArgs &args) :
+      buffer(window * args.batch_per_day, args.stock_num) {}
+  template <class Archive> void serialize(Archive &archive) { archive(buffer); }
+  void ExpandStockNumber(std::size_t nstock) override
+  { buffer.expand_stock_number(nstock); }
 };
 
 template <typename RealOp, typename State>
 class AdUnaryOp : public StatefulOperator<State> {
 public:
-  AdUnaryOp(State &&state, int window, const OpInitArgs &init_args) :
-      StatefulOperator<State>(std::move(state), init_args), window_(window)
-  {
-  }
-
+  AdUnaryOp(State &&state, int window, const OpInitArgs &args) :
+      StatefulOperator<State>(std::move(state), args), window_(window) {}
   static OperatorPtr Create(std::vector<Arg> args, const OpInitArgs &init_args)
   {
     if (args.size() != 2 || args[0].GetType() != ArgType::Operator ||
-        args[1].GetType() != ArgType::Integer) {
+        args[1].GetType() != ArgType::Integer)
       throw std::invalid_argument(std::string(typeid(RealOp).name()) +
                                   "::Create: invalid args");
-    }
-    int window = args[1].GetInteger();
-    return OperatorPtr(
-        new RealOp(State(window, *init_args.config), window, init_args));
+    const int window = args[1].GetInteger();
+    return OperatorPtr(new RealOp(State(window, *init_args.config), window,
+                                  init_args));
   }
-
   static std::vector<ArgType> ArgTypes()
-  {
-    return {ArgType::Operator, ArgType::Integer};
-  }
-
+  { return {ArgType::Operator, ArgType::Integer}; }
   int GetWindow() const { return window_; }
-
 private:
   int window_;
 };
 
 struct AdMeanOpState : public AdOpState {
-  //   sum维度:<批次,股票数>
-  xt::xtensor<double, 2> sum;
-  xt::xtensor<double, 2> count;
-  AdMeanOpState(size_t window, const InitArgs &init_args) :
-      AdOpState(window, init_args),
-      sum(xt::zeros<double>({init_args.batch_per_day, init_args.stock_num})),
-      count(xt::zeros<double>({init_args.batch_per_day, init_args.stock_num}))
-  {
-  }
-  template <class Archive>
-  void serialize(Archive &ar)
-  {
-    AdOpState::serialize(ar);
-    ar(sum, count);
-  }
-  void ExpandStockNumber(size_t nstock) override
+  std::vector<double> sum;
+  std::vector<double> count;
+  std::size_t columns;
+  AdMeanOpState(std::size_t window, const InitArgs &args) :
+      AdOpState(window, args), sum(args.batch_per_day * args.stock_num, 0.0),
+      count(args.batch_per_day * args.stock_num, 0.0), columns(args.stock_num) {}
+  template <class Archive> void serialize(Archive &archive)
+  { AdOpState::serialize(archive); archive(sum, count, columns); }
+  void ExpandStockNumber(std::size_t nstock) override
   {
     AdOpState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(count, nstock, 0.0);
+    const std::size_t rows = sum.size() / columns;
+    ExpandFlatRows(sum, rows, columns, nstock);
+    ExpandFlatRows(count, rows, columns, nstock);
+    columns = std::max(columns, nstock);
   }
 };
 
@@ -93,64 +81,44 @@ public:
   FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
   {
     auto result = output.GetColumn();
-    const auto child_output = input.GetColumnData();
-    auto &buffer = GetState().buffer;
-
-    size_t nstock = Nstock();
-    int batch_per_day = BatchPerDay();
-    int current_batch = buffer.next_index() % batch_per_day;
-
-    auto batch_sum = xt::view(GetState().sum, current_batch, xt::all());
-    auto batch_count = xt::view(GetState().count, current_batch, xt::all());
-
-    if (buffer.is_full()) {
-      auto replace = buffer.data(buffer.next_index());
-      for (size_t i = 0; i < nstock; ++i) {
-        if (!std::isnan(replace(i))) {
-          batch_sum(i) -= replace(i);
-          batch_count(i) -= 1;
-        }
+    const auto values = input.GetColumnData();
+    auto &state = GetState();
+    const std::size_t nstock = Nstock();
+    const std::size_t batch = state.buffer.next_index() % BatchPerDay();
+    auto sum = std::span<double>(state.sum).subspan(batch * state.columns, nstock);
+    auto count = std::span<double>(state.count).subspan(batch * state.columns, nstock);
+    if (state.buffer.is_full()) {
+      const auto replaced = state.buffer.data(state.buffer.next_index());
+      for (std::size_t i = 0; i < nstock; ++i) if (!std::isnan(replaced[i])) {
+        sum[i] -= replaced[i]; count[i] -= 1.0;
       }
     }
-    buffer.push(child_output);
-    for (size_t i = 0; i < nstock; ++i) {
-      if (!std::isnan(child_output(i))) {
-        batch_sum(i) += child_output(i);
-        batch_count(i) += 1;
-      }
+    state.buffer.push(values);
+    for (std::size_t i = 0; i < nstock; ++i) if (!std::isnan(values[i])) {
+      sum[i] += values[i]; count[i] += 1.0;
     }
-    for (size_t i = 0; i < nstock; ++i) {
-      if (batch_count(i) > 0) {
-        result(i) = batch_sum(i) / batch_count(i);
-      } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
+    for (std::size_t i = 0; i < nstock; ++i)
+      result[i] = count[i] > 0 ? sum[i] / count[i] :
+                                std::numeric_limits<double>::quiet_NaN();
   }
-
-public:
   using AdUnaryOp::AdUnaryOp;
 };
 
 struct AdSumOpState : public AdOpState {
-  xt::xtensor<double, 2> sum;
-
-  AdSumOpState(size_t window, const InitArgs &init_args) :
-      AdOpState(window, init_args),
-      sum(xt::zeros<double>({init_args.batch_per_day, init_args.stock_num}))
-  {
-  }
-  template <class Archive>
-  void serialize(Archive &ar)
-  {
-    AdOpState::serialize(ar);
-    ar(sum);
-  }
-  void ExpandStockNumber(size_t nstock) override
+  std::vector<double> sum;
+  std::size_t columns;
+  AdSumOpState(std::size_t window, const InitArgs &args) :
+      AdOpState(window, args), sum(args.batch_per_day * args.stock_num, 0.0),
+      columns(args.stock_num) {}
+  template <class Archive> void serialize(Archive &archive)
+  { AdOpState::serialize(archive); archive(sum, columns); }
+  void ExpandStockNumber(std::size_t nstock) override
   {
     AdOpState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-  };
+    const std::size_t rows = sum.size() / columns;
+    ExpandFlatRows(sum, rows, columns, nstock);
+    columns = std::max(columns, nstock);
+  }
 };
 
 class AdSumOp : public AdUnaryOp<AdSumOp, AdSumOpState> {
@@ -158,33 +126,21 @@ public:
   FACTOR_INLINE void Update(const OpInput &input, OpOutput &output) override
   {
     auto result = output.GetColumn();
-    const auto child_output = input.GetColumnData();
-    auto &buffer = GetState().buffer;
-
-    size_t nstock = Nstock();
-    int batch_per_day = BatchPerDay();
-    int current_batch = buffer.next_index() % batch_per_day;
-
-    auto batch_sum = xt::view(GetState().sum, current_batch, xt::all());
-
-    if (buffer.is_full()) {
-      auto replace = buffer.data(buffer.next_index());
-      for (size_t i = 0; i < nstock; ++i) {
-        if (!std::isnan(replace(i))) {
-          batch_sum(i) -= replace(i);
-        }
-      }
+    const auto values = input.GetColumnData();
+    auto &state = GetState();
+    const std::size_t nstock = Nstock();
+    const std::size_t batch = state.buffer.next_index() % BatchPerDay();
+    auto sum = std::span<double>(state.sum).subspan(batch * state.columns, nstock);
+    if (state.buffer.is_full()) {
+      const auto replaced = state.buffer.data(state.buffer.next_index());
+      for (std::size_t i = 0; i < nstock; ++i)
+        if (!std::isnan(replaced[i])) sum[i] -= replaced[i];
     }
-    buffer.push(child_output);
-    for (size_t i = 0; i < nstock; ++i) {
-      if (!std::isnan(child_output(i))) {
-        batch_sum(i) += child_output(i);
-      }
-    }
-    xt::noalias(result) = batch_sum;
+    state.buffer.push(values);
+    for (std::size_t i = 0; i < nstock; ++i)
+      if (!std::isnan(values[i])) sum[i] += values[i];
+    simd::copy(sum.data(), result.data(), nstock);
   }
-
-public:
   using AdUnaryOp::AdUnaryOp;
 };
 

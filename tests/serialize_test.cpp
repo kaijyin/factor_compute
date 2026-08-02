@@ -2,9 +2,6 @@
 #include <cstdio>
 #include <gtest/gtest.h>
 #include <unordered_map>
-#include <xtensor/xrandom.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xview.hpp>
 
 #include "Checkpoint.hpp"
 #include "executor_test_adapter.h"
@@ -24,8 +21,8 @@ bool AreEqual(double a, double b)
 TEST(Serialize, TsMeanOp)
 {
   // 创建测试所需的数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   // 创建第一个 TestExecutorAdapter 实例
   TestExecutorAdapter tree(nstock);
@@ -35,8 +32,8 @@ TEST(Serialize, TsMeanOp)
   // 运行一半的时间点来填充树的内部状态
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -62,8 +59,8 @@ TEST(Serialize, TsMeanOp)
 
   // 继续为两个树提供相同的输入数据，并比较输出
   for (int i = halfway_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -85,8 +82,8 @@ TEST(Serialize, ExpandingNstockTest)
 
   // 创建测试所需的数据
   // 注意：数据维度应足够大以适应扩展后的股票数量
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, expanded_nstock}, 0, 1);
 
   // 创建使用初始股票数量的 TestExecutorAdapter 实例
   TestExecutorAdapter tree(initial_nstock);
@@ -97,15 +94,15 @@ TEST(Serialize, ExpandingNstockTest)
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
     // 提取初始股票数量的数据
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))}};
     ExecuteTree(tree, values);
   }
 
   // 保存最后一次更新的输出结果，用于后续比较
-  std::unordered_map<std::string, xt::xtensor<double, 1>> last_values{
+  std::unordered_map<std::string, std::span<const double>> last_values{
       {"open",
-       xt::view(open, halfway_point - 1, xt::range(0, initial_nstock))}};
+       test_support::view(open, halfway_point - 1, test_support::range(0, initial_nstock))}};
   auto last_output_original = ExecuteTree(tree, last_values);
 
   // 使用Checkpoint序列化TestExecutorAdapter
@@ -131,12 +128,12 @@ TEST(Serialize, ExpandingNstockTest)
   // 继续为两个树提供相同的输入数据，但扩展树接收更多股票数据
   for (int i = halfway_point; i < timestamp; i++) {
     // 原始树仍使用初始股票数量
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values_original{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values_original{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))}};
 
     // 扩展树使用全部扩展股票数量
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values_expanded{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values_expanded{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values_original);
     auto expanded_output = ExecuteTree(expanded_tree, values_expanded);
@@ -160,8 +157,8 @@ TEST(Serialize, MultipleExpansionTest)
   int final_nstock = 120;
 
   // 创建足够大的测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, final_nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, final_nstock}, 0, 1);
 
   // 表达式使用多个操作符以测试复杂情况
   std::string expression = "ts_ema(ts_std(@open, " + std::to_string(window) +
@@ -173,8 +170,8 @@ TEST(Serialize, MultipleExpansionTest)
 
   int first_point = timestamp / 4;
   for (int i = 0; i < first_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))}};
     ExecuteTree(initial_tree, values);
   }
 
@@ -203,13 +200,13 @@ TEST(Serialize, MultipleExpansionTest)
   int second_point = timestamp / 2;
   for (int i = first_point; i < second_point; i++) {
     // 初始树继续接收原始数量的股票数据
-    std::unordered_map<std::string, xt::xtensor<double, 1>> initial_values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> initial_values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))}};
     ExecuteTree(initial_tree, initial_values);
 
     // 中等树接收更大数量的股票数据
-    std::unordered_map<std::string, xt::xtensor<double, 1>> middle_values{
-        {"open", xt::view(open, i, xt::range(0, middle_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> middle_values{
+        {"open", test_support::view(open, i, test_support::range(0, middle_nstock))}};
     ExecuteTree(middle_tree, middle_values);
   }
 
@@ -236,16 +233,16 @@ TEST(Serialize, MultipleExpansionTest)
 
   // 继续处理并验证结果
   for (int i = second_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> initial_values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> initial_values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))}};
     auto initial_output = ExecuteTree(initial_tree, initial_values);
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> middle_values{
-        {"open", xt::view(open, i, xt::range(0, middle_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> middle_values{
+        {"open", test_support::view(open, i, test_support::range(0, middle_nstock))}};
     auto middle_output = ExecuteTree(middle_tree, middle_values);
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> final_values{
-        {"open", xt::view(open, i, xt::range(0, final_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> final_values{
+        {"open", test_support::view(open, i, test_support::range(0, final_nstock))}};
     auto final_output = ExecuteTree(final_tree, final_values);
 
     // 验证所有重叠部分的结果一致
@@ -273,8 +270,8 @@ TEST(Serialize, ComplexOperatorTree)
       std::to_string(window) + ")";
 
   // 生成测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   // 创建原始树并处理一部分数据
   TestExecutorAdapter tree(nstock);
@@ -282,8 +279,8 @@ TEST(Serialize, ComplexOperatorTree)
 
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -309,8 +306,8 @@ TEST(Serialize, ComplexOperatorTree)
 
   // 继续处理剩余数据并验证结果
   for (int i = halfway_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -329,10 +326,10 @@ TEST(Serialize, MultiInputTree)
       std::to_string(window) + "), " + std::to_string(window) + ")";
 
   // 生成测试数据
-  xt::xtensor<double, 2> low =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, nstock}, 0, 3);
+  TestMatrix low =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix high =
+      test_support::random::randn({timestamp, nstock}, 0, 3);
 
   // 创建原始树并处理一部分数据
   TestExecutorAdapter tree(nstock);
@@ -340,9 +337,9 @@ TEST(Serialize, MultiInputTree)
 
   int checkpoint_point = timestamp / 3;
   for (int i = 0; i < checkpoint_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"low", xt::view(low, i, xt::all())},
-        {"high", xt::view(high, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"low", test_support::view(low, i, test_support::all())},
+        {"high", test_support::view(high, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -368,9 +365,9 @@ TEST(Serialize, MultiInputTree)
 
   // 继续处理并比较结果
   for (int i = checkpoint_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"low", xt::view(low, i, xt::all())},
-        {"high", xt::view(high, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"low", test_support::view(low, i, test_support::all())},
+        {"high", test_support::view(high, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -388,8 +385,8 @@ TEST(Serialize, RobustnessTest)
   std::string expression = "ts_rank(@open, " + std::to_string(window) + ")";
 
   // 生成包含一些特殊模式的数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   // 添加一些特殊数据模式
   for (int i = 0; i < timestamp; i++) {
@@ -411,8 +408,8 @@ TEST(Serialize, RobustnessTest)
 
   int checkpoint_point = timestamp / 2;
   for (int i = 0; i < checkpoint_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -438,8 +435,8 @@ TEST(Serialize, RobustnessTest)
 
   // 继续处理并比较结果
   for (int i = checkpoint_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -454,8 +451,8 @@ TEST(Serialize, RobustnessTest)
 TEST(Serialize, TsMaxOp)
 {
   // 创建测试所需的数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   // 创建第一个 TestExecutorAdapter 实例
   TestExecutorAdapter tree(nstock);
@@ -465,8 +462,8 @@ TEST(Serialize, TsMaxOp)
   // 运行一半的时间点来填充树的内部状态
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -492,8 +489,8 @@ TEST(Serialize, TsMaxOp)
 
   // 继续为两个树提供相同的输入数据，并比较输出
   for (int i = halfway_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -510,10 +507,10 @@ TEST(Serialize, TsMaxOp)
 TEST(Serialize, TsTopkMeanOp)
 {
   // 创建测试所需的数据
-  xt::xtensor<double, 2> price =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> volume =
-      xt::random::randn<double>({timestamp, nstock}, 1, 2);
+  TestMatrix price =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix volume =
+      test_support::random::randn({timestamp, nstock}, 1, 2);
 
   // 创建第一个 TestExecutorAdapter 实例
   TestExecutorAdapter tree(nstock);
@@ -525,9 +522,9 @@ TEST(Serialize, TsTopkMeanOp)
   // 运行一半的时间点来填充树的内部状态
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"price", xt::view(price, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"price", test_support::view(price, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -553,9 +550,9 @@ TEST(Serialize, TsTopkMeanOp)
 
   // 继续为两个树提供相同的输入数据，并比较输出
   for (int i = halfway_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"price", xt::view(price, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"price", test_support::view(price, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -572,8 +569,8 @@ TEST(Serialize, TsTopkMeanOp)
 TEST(Serialize, TsRankOp)
 {
   // 创建测试所需的数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   // 创建第一个 TestExecutorAdapter 实例
   TestExecutorAdapter tree(nstock);
@@ -583,8 +580,8 @@ TEST(Serialize, TsRankOp)
   // 运行一半的时间点来填充树的内部状态
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -610,8 +607,8 @@ TEST(Serialize, TsRankOp)
 
   // 继续为两个树提供相同的输入数据，并比较输出
   for (int i = halfway_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -628,8 +625,8 @@ TEST(Serialize, TsRankOp)
 TEST(Serialize, TsRankWithNaNValues)
 {
   // 测试TsRank在包含NaN值情况下的序列化
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   // 人为添加一些NaN值
   for (int i = 0; i < timestamp; i++) {
@@ -646,8 +643,8 @@ TEST(Serialize, TsRankWithNaNValues)
 
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -673,8 +670,8 @@ TEST(Serialize, TsRankWithNaNValues)
 
   // 继续测试
   for (int i = halfway_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -689,10 +686,10 @@ TEST(Serialize, TsRankWithNaNValues)
 TEST(Serialize, CombinedOperatorsTest)
 {
   // 测试组合使用这些操作符的复杂表达式
-  xt::xtensor<double, 2> price =
-      xt::random::randn<double>({timestamp, nstock}, 10, 5);
-  xt::xtensor<double, 2> volume =
-      xt::random::randn<double>({timestamp, nstock}, 100, 50);
+  TestMatrix price =
+      test_support::random::randn({timestamp, nstock}, 10, 5);
+  TestMatrix volume =
+      test_support::random::randn({timestamp, nstock}, 100, 50);
 
   TestExecutorAdapter tree(nstock);
   // 复杂表达式：结合rank、max和topk_mean
@@ -702,9 +699,9 @@ TEST(Serialize, CombinedOperatorsTest)
 
   int checkpoint_point = timestamp / 3;
   for (int i = 0; i < checkpoint_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"price", xt::view(price, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"price", test_support::view(price, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -730,9 +727,9 @@ TEST(Serialize, CombinedOperatorsTest)
 
   // 继续测试
   for (int i = checkpoint_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"price", xt::view(price, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"price", test_support::view(price, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values);
     auto restored_output = ExecuteTree(restored_tree, values);
@@ -750,10 +747,10 @@ TEST(Serialize, TsTopkMeanExpandStockTest)
   int initial_nstock = 40;
   int expanded_nstock = 80;
 
-  xt::xtensor<double, 2> price =
-      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 1);
-  xt::xtensor<double, 2> volume =
-      xt::random::randn<double>({timestamp, expanded_nstock}, 1, 2);
+  TestMatrix price =
+      test_support::random::randn({timestamp, expanded_nstock}, 0, 1);
+  TestMatrix volume =
+      test_support::random::randn({timestamp, expanded_nstock}, 1, 2);
 
   TestExecutorAdapter tree(initial_nstock);
   double ratio = 0.25;
@@ -763,9 +760,9 @@ TEST(Serialize, TsTopkMeanExpandStockTest)
 
   int halfway_point = timestamp / 2;
   for (int i = 0; i < halfway_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"price", xt::view(price, i, xt::range(0, initial_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"price", test_support::view(price, i, test_support::range(0, initial_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, initial_nstock))}};
     ExecuteTree(tree, values);
   }
 
@@ -791,13 +788,13 @@ TEST(Serialize, TsTopkMeanExpandStockTest)
 
   // 继续测试
   for (int i = halfway_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values_original{
-        {"price", xt::view(price, i, xt::range(0, initial_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values_original{
+        {"price", test_support::view(price, i, test_support::range(0, initial_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, initial_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values_expanded{
-        {"price", xt::view(price, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values_expanded{
+        {"price", test_support::view(price, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
 
     auto original_output = ExecuteTree(tree, values_original);
     auto expanded_output = ExecuteTree(expanded_tree, values_expanded);
@@ -819,10 +816,10 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest)
   int stage4_nstock = 150;  // 第四阶段股票数
 
   // 创建足够大的测试数据以支持所有阶段
-  xt::xtensor<double, 2> price =
-      xt::random::randn<double>({timestamp, stage4_nstock}, 10, 5);
-  xt::xtensor<double, 2> volume =
-      xt::random::randn<double>({timestamp, stage4_nstock}, 100, 50);
+  TestMatrix price =
+      test_support::random::randn({timestamp, stage4_nstock}, 10, 5);
+  TestMatrix volume =
+      test_support::random::randn({timestamp, stage4_nstock}, 100, 50);
 
   double ratio = 0.3;  // 选择top 30%
   std::string expression = "ts_topk_mean(@price, @volume, " +
@@ -834,9 +831,9 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest)
 
   int stage1_end = timestamp / 5;
   for (int i = 0; i < stage1_end; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"price", test_support::view(price, i, test_support::range(0, stage1_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage1_nstock))}};
     ExecuteTree(stage1_tree, values);
   }
 
@@ -863,13 +860,13 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest)
 
   int stage2_end = timestamp * 2 / 5;
   for (int i = stage1_end; i < stage2_end; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values1{
-        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values1{
+        {"price", test_support::view(price, i, test_support::range(0, stage1_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage1_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values2{
-        {"price", xt::view(price, i, xt::range(0, stage2_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage2_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values2{
+        {"price", test_support::view(price, i, test_support::range(0, stage2_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage2_nstock))}};
 
     auto output1 = ExecuteTree(stage1_tree, values1);
     auto output2 = ExecuteTree(stage2_tree, values2);
@@ -905,17 +902,17 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest)
 
   int stage3_end = timestamp * 3 / 5;
   for (int i = stage2_end; i < stage3_end; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values1{
-        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values1{
+        {"price", test_support::view(price, i, test_support::range(0, stage1_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage1_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values2{
-        {"price", xt::view(price, i, xt::range(0, stage2_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage2_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values2{
+        {"price", test_support::view(price, i, test_support::range(0, stage2_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage2_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values3{
-        {"price", xt::view(price, i, xt::range(0, stage3_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage3_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values3{
+        {"price", test_support::view(price, i, test_support::range(0, stage3_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage3_nstock))}};
 
     auto output1 = ExecuteTree(stage1_tree, values1);
     auto output2 = ExecuteTree(stage2_tree, values2);
@@ -958,21 +955,21 @@ TEST(Serialize, TsTopkMeanMultipleExpansionTest)
 
   // 最终阶段测试
   for (int i = stage3_end; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values1{
-        {"price", xt::view(price, i, xt::range(0, stage1_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage1_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values1{
+        {"price", test_support::view(price, i, test_support::range(0, stage1_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage1_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values2{
-        {"price", xt::view(price, i, xt::range(0, stage2_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage2_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values2{
+        {"price", test_support::view(price, i, test_support::range(0, stage2_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage2_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values3{
-        {"price", xt::view(price, i, xt::range(0, stage3_nstock))},
-        {"volume", xt::view(volume, i, xt::range(0, stage3_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values3{
+        {"price", test_support::view(price, i, test_support::range(0, stage3_nstock))},
+        {"volume", test_support::view(volume, i, test_support::range(0, stage3_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values4{
-        {"price", xt::view(price, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values4{
+        {"price", test_support::view(price, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
 
     auto output1 = ExecuteTree(stage1_tree, values1);
     auto output2 = ExecuteTree(stage2_tree, values2);

@@ -2,9 +2,6 @@
 #include <cstdio>
 #include <gtest/gtest.h>
 #include <unordered_map>
-#include <xtensor/xrandom.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xview.hpp>
 
 #include "executor_test_adapter.h"
 #include "test_utils.h"
@@ -26,16 +23,16 @@ TEST(Checkpoint, TsMeanOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -59,16 +56,16 @@ TEST(Checkpoint, TsMeanOpComplex)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -99,16 +96,16 @@ TEST(Checkpoint, TsStdOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -133,16 +130,16 @@ TEST(Checkpoint, TsEmaOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, nstock}, 0, 3);
+  TestMatrix high =
+      test_support::random::randn({timestamp, nstock}, 0, 3);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"high", xt::view(high, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"high", test_support::view(high, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -168,19 +165,19 @@ TEST(Checkpoint, TsFilterUpOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> low =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix low =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"low", xt::view(low, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"low", test_support::view(low, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -206,19 +203,19 @@ TEST(Checkpoint, TsFilterDownOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, nstock}, 0, 3);
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix high =
+      test_support::random::randn({timestamp, nstock}, 0, 3);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"high", xt::view(high, i, xt::all())},
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"high", test_support::view(high, i, test_support::all())},
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -242,16 +239,16 @@ TEST(Checkpoint, TsRankOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -275,16 +272,16 @@ TEST(Checkpoint, TsMaxOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, nstock}, 0, 3);
+  TestMatrix high =
+      test_support::random::randn({timestamp, nstock}, 0, 3);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"high", xt::view(high, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"high", test_support::view(high, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -308,16 +305,16 @@ TEST(Checkpoint, TsMinOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> low =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix low =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"low", xt::view(low, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"low", test_support::view(low, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -341,16 +338,16 @@ TEST(Checkpoint, TsZscoreOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -374,16 +371,16 @@ TEST(Checkpoint, TsRetOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -411,8 +408,8 @@ TEST(Checkpoint, ComplexOperatorTree)
   BuildTree(tree, expression);
 
   // Generate random input data
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
@@ -420,8 +417,8 @@ TEST(Checkpoint, ComplexOperatorTree)
 
   for (int i = 0; i < timestamp; i++) {
     // Prepare input data for the current timestamp
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
@@ -452,10 +449,10 @@ TEST(Checkpoint, MultiInputComplexTree)
   BuildTree(tree, expression);
 
   // Generate random input data
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, nstock}, 0, 3);
-  xt::xtensor<double, 2> low =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix high =
+      test_support::random::randn({timestamp, nstock}, 0, 3);
+  TestMatrix low =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
@@ -463,9 +460,9 @@ TEST(Checkpoint, MultiInputComplexTree)
 
   for (int i = 0; i < timestamp; i++) {
     // Prepare input data for the current timestamp
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"high", xt::view(high, i, xt::all())},
-        {"low", xt::view(low, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"high", test_support::view(high, i, test_support::all())},
+        {"low", test_support::view(low, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
@@ -500,10 +497,10 @@ TEST(Checkpoint, NestedOperatorsWithMultipleInputs)
   BuildTree(tree, expression);
 
   // Generate random input data
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
@@ -511,9 +508,9 @@ TEST(Checkpoint, NestedOperatorsWithMultipleInputs)
 
   for (int i = 0; i < timestamp; i++) {
     // Prepare input data for the current timestamp
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"close", xt::view(close, i, xt::all())},
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"close", test_support::view(close, i, test_support::all())},
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -543,16 +540,16 @@ TEST(Checkpoint, TsSkewOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
@@ -578,16 +575,16 @@ TEST(Checkpoint, TsKurtOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
@@ -613,16 +610,16 @@ TEST(Checkpoint, TsConcentOp)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, nstock}, 0, 3);
+  TestMatrix high =
+      test_support::random::randn({timestamp, nstock}, 0, 3);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"high", xt::view(high, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"high", test_support::view(high, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     // Save and load checkpoint at the middle of the data
@@ -650,8 +647,8 @@ TEST(Checkpoint, TsRankSpecialCases)
   BuildTree(tree, expression);
 
   // 生成包含多种特殊模式的数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   // 对于前几个股票，创建特殊数据模式以测试红黑树的各种情况
   // 1. 恒定值序列
@@ -687,8 +684,8 @@ TEST(Checkpoint, TsRankSpecialCases)
 
   // 第一阶段：处理1/3的数据
   for (int i = 0; i < timestamp / 3; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
   }
 
@@ -698,8 +695,8 @@ TEST(Checkpoint, TsRankSpecialCases)
 
   // 第二阶段：处理中间1/3的数据并验证输出
   for (int i = timestamp / 3; i < 2 * timestamp / 3; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -716,8 +713,8 @@ TEST(Checkpoint, TsRankSpecialCases)
 
   // 第三阶段：处理最后1/3的数据并验证输出
   for (int i = 2 * timestamp / 3; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -743,8 +740,8 @@ TEST(Checkpoint, TsRankAfterFullWindow)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
@@ -752,8 +749,8 @@ TEST(Checkpoint, TsRankAfterFullWindow)
 
   // 先处理足够多的数据以确保窗口填满
   for (int i = 0; i < small_window + 20; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -763,8 +760,8 @@ TEST(Checkpoint, TsRankAfterFullWindow)
 
   // 继续处理剩余数据并比较输出
   for (int i = small_window + 20; i < small_window + 100; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i % timestamp, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i % timestamp, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -788,16 +785,16 @@ TEST(Checkpoint, TsRankWithNestedOperators)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_rank_nested";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -826,10 +823,10 @@ TEST(Checkpoint, TsTopkMeanOp)
   BuildTree(tree, expression);
 
   // 生成随机测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 添加一些NaN值以测试边缘情况
   for (int i = 0; i < timestamp; i += 7) {
@@ -849,9 +846,9 @@ TEST(Checkpoint, TsTopkMeanOp)
   std::string checkpoint_file_path = "./ts_topk_mean_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -881,19 +878,19 @@ TEST(Checkpoint, TsTopkMeanOpMultiCheckpoint)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_topk_mean_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -928,10 +925,10 @@ TEST(Checkpoint, TsTopkMeanOpSpecialCases)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 特殊情况1: 恒定值
   for (int i = 0; i < timestamp; i++) {
@@ -960,9 +957,9 @@ TEST(Checkpoint, TsTopkMeanOpSpecialCases)
 
   // 确保处理足够多数据以填满窗口
   for (int i = 0; i < window + 10; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -972,9 +969,9 @@ TEST(Checkpoint, TsTopkMeanOpSpecialCases)
 
   // 继续处理并比较输出
   for (int i = window + 10; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -996,10 +993,10 @@ TEST(Checkpoint, TsBotkMeanOp)
   BuildTree(tree, expression);
 
   // 生成随机测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 添加一些NaN值以测试边缘情况
   for (int i = 0; i < timestamp; i += 7) {
@@ -1019,9 +1016,9 @@ TEST(Checkpoint, TsBotkMeanOp)
   std::string checkpoint_file_path = "./ts_botk_mean_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -1051,19 +1048,19 @@ TEST(Checkpoint, TsBotkMeanOpMultiCheckpoint)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_mean_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -1098,10 +1095,10 @@ TEST(Checkpoint, TsBotkMeanOpSpecialCases)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 特殊情况1: 恒定值
   for (int i = 0; i < timestamp; i++) {
@@ -1130,9 +1127,9 @@ TEST(Checkpoint, TsBotkMeanOpSpecialCases)
 
   // 确保处理足够多数据以填满窗口
   for (int i = 0; i < window + 10; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -1142,9 +1139,9 @@ TEST(Checkpoint, TsBotkMeanOpSpecialCases)
 
   // 继续处理并比较输出
   for (int i = window + 10; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -1167,10 +1164,10 @@ TEST(Checkpoint, TsTopkStdOp)
   BuildTree(tree, expression);
 
   // 生成随机测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 添加一些NaN值以测试边缘情况
   for (int i = 0; i < timestamp; i += 7) {
@@ -1190,9 +1187,9 @@ TEST(Checkpoint, TsTopkStdOp)
   std::string checkpoint_file_path = "./ts_topk_std_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -1222,19 +1219,19 @@ TEST(Checkpoint, TsTopkStdOpMultiCheckpoint)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_topk_std_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -1271,10 +1268,10 @@ TEST(Checkpoint, TsBotkStdOp)
   BuildTree(tree, expression);
 
   // 生成随机测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 添加一些NaN值以测试边缘情况
   for (int i = 0; i < timestamp; i += 7) {
@@ -1294,9 +1291,9 @@ TEST(Checkpoint, TsBotkStdOp)
   std::string checkpoint_file_path = "./ts_botk_std_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -1326,19 +1323,19 @@ TEST(Checkpoint, TsBotkStdOpMultiCheckpoint)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_botk_std_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -1373,10 +1370,10 @@ TEST(Checkpoint, TsBotkStdOpSpecialCases)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 特殊情况1: 恒定值
   for (int i = 0; i < timestamp; i++) {
@@ -1405,9 +1402,9 @@ TEST(Checkpoint, TsBotkStdOpSpecialCases)
 
   // 确保处理足够多数据以填满窗口
   for (int i = 0; i < window + 10; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -1417,9 +1414,9 @@ TEST(Checkpoint, TsBotkStdOpSpecialCases)
 
   // 继续处理并比较输出
   for (int i = window + 10; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -1443,10 +1440,10 @@ TEST(Checkpoint, TsFilterTopRatioOp)
   BuildTree(tree, expression);
 
   // 生成随机测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 添加一些NaN值以测试边缘情况
   for (int i = 0; i < timestamp; i += 7) {
@@ -1466,9 +1463,9 @@ TEST(Checkpoint, TsFilterTopRatioOp)
   std::string checkpoint_file_path = "./ts_filter_top_ratio_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -1499,19 +1496,19 @@ TEST(Checkpoint, TsFilterTopRatioOpMultiCheckpoint)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_top_ratio_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -1547,10 +1544,10 @@ TEST(Checkpoint, TsFilterTopRatioOpSpecialCases)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 特殊情况1: 恒定值
   for (int i = 0; i < timestamp; i++) {
@@ -1579,9 +1576,9 @@ TEST(Checkpoint, TsFilterTopRatioOpSpecialCases)
 
   // 确保处理足够多数据以填满窗口
   for (int i = 0; i < window + 10; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -1591,9 +1588,9 @@ TEST(Checkpoint, TsFilterTopRatioOpSpecialCases)
 
   // 继续处理并比较输出
   for (int i = window + 10; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -1617,10 +1614,10 @@ TEST(Checkpoint, TsFilterBotRatioOp)
   BuildTree(tree, expression);
 
   // 生成随机测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 添加一些NaN值以测试边缘情况
   for (int i = 0; i < timestamp; i += 7) {
@@ -1640,9 +1637,9 @@ TEST(Checkpoint, TsFilterBotRatioOp)
   std::string checkpoint_file_path = "./ts_filter_bot_ratio_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 2) {
@@ -1673,19 +1670,19 @@ TEST(Checkpoint, TsFilterBotRatioOpMultiCheckpoint)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
   std::string checkpoint_file_path = "./ts_filter_bot_ratio_multi_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
 
     if (i == timestamp / 3) {
@@ -1721,10 +1718,10 @@ TEST(Checkpoint, TsFilterBotRatioOpSpecialCases)
   TestExecutorAdapter tree(nstock);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
 
   // 特殊情况1: 恒定值
   for (int i = 0; i < timestamp; i++) {
@@ -1753,9 +1750,9 @@ TEST(Checkpoint, TsFilterBotRatioOpSpecialCases)
 
   // 确保处理足够多数据以填满窗口
   for (int i = 0; i < window + 10; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     ExecuteTree(tree, values);
   }
 
@@ -1765,9 +1762,9 @@ TEST(Checkpoint, TsFilterBotRatioOpSpecialCases)
 
   // 继续处理并比较输出
   for (int i = window + 10; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
     auto output = ExecuteTree(tree, values);
     auto new_output = ExecuteTree(new_tree, values);
 
@@ -1796,14 +1793,14 @@ TEST(Checkpoint, ComplexNestedExpressionWithTopkBotk)
   BuildTree(tree, expression);
 
   // 生成测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, nstock}, 0, 2);
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, nstock}, 0, 3);
-  xt::xtensor<double, 2> volume =
-      xt::random::randn<double>({timestamp, nstock}, 5, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, nstock}, 0, 2);
+  TestMatrix high =
+      test_support::random::randn({timestamp, nstock}, 0, 3);
+  TestMatrix volume =
+      test_support::random::randn({timestamp, nstock}, 5, 2);
 
   // 确保所有volume值都为正
   for (int i = 0; i < timestamp; i++) {
@@ -1817,11 +1814,11 @@ TEST(Checkpoint, ComplexNestedExpressionWithTopkBotk)
   std::string checkpoint_file_path = "./complex_topk_botk_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())},
-        {"high", xt::view(high, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())},
+        {"high", test_support::view(high, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, values);
 
@@ -1864,10 +1861,10 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest)
     BuildTree(tree, expression);
 
     // 生成随机测试数据
-    xt::xtensor<double, 2> open =
-        xt::random::randn<double>({timestamp, nstock}, 0, 1);
-    xt::xtensor<double, 2> close =
-        xt::random::randn<double>({timestamp, nstock}, 0, 2);
+    TestMatrix open =
+        test_support::random::randn({timestamp, nstock}, 0, 1);
+    TestMatrix close =
+        test_support::random::randn({timestamp, nstock}, 0, 2);
 
     TestExecutorAdapter new_tree(nstock);
     BuildTree(new_tree, expression);
@@ -1881,9 +1878,9 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest)
       // 循环使用数据
       int data_idx = i % timestamp;
 
-      std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-          {"open", xt::view(open, data_idx, xt::all())},
-          {"close", xt::view(close, data_idx, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> values{
+          {"open", test_support::view(open, data_idx, test_support::all())},
+          {"close", test_support::view(close, data_idx, test_support::all())}};
 
       auto output = ExecuteTree(tree, values);
 
@@ -1918,9 +1915,9 @@ TEST(Checkpoint, MultiWindowSizesTopkBotkTest)
     for (int i = 0; i < process_length; i++) {
       int data_idx = i % timestamp;
 
-      std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-          {"open", xt::view(open, data_idx, xt::all())},
-          {"close", xt::view(close, data_idx, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> values{
+          {"open", test_support::view(open, data_idx, test_support::all())},
+          {"close", test_support::view(close, data_idx, test_support::all())}};
 
       auto output = ExecuteTree(botk_tree, values);
 
@@ -1952,23 +1949,23 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest)
   BuildTree(tree, expression);
 
   // 生成各种分布的测试数据
-  xt::xtensor<double, 2> open = xt::zeros<double>({timestamp, nstock});
-  xt::xtensor<double, 2> close = xt::zeros<double>({timestamp, nstock});
+  TestMatrix open(timestamp, nstock);
+  TestMatrix close(timestamp, nstock);
 
   // 分组：为不同股票设置不同数据分布
   // 组1: 正态分布
   for (int i = 0; i < timestamp; i++) {
     for (int j = 0; j < nstock / 4; j++) {
-      open(i, j) = xt::random::randn<double>({1})(0);
-      close(i, j) = xt::random::randn<double>({1})(0);
+      open(i, j) = test_support::random::normal_scalar();
+      close(i, j) = test_support::random::normal_scalar();
     }
   }
 
   // 组2: 均匀分布
   for (int i = 0; i < timestamp; i++) {
     for (int j = nstock / 4; j < nstock / 2; j++) {
-      open(i, j) = xt::random::rand<double>({1})(0);
-      close(i, j) = xt::random::rand<double>({1})(0);
+      open(i, j) = test_support::random::uniform_scalar();
+      close(i, j) = test_support::random::uniform_scalar();
     }
   }
 
@@ -1976,8 +1973,8 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest)
   for (int i = 0; i < timestamp; i++) {
     for (int j = nstock / 2; j < 3 * nstock / 4; j++) {
       // 模拟指数分布 -log(1-U)，U为均匀分布
-      double u1 = xt::random::rand<double>({1})(0);
-      double u2 = xt::random::rand<double>({1})(0);
+      double u1 = test_support::random::uniform_scalar();
+      double u2 = test_support::random::uniform_scalar();
       if (u1 > 0.01) open(i, j) = -std::log(1 - u1);
       if (u2 > 0.01) close(i, j) = -std::log(1 - u2);
     }
@@ -1992,10 +1989,10 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest)
         close(i, j) = -100.0;  // 极小值
       } else if (i % 7 == 0) {
         open(i, j) = std::numeric_limits<double>::quiet_NaN();  // NaN
-        close(i, j) = xt::random::randn<double>({1})(0);
+        close(i, j) = test_support::random::normal_scalar();
       } else {
-        open(i, j) = xt::random::randn<double>({1})(0) * 10;  // 放大的正态分布
-        close(i, j) = xt::random::rand<double>({1})(0) * 5;  // 放大的均匀分布
+        open(i, j) = test_support::random::normal_scalar() * 10;  // 放大的正态分布
+        close(i, j) = test_support::random::uniform_scalar() * 5;  // 放大的均匀分布
       }
     }
   }
@@ -2005,9 +2002,9 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest)
   std::string checkpoint_file_path = "./mixed_distributions_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, values);
 
@@ -2039,9 +2036,9 @@ TEST(Checkpoint, DifferentDistributionsTopkBotkTest)
       "./mixed_distributions_botk_checkpoint";
 
   for (int i = 0; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(botk_tree, values);
 
@@ -2074,10 +2071,10 @@ TEST(Checkpoint, StabilityStressTest)
   BuildTree(tree, expression);
 
   // 生成随机测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({stress_timestamp, nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({stress_timestamp, nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({stress_timestamp, nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({stress_timestamp, nstock}, 0, 2);
 
   TestExecutorAdapter new_tree(nstock);
   BuildTree(new_tree, expression);
@@ -2087,9 +2084,9 @@ TEST(Checkpoint, StabilityStressTest)
   int checkpoint_interval = 1000;
 
   for (int i = 0; i < stress_timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, values);
 
@@ -2102,9 +2099,9 @@ TEST(Checkpoint, StabilityStressTest)
       for (int k = 1; k <= 100; k++) {
         if (i + k >= stress_timestamp) break;
 
-        std::unordered_map<std::string, xt::xtensor<double, 1>> next_values{
-            {"open", xt::view(open, i + k, xt::all())},
-            {"close", xt::view(close, i + k, xt::all())}};
+        std::unordered_map<std::string, std::span<const double>> next_values{
+            {"open", test_support::view(open, i + k, test_support::all())},
+            {"close", test_support::view(close, i + k, test_support::all())}};
 
         auto original_output = ExecuteTree(tree, next_values);
         auto loaded_output = ExecuteTree(new_tree, next_values);
@@ -2137,9 +2134,9 @@ TEST(Checkpoint, StabilityStressTest)
   int botk_checkpoint_interval = 1500;
 
   for (int i = 0; i < stress_timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(botk_tree, values);
 
@@ -2150,9 +2147,9 @@ TEST(Checkpoint, StabilityStressTest)
       for (int k = 1; k <= 100; k++) {
         if (i + k >= stress_timestamp) break;
 
-        std::unordered_map<std::string, xt::xtensor<double, 1>> next_values{
-            {"open", xt::view(open, i + k, xt::all())},
-            {"close", xt::view(close, i + k, xt::all())}};
+        std::unordered_map<std::string, std::span<const double>> next_values{
+            {"open", test_support::view(open, i + k, test_support::all())},
+            {"close", test_support::view(close, i + k, test_support::all())}};
 
         auto original_output = ExecuteTree(botk_tree, next_values);
         auto loaded_output = ExecuteTree(new_botk_tree, next_values);
@@ -2179,10 +2176,10 @@ TEST(Checkpoint, FileStorageStockExpansionTest)
   int expanded_nstock = 60;
 
   // 创建足够大的测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, expanded_nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, expanded_nstock}, 0, 2);
 
   std::string expression = "ts_mean(@open, " + std::to_string(window) + ")";
   std::string checkpoint_file_path = "./stock_expansion_checkpoint.bin";
@@ -2193,8 +2190,8 @@ TEST(Checkpoint, FileStorageStockExpansionTest)
 
   int checkpoint_point = timestamp / 2;
   for (int i = 0; i < checkpoint_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))}};
     ExecuteTree(initial_tree, values);
   }
 
@@ -2209,12 +2206,12 @@ TEST(Checkpoint, FileStorageStockExpansionTest)
   // 继续处理数据并验证结果
   for (int i = checkpoint_point; i < timestamp; i++) {
     // 原始树使用初始股票数量
-    std::unordered_map<std::string, xt::xtensor<double, 1>> initial_values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> initial_values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))}};
 
     // 扩展树使用完整股票数量
-    std::unordered_map<std::string, xt::xtensor<double, 1>> expanded_values{
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> expanded_values{
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto initial_output = ExecuteTree(initial_tree, initial_values);
     auto expanded_output = ExecuteTree(expanded_tree, expanded_values);
@@ -2241,10 +2238,10 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest)
   int stage3_nstock = 100;
 
   // 创建足够大的测试数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, stage3_nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, stage3_nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, stage3_nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, stage3_nstock}, 0, 2);
 
   std::string expression = "ts_std(@close, " + std::to_string(window) + ")";
   std::string checkpoint1_path = "./multi_expansion_checkpoint1.bin";
@@ -2256,8 +2253,8 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest)
 
   int stage1_end = timestamp / 3;
   for (int i = 0; i < stage1_end; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"close", xt::view(close, i, xt::range(0, stage1_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"close", test_support::view(close, i, test_support::range(0, stage1_nstock))}};
     ExecuteTree(stage1_tree, values);
   }
 
@@ -2271,11 +2268,11 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest)
 
   int stage2_end = timestamp * 2 / 3;
   for (int i = stage1_end; i < stage2_end; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> stage1_values{
-        {"close", xt::view(close, i, xt::range(0, stage1_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> stage1_values{
+        {"close", test_support::view(close, i, test_support::range(0, stage1_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> stage2_values{
-        {"close", xt::view(close, i, xt::range(0, stage2_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> stage2_values{
+        {"close", test_support::view(close, i, test_support::range(0, stage2_nstock))}};
 
     auto stage1_output = ExecuteTree(stage1_tree, stage1_values);
     auto stage2_output = ExecuteTree(stage2_tree, stage2_values);
@@ -2297,14 +2294,14 @@ TEST(Checkpoint, FileStorageMultipleStockExpansionTest)
 
   // 最终阶段测试
   for (int i = stage2_end; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> stage1_values{
-        {"close", xt::view(close, i, xt::range(0, stage1_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> stage1_values{
+        {"close", test_support::view(close, i, test_support::range(0, stage1_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> stage2_values{
-        {"close", xt::view(close, i, xt::range(0, stage2_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> stage2_values{
+        {"close", test_support::view(close, i, test_support::range(0, stage2_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> stage3_values{
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> stage3_values{
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto stage1_output = ExecuteTree(stage1_tree, stage1_values);
     auto stage2_output = ExecuteTree(stage2_tree, stage2_values);
@@ -2336,12 +2333,12 @@ TEST(Checkpoint, FileStorageComplexExpressionStockExpansionTest)
   int large_nstock = 75;
 
   // 创建多个输入数据
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, large_nstock}, 0, 1);
-  xt::xtensor<double, 2> high =
-      xt::random::randn<double>({timestamp, large_nstock}, 0, 3);
-  xt::xtensor<double, 2> low =
-      xt::random::randn<double>({timestamp, large_nstock}, 0, 1);
+  TestMatrix open =
+      test_support::random::randn({timestamp, large_nstock}, 0, 1);
+  TestMatrix high =
+      test_support::random::randn({timestamp, large_nstock}, 0, 3);
+  TestMatrix low =
+      test_support::random::randn({timestamp, large_nstock}, 0, 1);
 
   // 复杂嵌套表达式
   std::string expression = "ts_mean(ts_filter_up(@high, ts_ema(@low, " +
@@ -2356,10 +2353,10 @@ TEST(Checkpoint, FileStorageComplexExpressionStockExpansionTest)
 
   int checkpoint_point = timestamp / 2;
   for (int i = 0; i < checkpoint_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::range(0, small_nstock))},
-        {"high", xt::view(high, i, xt::range(0, small_nstock))},
-        {"low", xt::view(low, i, xt::range(0, small_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::range(0, small_nstock))},
+        {"high", test_support::view(high, i, test_support::range(0, small_nstock))},
+        {"low", test_support::view(low, i, test_support::range(0, small_nstock))}};
     ExecuteTree(small_tree, values);
   }
 
@@ -2373,15 +2370,15 @@ TEST(Checkpoint, FileStorageComplexExpressionStockExpansionTest)
 
   // 继续处理并验证
   for (int i = checkpoint_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> small_values{
-        {"open", xt::view(open, i, xt::range(0, small_nstock))},
-        {"high", xt::view(high, i, xt::range(0, small_nstock))},
-        {"low", xt::view(low, i, xt::range(0, small_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> small_values{
+        {"open", test_support::view(open, i, test_support::range(0, small_nstock))},
+        {"high", test_support::view(high, i, test_support::range(0, small_nstock))},
+        {"low", test_support::view(low, i, test_support::range(0, small_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> large_values{
-        {"open", xt::view(open, i, xt::all())},
-        {"high", xt::view(high, i, xt::all())},
-        {"low", xt::view(low, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> large_values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"high", test_support::view(high, i, test_support::all())},
+        {"low", test_support::view(low, i, test_support::all())}};
 
     auto small_output = ExecuteTree(small_tree, small_values);
     auto large_output = ExecuteTree(large_tree, large_values);
@@ -2403,10 +2400,10 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest)
   int initial_nstock = 40;
   int expanded_nstock = 80;
 
-  xt::xtensor<double, 2> open =
-      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 1);
-  xt::xtensor<double, 2> close =
-      xt::random::randn<double>({timestamp, expanded_nstock}, 0, 2);
+  TestMatrix open =
+      test_support::random::randn({timestamp, expanded_nstock}, 0, 1);
+  TestMatrix close =
+      test_support::random::randn({timestamp, expanded_nstock}, 0, 2);
 
   double ratio = 0.3;
   std::string topk_expression = "ts_topk_mean(@open, @close, " +
@@ -2423,9 +2420,9 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest)
 
   int checkpoint_point = timestamp / 2;
   for (int i = 0; i < checkpoint_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))},
-        {"close", xt::view(close, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))},
+        {"close", test_support::view(close, i, test_support::range(0, initial_nstock))}};
     ExecuteTree(topk_initial_tree, values);
   }
 
@@ -2443,9 +2440,9 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest)
 
   // 重新处理数据用于botk
   for (int i = 0; i < checkpoint_point; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))},
-        {"close", xt::view(close, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))},
+        {"close", test_support::view(close, i, test_support::range(0, initial_nstock))}};
     ExecuteTree(botk_initial_tree, values);
   }
 
@@ -2459,13 +2456,13 @@ TEST(Checkpoint, FileStorageTopkBotkStockExpansionTest)
 
   // 继续处理并验证两种操作符
   for (int i = checkpoint_point; i < timestamp; i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> initial_values{
-        {"open", xt::view(open, i, xt::range(0, initial_nstock))},
-        {"close", xt::view(close, i, xt::range(0, initial_nstock))}};
+    std::unordered_map<std::string, std::span<const double>> initial_values{
+        {"open", test_support::view(open, i, test_support::range(0, initial_nstock))},
+        {"close", test_support::view(close, i, test_support::range(0, initial_nstock))}};
 
-    std::unordered_map<std::string, xt::xtensor<double, 1>> expanded_values{
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> expanded_values{
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     // 测试topk
     auto topk_initial_output = ExecuteTree(topk_initial_tree, initial_values);

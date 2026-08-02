@@ -2,10 +2,9 @@
 #include <cereal/archives/binary.hpp>
 #include <cereal/types/string.hpp>
 #include <string>
-#include <xtensor/xbuilder.hpp>
-#include <xtensor/xtensor.hpp>
 
 #include "baseoperator.h"
+#include "simd/kernel.h"
 #include "utils/stringutils.h"
 
 namespace factor_compute {
@@ -34,7 +33,8 @@ class ConstantOp : public BaseOperator {
 private:
   void Update(const OpInput &input, OpOutput &output) override final
   {
-    output.GetColumn().fill(constant_value_);
+    auto column = output.GetColumn();
+    simd::fill(column.data(), column.size(), constant_value_);
   }
 
 public:

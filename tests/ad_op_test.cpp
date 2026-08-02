@@ -3,9 +3,6 @@
 #include <gtest/gtest.h>
 #include <limits>
 #include <unordered_map>
-#include <xtensor/xrandom.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xview.hpp>
 
 #include "executor_test_adapter.h"
 #include "test_utils.h"
@@ -29,7 +26,7 @@ TEST(ad_mean, test)
   BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   // 逐行更新并计算预期结果
   for (size_t i = 0; i < timestamp; i += batch_per_day) {
@@ -37,8 +34,8 @@ TEST(ad_mean, test)
       if (i + cur_batch >= timestamp) {
         break;
       }
-      std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-          {"open", xt::view(open, i + cur_batch, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> input_data = {
+          {"open", test_support::view(open, i + cur_batch, test_support::all())}};
       auto output = ExecuteTree(tree, input_data);
       int day = i / batch_per_day;
       //   如果窗口不足,使用
@@ -84,7 +81,7 @@ TEST(ad_sum, test)
   BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   // 逐行更新并计算预期结果
   for (size_t i = 0; i < timestamp; i += batch_per_day) {
@@ -92,8 +89,8 @@ TEST(ad_sum, test)
       if (i + cur_batch >= timestamp) {
         break;
       }
-      std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-          {"open", xt::view(open, i + cur_batch, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> input_data = {
+          {"open", test_support::view(open, i + cur_batch, test_support::all())}};
       auto output = ExecuteTree(tree, input_data);
       int day = i / batch_per_day;
       //   如果窗口不足,使用

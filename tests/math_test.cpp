@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 #include <unordered_map>
-#include <xtensor/xmath.hpp>
-#include <xtensor/xtensor.hpp>
 
 #include "executor_test_adapter.h"
 #include "test_utils.h"
@@ -18,16 +16,16 @@ TEST(Relu, MathTest)
   std::string expression = "relu(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected =
-        xt::maximum(xt::view(open, i, xt::all()), 0.0);
-    expected = xt::where(xt::isnan(xt::view(open, i, xt::all())),
+    std::vector<double> expected =
+        test_support::maximum(test_support::view(open, i, test_support::all()), 0.0);
+    expected = test_support::where(test_support::isnan(test_support::view(open, i, test_support::all())),
                          std::numeric_limits<double>::quiet_NaN(), expected);
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -49,23 +47,23 @@ TEST(If, MathTest)
   std::string expression = "if(@open,@close,@volume)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> volume =
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix volume =
       generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())},
-        {"volume", xt::view(volume, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())},
+        {"volume", test_support::view(volume, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto open_row = xt::view(open, i, xt::all());
-    auto close_row = xt::view(close, i, xt::all());
-    auto volume_row = xt::view(volume, i, xt::all());
+    auto open_row = test_support::view(open, i, test_support::all());
+    auto close_row = test_support::view(close, i, test_support::all());
+    auto volume_row = test_support::view(volume, i, test_support::all());
 
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(open_row[j])) {
         expected[j] = std::numeric_limits<double>::quiet_NaN();
@@ -95,14 +93,14 @@ TEST(Constant, MathTest)
   std::string expression = "add(@open,-1.5)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::view(open, i, xt::all()) - 1.5;
+    std::vector<double> expected = test_support::view(open, i, test_support::all()) - 1.5;
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -124,17 +122,17 @@ TEST(Greater, MathTest)
   std::string expression = "greater(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::greater(
-        xt::view(open, i, xt::all()), xt::view(close, i, xt::all()));
+    std::vector<double> expected = test_support::greater(
+        test_support::view(open, i, test_support::all()), test_support::view(close, i, test_support::all()));
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -155,17 +153,17 @@ TEST(Less, MathTest)
   std::string expression = "less(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected =
-        xt::less(xt::view(open, i, xt::all()), xt::view(close, i, xt::all()));
+    std::vector<double> expected =
+        test_support::less(test_support::view(open, i, test_support::all()), test_support::view(close, i, test_support::all()));
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -186,17 +184,17 @@ TEST(Add, MathTest)
   std::string expression = "add(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected =
-        xt::view(open, i, xt::all()) + xt::view(close, i, xt::all());
+    std::vector<double> expected =
+        test_support::view(open, i, test_support::all()) + test_support::view(close, i, test_support::all());
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -218,17 +216,17 @@ TEST(Subtract, MathTest)
   std::string expression = "subtract(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected =
-        xt::view(open, i, xt::all()) - xt::view(close, i, xt::all());
+    std::vector<double> expected =
+        test_support::view(open, i, test_support::all()) - test_support::view(close, i, test_support::all());
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -250,17 +248,17 @@ TEST(Multiply, MathTest)
   std::string expression = "multiply(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected =
-        xt::view(open, i, xt::all()) * xt::view(close, i, xt::all());
+    std::vector<double> expected =
+        test_support::view(open, i, test_support::all()) * test_support::view(close, i, test_support::all());
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -282,17 +280,17 @@ TEST(Divide, MathTest)
   std::string expression = "divide(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected =
-        xt::view(open, i, xt::all()) / xt::view(close, i, xt::all());
+    std::vector<double> expected =
+        test_support::view(open, i, test_support::all()) / test_support::view(close, i, test_support::all());
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -315,23 +313,23 @@ TEST(Divide2, MathTest)
   BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   // 逐行更新并计算预期结果
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
-    auto open_row = xt::view(open, i, xt::all());
-    auto close_row = xt::view(close, i, xt::all());
+    auto open_row = test_support::view(open, i, test_support::all());
+    auto close_row = test_support::view(close, i, test_support::all());
 
-    xt::xtensor<double, 1> expected =
-        xt::full_like(open_row, std::numeric_limits<double>::quiet_NaN());
+    std::vector<double> expected =
+        test_support::full_like(open_row, std::numeric_limits<double>::quiet_NaN());
 
     for (size_t j = 0; j < nstock; j++) {
       double x = open_row[j];
@@ -368,14 +366,14 @@ TEST(Abs, MathTest)
   std::string expression = "abs(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::abs(xt::view(open, i, xt::all()));
+    std::vector<double> expected = test_support::abs(test_support::view(open, i, test_support::all()));
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -397,14 +395,14 @@ TEST(Log1p, MathTest)
   std::string expression = "log1p(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::log1p(xt::view(open, i, xt::all()));
+    std::vector<double> expected = test_support::log1p(test_support::view(open, i, test_support::all()));
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -426,14 +424,14 @@ TEST(Sqrt, MathTest)
   std::string expression = "sqrt(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::sqrt(xt::view(open, i, xt::all()));
+    std::vector<double> expected = test_support::sqrt(test_support::view(open, i, test_support::all()));
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -455,14 +453,14 @@ TEST(Expm1, MathTest)
   std::string expression = "expm1(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::expm1(xt::view(open, i, xt::all()));
+    std::vector<double> expected = test_support::expm1(test_support::view(open, i, test_support::all()));
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -484,14 +482,14 @@ TEST(Minus, MathTest)
   std::string expression = "minus(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = -xt::view(open, i, xt::all());
+    std::vector<double> expected = -test_support::view(open, i, test_support::all());
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -513,14 +511,14 @@ TEST(Power2, MathTest)
   std::string expression = "power2(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::pow(xt::view(open, i, xt::all()), 2);
+    std::vector<double> expected = test_support::pow(test_support::view(open, i, test_support::all()), 2);
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -542,14 +540,14 @@ TEST(Power3, MathTest)
   std::string expression = "power3(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::pow(xt::view(open, i, xt::all()), 3);
+    std::vector<double> expected = test_support::pow(test_support::view(open, i, test_support::all()), 3);
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -571,14 +569,14 @@ TEST(Power4, MathTest)
   std::string expression = "power4(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::pow(xt::view(open, i, xt::all()), 4);
+    std::vector<double> expected = test_support::pow(test_support::view(open, i, test_support::all()), 4);
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -601,17 +599,17 @@ TEST(Positive, MathTest)
   BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   // 逐行更新并计算预期结果
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
-    xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
+    std::vector<double> expected = test_support::view(open, i, test_support::all());
     for (auto &v : expected) {
       if (v < 0) {
         v = std::numeric_limits<double>::quiet_NaN();
@@ -640,17 +638,17 @@ TEST(Negative, MathTest)
   BuildTree(tree, expression);
 
   // 生成随机数据并插入 NaN 值
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   // 逐行更新并计算预期结果
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
-    xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
+    std::vector<double> expected = test_support::view(open, i, test_support::all());
     for (auto &v : expected) {
       if (v > 0) {
         v = std::numeric_limits<double>::quiet_NaN();
@@ -677,14 +675,14 @@ TEST(Null, MathTest)
   std::string expression = "null(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
+    std::vector<double> expected = test_support::view(open, i, test_support::all());
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -706,16 +704,16 @@ TEST(Inverse, MathTest)
   std::string expression = "inverse(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // 计算预期结果
-    xt::xtensor<double, 1> expected = xt::view(open, i, xt::all());
+    std::vector<double> expected = test_support::view(open, i, test_support::all());
     for (auto &v : expected) {
       if (v == 0 || std::isnan(v)) {
         v = std::numeric_limits<double>::quiet_NaN();
@@ -745,20 +743,20 @@ TEST(CsZscore, MathTest)
   std::string expression = "cs_zscore(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Calculate mean and standard deviation
-    auto row = xt::view(open, i, xt::all());
-    double mean = xt::nanmean(row)();
-    double stddev = xt::nanstd(row)();
+    auto row = test_support::view(open, i, test_support::all());
+    double mean = test_support::nanmean(row)();
+    double stddev = test_support::nanstd(row)();
 
-    xt::xtensor<double, 1> expected = (row - mean) / stddev;
+    std::vector<double> expected = (row - mean) / stddev;
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -780,17 +778,17 @@ TEST(CsDemean, MathTest)
   std::string expression = "cs_demean(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Calculate the mean
-    auto row = xt::view(open, i, xt::all());
-    double mean = xt::nanmean(row)();
+    auto row = test_support::view(open, i, test_support::all());
+    double mean = test_support::nanmean(row)();
 
     auto expected = row - mean;
     for (size_t j = 0; j < nstock; j++) {
@@ -813,22 +811,22 @@ TEST(CsMean, MathTest)
   std::string expression = "cs_mean(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Calculate the mean
-    auto row = xt::view(open, i, xt::all());
-    double mean = xt::nanmean(row)();
+    auto row = test_support::view(open, i, test_support::all());
+    double mean = test_support::nanmean(row)();
 
     // Create expected result - all non-NaN values are replaced with the mean
-    xt::xtensor<double, 1> expected = row;
-    auto not_nan_mask = !xt::isnan(row);
-    expected = xt::where(not_nan_mask, mean, expected);
+    std::vector<double> expected = row;
+    auto not_nan_mask = !test_support::isnan(row);
+    expected = test_support::where(not_nan_mask, mean, expected);
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -850,22 +848,22 @@ TEST(CsStd, MathTest)
   std::string expression = "cs_std(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Calculate the standard deviation
-    auto row = xt::view(open, i, xt::all());
-    double stddev = xt::nanstd(row)();
+    auto row = test_support::view(open, i, test_support::all());
+    double stddev = test_support::nanstd(row)();
 
     // Create expected result - all non-NaN values are replaced with the std
-    xt::xtensor<double, 1> expected = row;
-    auto not_nan_mask = !xt::isnan(row);
-    expected = xt::where(not_nan_mask, stddev, expected);
+    std::vector<double> expected = row;
+    auto not_nan_mask = !test_support::isnan(row);
+    expected = test_support::where(not_nan_mask, stddev, expected);
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -887,16 +885,16 @@ TEST(CsSum, MathTest)
   std::string expression = "cs_sum(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Calculate sum manually
-    auto row = xt::view(open, i, xt::all());
+    auto row = test_support::view(open, i, test_support::all());
     double sum = 0.0;
 
     // Compute sum of non-NaN values
@@ -907,9 +905,9 @@ TEST(CsSum, MathTest)
     }
 
     // Create expected result - all non-NaN values are replaced with the sum
-    xt::xtensor<double, 1> expected = row;
-    auto not_nan_mask = !xt::isnan(row);
-    expected = xt::where(not_nan_mask, sum, expected);
+    std::vector<double> expected = row;
+    auto not_nan_mask = !test_support::isnan(row);
+    expected = test_support::where(not_nan_mask, sum, expected);
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -931,28 +929,28 @@ TEST(CsMinMax, MathTest)
   std::string expression = "cs_minmax(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Calculate the position values manually
-    auto row = xt::view(open, i, xt::all());
-    auto not_nan_mask = !xt::isnan(row);
+    auto row = test_support::view(open, i, test_support::all());
+    auto not_nan_mask = !test_support::isnan(row);
 
     // Create expected result
-    xt::xtensor<double, 1> expected = row;
+    std::vector<double> expected = row;
 
     // Calculate min-max only if we have valid data
-    if (xt::any(not_nan_mask)) {
+    if (test_support::any(not_nan_mask)) {
       // Create vector of valid values
       std::vector<double> valid_values;
       for (size_t j = 0; j < nstock; j++) {
-        if (!std::isnan(row(j))) {
-          valid_values.push_back(row(j));
+        if (!std::isnan(row[j])) {
+          valid_values.push_back(row[j]);
         }
       }
 
@@ -965,15 +963,15 @@ TEST(CsMinMax, MathTest)
       // Apply min-max scaling
       if (min_val != max_val) {
         for (size_t j = 0; j < nstock; j++) {
-          if (!std::isnan(row(j))) {
-            expected(j) = (row(j) - min_val) / (max_val - min_val);
+          if (!std::isnan(row[j])) {
+            expected[j] = (row[j] - min_val) / (max_val - min_val);
           }
         }
       } else {
         // If all values are the same, set to 0.5
         for (size_t j = 0; j < nstock; j++) {
-          if (!std::isnan(row(j))) {
-            expected(j) = 0.5;
+          if (!std::isnan(row[j])) {
+            expected[j] = 0.5;
           }
         }
       }
@@ -1000,26 +998,26 @@ TEST(CsWinsorize, MathTest)
   std::string expression = "cs_winsorize(@open,2.0)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Calculate winsorized values manually
-    auto row = xt::view(open, i, xt::all());
-    auto not_nan_mask = !xt::isnan(row);
+    auto row = test_support::view(open, i, test_support::all());
+    auto not_nan_mask = !test_support::isnan(row);
 
     // Create expected result
-    xt::xtensor<double, 1> expected = row;
+    std::vector<double> expected = row;
 
     // Calculate bounds only if we have valid data
-    if (xt::any(not_nan_mask)) {
+    if (test_support::any(not_nan_mask)) {
       // Calculate mean and standard deviation
-      double mean = xt::nanmean(row)();
-      double stddev = xt::nanstd(row)();
+      double mean = test_support::nanmean(row)();
+      double stddev = test_support::nanstd(row)();
 
       // Calculate upper and lower bounds (2.0 standard deviations)
       double upper_bound = mean + 2.0 * stddev;
@@ -1027,11 +1025,11 @@ TEST(CsWinsorize, MathTest)
 
       // Apply winsorizing
       for (size_t j = 0; j < nstock; j++) {
-        if (!std::isnan(row(j))) {
-          if (row(j) > upper_bound) {
-            expected(j) = upper_bound;
-          } else if (row(j) < lower_bound) {
-            expected(j) = lower_bound;
+        if (!std::isnan(row[j])) {
+          if (row[j] > upper_bound) {
+            expected[j] = upper_bound;
+          } else if (row[j] < lower_bound) {
+            expected[j] = lower_bound;
           }
           // If within bounds, keep original value
         }
@@ -1059,14 +1057,14 @@ TEST(CsRank, MathTest)
   std::string expression = "cs_rank(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto row = xt::view(open, i, xt::all());
+    auto row = test_support::view(open, i, test_support::all());
 
     // Verify basic properties of the rank transformation
     bool has_valid_data = false;
@@ -1128,19 +1126,19 @@ TEST(Imbalance, MathTest)
   std::string expression = "imbalance(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    xt::xtensor<double, 1> expected =
-        (xt::view(open, i, xt::all()) - xt::view(close, i, xt::all())) /
-        (xt::abs(xt::view(open, i, xt::all())) +
-         xt::abs(xt::view(close, i, xt::all())));
+    std::vector<double> expected =
+        (test_support::view(open, i, test_support::all()) - test_support::view(close, i, test_support::all())) /
+        (test_support::abs(test_support::view(open, i, test_support::all())) +
+         test_support::abs(test_support::view(close, i, test_support::all())));
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(expected[j])) {
@@ -1162,19 +1160,19 @@ TEST(CsOLSRes, MathTest)
   std::string expression = "cs_ols_res(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
     // Get the row data for this iteration
-    auto x_row = xt::view(open, i, xt::all());
-    auto y_row = xt::view(close, i, xt::all());
+    auto x_row = test_support::view(open, i, test_support::all());
+    auto y_row = test_support::view(close, i, test_support::all());
 
     // For manual verification, calculate expected OLS residuals
     double x_sum = 0.0, y_sum = 0.0, xy_sum = 0.0, x_sq_sum = 0.0;
@@ -1228,20 +1226,20 @@ TEST(CsGroupDemean, MathTest)
   std::string expression = "cs_group_demean(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto group_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto group_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     std::fill(expected.begin(), expected.end(),
               std::numeric_limits<double>::quiet_NaN());
 
@@ -1298,20 +1296,20 @@ TEST(CsGroupRank, MathTest)
   std::string expression = "cs_group_rank(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto group_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto group_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     std::fill(expected.begin(), expected.end(),
               std::numeric_limits<double>::quiet_NaN());
 
@@ -1374,20 +1372,20 @@ TEST(CsGroupMinMax, MathTest)
   std::string expression = "cs_group_minmax(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto group_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto group_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     std::fill(expected.begin(), expected.end(),
               std::numeric_limits<double>::quiet_NaN());
 
@@ -1460,20 +1458,20 @@ TEST(CsGroupZscore, MathTest)
   std::string expression = "cs_group_zscore(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto group_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto group_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     std::fill(expected.begin(), expected.end(),
               std::numeric_limits<double>::quiet_NaN());
 
@@ -1550,20 +1548,20 @@ TEST(CsGroupMean, MathTest)
   std::string expression = "cs_group_mean(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto group_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto group_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     std::fill(expected.begin(), expected.end(),
               std::numeric_limits<double>::quiet_NaN());
 
@@ -1621,20 +1619,20 @@ TEST(CsGroupSum, MathTest)
   std::string expression = "cs_group_sum(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto group_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto group_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     std::fill(expected.begin(), expected.end(),
               std::numeric_limits<double>::quiet_NaN());
 
@@ -1691,20 +1689,20 @@ TEST(CsGroupStd, MathTest)
   std::string expression = "cs_group_std(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto group_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto group_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = xt::zeros<double>({nstock});
+    std::vector<double> expected = test_support::zeros<double>({nstock});
     std::fill(expected.begin(), expected.end(),
               std::numeric_limits<double>::quiet_NaN());
 
@@ -1774,20 +1772,20 @@ TEST(CsMask, MathTest)
   std::string expression = "mask(@open,@close)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
-  xt::xtensor<double, 2> close = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix close = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())},
-        {"close", xt::view(close, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())},
+        {"close", test_support::view(close, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto x_data = xt::view(open, i, xt::all());
-    auto mask_data = xt::view(close, i, xt::all());
+    auto x_data = test_support::view(open, i, test_support::all());
+    auto mask_data = test_support::view(close, i, test_support::all());
 
     // Calculate expected result
-    xt::xtensor<double, 1> expected = x_data;
+    std::vector<double> expected = x_data;
 
     // Apply mask condition: if mask_value <= 0 or is NaN, set result to NaN
     for (size_t j = 0; j < mask_data.size(); ++j) {
@@ -1819,19 +1817,19 @@ TEST(Symlog1p, MathTest)
   std::string expression = "symlog1p(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto input_data_row = xt::view(open, i, xt::all());
+    auto input_data_row = test_support::view(open, i, test_support::all());
 
     // Calculate expected result: log1p(abs(x))*sign(x)
     // Initialize with NaN values to ensure proper NaN handling
-    xt::xtensor<double, 1> expected =
-        xt::full_like(input_data_row, std::numeric_limits<double>::quiet_NaN());
+    std::vector<double> expected =
+        test_support::full_like(input_data_row, std::numeric_limits<double>::quiet_NaN());
 
     for (size_t j = 0; j < input_data_row.size(); ++j) {
       double x = input_data_row[j];
@@ -1866,19 +1864,19 @@ TEST(Sign, MathTest)
   std::string expression = "sign(@open)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < open.shape(0); i++) {
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto input_data_row = xt::view(open, i, xt::all());
+    auto input_data_row = test_support::view(open, i, test_support::all());
 
     // Calculate expected result: sign(x)
     // Initialize with NaN values to ensure proper NaN handling
-    xt::xtensor<double, 1> expected =
-        xt::full_like(input_data_row, std::numeric_limits<double>::quiet_NaN());
+    std::vector<double> expected =
+        test_support::full_like(input_data_row, std::numeric_limits<double>::quiet_NaN());
 
     for (size_t j = 0; j < input_data_row.size(); ++j) {
       double x = input_data_row[j];
@@ -1912,18 +1910,18 @@ TEST(CsQuantilize, MathTest)
     std::string expression = "cs_quantilize(@open,10)";
     BuildTree(tree, expression);
 
-    xt::xtensor<double, 2> open =
+    TestMatrix open =
         generate_2d_tensor(timestamp, nstock, num_nan);
 
     for (size_t i = 0; i < open.shape(0); i++) {
-      std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-          {"open", xt::view(open, i, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> input_data = {
+          {"open", test_support::view(open, i, test_support::all())}};
 
       auto output = ExecuteTree(tree, input_data);
-      auto input_data_row = xt::view(open, i, xt::all());
+      auto input_data_row = test_support::view(open, i, test_support::all());
 
       // Calculate expected result for quantilization with 10 bins
-      xt::xtensor<double, 1> expected = xt::full_like(
+      std::vector<double> expected = test_support::full_like(
           input_data_row, std::numeric_limits<double>::quiet_NaN());
 
       // Collect non-NaN values and their indices
@@ -1976,11 +1974,11 @@ TEST(ConstantOnly, MathTest)
   std::string expression = std::to_string(constant_value);
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
 
@@ -2015,15 +2013,15 @@ TEST(ConstantArithmetic, MathTest)
         test_case.op + "(@open," + std::to_string(test_case.constant) + ")";
     BuildTree(tree, expression);
 
-    xt::xtensor<double, 2> open =
+    TestMatrix open =
         generate_2d_tensor(timestamp, nstock, num_nan);
 
     for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
-      std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-          {"open", xt::view(open, i, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> input_data = {
+          {"open", test_support::view(open, i, test_support::all())}};
 
       auto output = ExecuteTree(tree, input_data);
-      auto row = xt::view(open, i, xt::all());
+      auto row = test_support::view(open, i, test_support::all());
 
       for (size_t j = 0; j < nstock; j++) {
         if (std::isnan(row[j])) {
@@ -2060,15 +2058,15 @@ TEST(SpecialConstants, MathTest)
     std::string expression = "multiply(@open," + std::to_string(constant) + ")";
     BuildTree(tree, expression);
 
-    xt::xtensor<double, 2> open =
+    TestMatrix open =
         generate_2d_tensor(timestamp, nstock, num_nan);
 
     for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
-      std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-          {"open", xt::view(open, i, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> input_data = {
+          {"open", test_support::view(open, i, test_support::all())}};
 
       auto output = ExecuteTree(tree, input_data);
-      auto row = xt::view(open, i, xt::all());
+      auto row = test_support::view(open, i, test_support::all());
 
       for (size_t j = 0; j < nstock; j++) {
         if (std::isnan(row[j])) {
@@ -2103,15 +2101,15 @@ TEST(ComplexConstantExpressions, MathTest)
     TestExecutorAdapter tree(nstock);
     BuildTree(tree, test_case.first);
 
-    xt::xtensor<double, 2> open =
+    TestMatrix open =
         generate_2d_tensor(timestamp, nstock, num_nan);
 
     for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
-      std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-          {"open", xt::view(open, i, xt::all())}};
+      std::unordered_map<std::string, std::span<const double>> input_data = {
+          {"open", test_support::view(open, i, test_support::all())}};
 
       auto output = ExecuteTree(tree, input_data);
-      auto row = xt::view(open, i, xt::all());
+      auto row = test_support::view(open, i, test_support::all());
 
       for (size_t j = 0; j < nstock; j++) {
         if (std::isnan(row[j])) {
@@ -2137,14 +2135,14 @@ TEST(MultipleConstants, MathTest)
   std::string expression = "add(multiply(@open,2.5),3.7)";
   BuildTree(tree, expression);
 
-  xt::xtensor<double, 2> open = generate_2d_tensor(timestamp, nstock, num_nan);
+  TestMatrix open = generate_2d_tensor(timestamp, nstock, num_nan);
 
   for (size_t i = 0; i < 5; i++) {  // 只测试前几行，提高效率
-    std::unordered_map<std::string, xt::xtensor<double, 1>> input_data = {
-        {"open", xt::view(open, i, xt::all())}};
+    std::unordered_map<std::string, std::span<const double>> input_data = {
+        {"open", test_support::view(open, i, test_support::all())}};
 
     auto output = ExecuteTree(tree, input_data);
-    auto row = xt::view(open, i, xt::all());
+    auto row = test_support::view(open, i, test_support::all());
 
     for (size_t j = 0; j < nstock; j++) {
       if (std::isnan(row[j])) {

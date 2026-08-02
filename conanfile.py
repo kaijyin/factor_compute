@@ -38,8 +38,6 @@ class FactorComputeConan(ConanFile):
 
     def requirements(self):
         self.requires("cereal/1.3.2")
-        self.requires("xsimd/13.0.0")
-        self.requires("xtensor/0.25.0")
         if self.options.with_python:
             self.requires("pybind11/2.10.0")
         if self.options.with_tests:
@@ -98,6 +96,7 @@ class FactorComputeConan(ConanFile):
                 dst=python_package,
                 keep_path=False,
             )
+
             copy(
                 self,
                 "factor_compute*.pyd",
@@ -120,6 +119,7 @@ class FactorComputeConan(ConanFile):
         )
         self.cpp_info.includedirs = ["include/factor_compute"]
         self.cpp_info.libs = ["factor_compute"]
+        self.cpp_info.cxxflags = ["-mavx2"]
         if self.options.with_python:
             self.runenv_info.prepend_path(
                 "PYTHONPATH", os.path.join(self.package_folder, "lib", "python")

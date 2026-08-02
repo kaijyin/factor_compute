@@ -1,6 +1,7 @@
 #pragma once
 #include <cereal/archives/binary.hpp>
 #include <cereal/types/deque.hpp>
+#include <cereal/types/utility.hpp>
 #include <cereal/types/map.hpp>
 #include <cereal/types/unordered_set.hpp>
 #include <cereal/types/vector.hpp>
@@ -14,19 +15,13 @@
 #include <typeinfo>
 #include <unordered_set>
 #include <vector>
-#include <xtensor/xbuilder.hpp>
-#include <xtensor/xmath.hpp>
-#include <xtensor/xnoalias.hpp>
-#include <xtensor/xpad.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xtensor_forward.hpp>
-#include <xtensor/xview.hpp>
 
 #include "baseoperator.h"
 #include "utils/floatutils.h"
 #include "utils/mathutils.h"
 #include "utils/rank_red_black_tree.h"
 #include "utils/ringbuffer.h"
+#include "simd/kernel.h"
 #include "utils/stringutils.h"
 
 namespace factor_compute {
@@ -147,10 +142,11 @@ public:
     auto &buffer = GetState().buffer;
 
     if (!buffer.is_full()) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
     } else {
       auto first_index = buffer.first_index();
-      xt::noalias(result) = buffer.data(first_index);
+      const auto delayed = buffer.data(first_index);
+      simd::copy(delayed.data(), result.data(), result.size());
     }
     buffer.push(child_output);
   }
@@ -172,10 +168,12 @@ public:
     auto &buffer = GetState().buffer;
 
     if (!buffer.is_full()) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
     } else {
       auto first_index = buffer.first_index();
-      xt::noalias(result) = child_output - buffer.data(first_index);
+      const auto delayed = buffer.data(first_index);
+      simd::subtract(child_output.data(), delayed.data(), result.data(),
+                     result.size());
     }
     buffer.push(child_output);
   }
@@ -197,12 +195,13 @@ public:
     auto &buffer = GetState().buffer;
 
     if (!buffer.is_full()) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
     } else {
       auto first_index = buffer.first_index();
-      xt::xtensor<double, 1> first_value = buffer.data(first_index);
-      xt::noalias(result) =
-          MathUtils::safe_divide(child_output, first_value) - 1.0;
+      const auto first_value = buffer.data(first_index);
+      simd::safe_divide(child_output.data(), first_value.data(), result.data(),
+                        result.size(), std::numeric_limits<double>::quiet_NaN());
+      for (double &value : result) value -= 1.0;
     }
     buffer.push(child_output);
   }
@@ -213,10 +212,10 @@ public:
 
 struct TsSumOpState : public TsUnaryState {
   TsSumOpState(int window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{}))
   {
   }
-  xt::xtensor<double, 1> sum;
+  std::vector<double> sum;
   template <class Archive>
   void serialize(Archive &ar)
   {
@@ -227,7 +226,7 @@ struct TsSumOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
+    expand_vector(sum, nstock, 0.0);
   }
 };
 
@@ -243,20 +242,20 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
         }
       }
     }
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
       }
     }
 
     for (size_t i = 0; i < sum.size(); ++i) {
-      result(i) = sum(i);
+      result[i] = sum[i];
     }
   }
 
@@ -265,12 +264,12 @@ public:
 };
 
 struct TsMeanState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<int> count;
 
   TsMeanState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
   template <class Archive>
@@ -283,8 +282,8 @@ struct TsMeanState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 class TsMeanOp : public TsUnaryOp<TsMeanOp, TsMeanState> {
@@ -300,24 +299,24 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          count[i] -= 1;
         }
       }
     }
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        count[i] += 1;
       }
     }
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        result(i) = sum(i) / count(i);
+      if (count[i] > 0) {
+        result[i] = sum[i] / count[i];
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -327,12 +326,12 @@ public:
 };
 
 struct TsDemeanOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<int> count;
 
   TsDemeanOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -346,8 +345,8 @@ struct TsDemeanOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -365,26 +364,26 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          count[i] -= 1;
         }
       }
     }
 
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        count[i] += 1;
       }
     }
 
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        result(i) = child_output(i) - (sum(i) / count(i));
+      if (count[i] > 0) {
+        result[i] = child_output[i] - (sum[i] / count[i]);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -394,14 +393,14 @@ public:
 };
 
 struct TsStdOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<double, 1> sum_of_squares;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<double> sum_of_squares;
+  std::vector<int> count;
 
   TsStdOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      sum_of_squares(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      sum_of_squares(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
   template <class Archive>
@@ -414,9 +413,9 @@ struct TsStdOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(sum_of_squares, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(sum_of_squares, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -434,35 +433,35 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          sum_of_squares(i) -= replace(i) * replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          sum_of_squares[i] -= replace[i] * replace[i];
+          count[i] -= 1;
         }
       }
     }
 
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        sum_of_squares(i) += child_output(i) * child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        sum_of_squares[i] += child_output[i] * child_output[i];
+        count[i] += 1;
       }
     }
 
     if (buffer.size() < 2) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        double mean = sum(i) / count(i);
-        double variance = (sum_of_squares(i) - sum(i) * mean) / count(i);
-        result(i) = std::sqrt(variance);
+      if (count[i] > 0) {
+        double mean = sum[i] / count[i];
+        double variance = (sum_of_squares[i] - sum[i] * mean) / count[i];
+        result[i] = std::sqrt(variance);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -472,15 +471,15 @@ public:
 };
 
 struct TsSkewOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
-  xt::xtensor<double, 1> sum_x3;  // Sum of X^3
-  xt::xtensor<int, 1> count;  // Count of valid elements
+  std::vector<double> sum_x;  // Sum of X
+  std::vector<double> sum_x2;  // Sum of X^2
+  std::vector<double> sum_x3;  // Sum of X^3
+  std::vector<int> count;  // Count of valid elements
 
   TsSkewOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_x2(xt::zeros<double>({nstock})), sum_x3(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_x2(std::vector<double>(nstock, double{})), sum_x3(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -494,10 +493,10 @@ struct TsSkewOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_x3, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(sum_x3, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -519,11 +518,11 @@ public:
     if (buffer.is_full()) {
       auto old_value = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < old_value.size(); ++i) {
-        if (!std::isnan(old_value(i))) {
-          sum_x(i) -= old_value(i);
-          sum_x2(i) -= old_value(i) * old_value(i);
-          sum_x3(i) -= old_value(i) * old_value(i) * old_value(i);
-          count(i) -= 1;
+        if (!std::isnan(old_value[i])) {
+          sum_x[i] -= old_value[i];
+          sum_x2[i] -= old_value[i] * old_value[i];
+          sum_x3[i] -= old_value[i] * old_value[i] * old_value[i];
+          count[i] -= 1;
         }
       }
     }
@@ -531,37 +530,37 @@ public:
     // Add new values
     buffer.push(input_data);
     for (size_t i = 0; i < input_data.size(); ++i) {
-      if (!std::isnan(input_data(i))) {
-        sum_x(i) += input_data(i);
-        sum_x2(i) += input_data(i) * input_data(i);
-        sum_x3(i) += input_data(i) * input_data(i) * input_data(i);
-        count(i) += 1;
+      if (!std::isnan(input_data[i])) {
+        sum_x[i] += input_data[i];
+        sum_x2[i] += input_data[i] * input_data[i];
+        sum_x3[i] += input_data[i] * input_data[i] * input_data[i];
+        count[i] += 1;
       }
     }
 
     if (!buffer.is_full()) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean = sum_x(i) / count(i);
-        double variance = (sum_x2(i) / count(i)) - (mean * mean);
+      if (count[i] >= 2) {
+        double mean = sum_x[i] / count[i];
+        double variance = (sum_x2[i] / count[i]) - (mean * mean);
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
-          double m3 = (sum_x3(i) / count(i)) -
-              3 * mean * (sum_x2(i) / count(i)) + 2 * mean * mean * mean;
+          double m3 = (sum_x3[i] / count[i]) -
+              3 * mean * (sum_x2[i] / count[i]) + 2 * mean * mean * mean;
           if (FloatUtils::isLess(stddev, 1e-9)) {
-            result(i) = std::numeric_limits<double>::quiet_NaN();
+            result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
-            result(i) = m3 / (stddev * stddev * stddev);
+            result[i] = m3 / (stddev * stddev * stddev);
           }
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -571,14 +570,14 @@ public:
 };
 
 struct TsNeoSkewOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<double, 1> sum_of_squares;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<double> sum_of_squares;
+  std::vector<int> count;
 
   TsNeoSkewOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      sum_of_squares(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      sum_of_squares(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -592,9 +591,9 @@ struct TsNeoSkewOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(sum_of_squares, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(sum_of_squares, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -616,10 +615,10 @@ public:
     if (buffer.is_full()) {
       auto old_value = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < n_stocks; ++i) {
-        if (!std::isnan(old_value(i))) {
-          sum(i) -= old_value(i);
-          sum_of_squares(i) -= old_value(i) * old_value(i);
-          count(i) -= 1;
+        if (!std::isnan(old_value[i])) {
+          sum[i] -= old_value[i];
+          sum_of_squares[i] -= old_value[i] * old_value[i];
+          count[i] -= 1;
         }
       }
     }
@@ -627,25 +626,25 @@ public:
     // Add new values
     buffer.push(input_data);
     for (size_t i = 0; i < n_stocks; ++i) {
-      if (!std::isnan(input_data(i))) {
-        sum(i) += input_data(i);
-        sum_of_squares(i) += input_data(i) * input_data(i);
-        count(i) += 1;
+      if (!std::isnan(input_data[i])) {
+        sum[i] += input_data[i];
+        sum_of_squares[i] += input_data[i] * input_data[i];
+        count[i] += 1;
       }
     }
 
     if (!buffer.is_full()) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     for (size_t i = 0; i < n_stocks; ++i) {
-      if (count(i) >= 2) {
-        double mean = sum(i) / count(i);
-        double variance = (sum_of_squares(i) / count(i)) - (mean * mean);
+      if (count[i] >= 2) {
+        double mean = sum[i] / count[i];
+        double variance = (sum_of_squares[i] / count[i]) - (mean * mean);
         double stddev = std::sqrt(variance);
         if (FloatUtils::isLess(stddev, 1e-9)) {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
           continue;
         }
         int window = GetWindow();
@@ -658,7 +657,7 @@ public:
           }
         }
         if (normalized_values.size() == 0) {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
           continue;
         }
         // 对归一化值进行排序
@@ -671,9 +670,9 @@ public:
         }
         double mean_of_cumulative_sum =
             sum_of_cumulative_sum / normalized_values.size();
-        result(i) = mean_of_cumulative_sum * 100;
+        result[i] = mean_of_cumulative_sum * 100;
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -683,16 +682,16 @@ public:
 };
 
 struct TsKurtOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
-  xt::xtensor<double, 1> sum_x3;  // Sum of X^3
-  xt::xtensor<double, 1> sum_x4;  // Sum of X^4
-  xt::xtensor<int, 1> count;  // Count of valid elements
+  std::vector<double> sum_x;  // Sum of X
+  std::vector<double> sum_x2;  // Sum of X^2
+  std::vector<double> sum_x3;  // Sum of X^3
+  std::vector<double> sum_x4;  // Sum of X^4
+  std::vector<int> count;  // Count of valid elements
 
   TsKurtOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_x2(xt::zeros<double>({nstock})), sum_x3(xt::zeros<double>({nstock})),
-      sum_x4(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_x2(std::vector<double>(nstock, double{})), sum_x3(std::vector<double>(nstock, double{})),
+      sum_x4(std::vector<double>(nstock, double{})), count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -706,11 +705,11 @@ struct TsKurtOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_x3, nstock, 0.0);
-    expand_tensor(sum_x4, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(sum_x3, nstock, 0.0);
+    expand_vector(sum_x4, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -733,13 +732,13 @@ public:
     if (buffer.is_full()) {
       auto old_value = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < old_value.size(); ++i) {
-        if (!std::isnan(old_value(i))) {
-          sum_x(i) -= old_value(i);
-          sum_x2(i) -= old_value(i) * old_value(i);
-          sum_x3(i) -= old_value(i) * old_value(i) * old_value(i);
-          sum_x4(i) -=
-              old_value(i) * old_value(i) * old_value(i) * old_value(i);
-          count(i) -= 1;
+        if (!std::isnan(old_value[i])) {
+          sum_x[i] -= old_value[i];
+          sum_x2[i] -= old_value[i] * old_value[i];
+          sum_x3[i] -= old_value[i] * old_value[i] * old_value[i];
+          sum_x4[i] -=
+              old_value[i] * old_value[i] * old_value[i] * old_value[i];
+          count[i] -= 1;
         }
       }
     }
@@ -747,42 +746,42 @@ public:
     // Add new values
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum_x(i) += child_output(i);
-        sum_x2(i) += child_output(i) * child_output(i);
-        sum_x3(i) += child_output(i) * child_output(i) * child_output(i);
-        sum_x4(i) += child_output(i) * child_output(i) * child_output(i) *
-            child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum_x[i] += child_output[i];
+        sum_x2[i] += child_output[i] * child_output[i];
+        sum_x3[i] += child_output[i] * child_output[i] * child_output[i];
+        sum_x4[i] += child_output[i] * child_output[i] * child_output[i] *
+            child_output[i];
+        count[i] += 1;
       }
     }
 
     if (!buffer.is_full()) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     // Calculate kurtosis
     for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean = sum_x(i) / count(i);
-        double variance = (sum_x2(i) / count(i)) - (mean * mean);
+      if (count[i] >= 2) {
+        double mean = sum_x[i] / count[i];
+        double variance = (sum_x2[i] / count[i]) - (mean * mean);
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
-          double m4 = (sum_x4(i) / count(i)) -
-              4 * mean * (sum_x3(i) / count(i)) +
-              6 * mean * mean * (sum_x2(i) / count(i)) -
+          double m4 = (sum_x4[i] / count[i]) -
+              4 * mean * (sum_x3[i] / count[i]) +
+              6 * mean * mean * (sum_x2[i] / count[i]) -
               3 * mean * mean * mean * mean;
           if (FloatUtils::isLess(stddev, 1e-9)) {
-            result(i) = std::numeric_limits<double>::quiet_NaN();
+            result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
-            result(i) = m4 / (stddev * stddev * stddev * stddev);
+            result[i] = m4 / (stddev * stddev * stddev * stddev);
           }
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -792,12 +791,12 @@ public:
 };
 
 struct TsConcentOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum_abs;  // 仅存储每只股票绝对值总和
-  xt::xtensor<int, 1> valid_count;  // 有效值计数
+  std::vector<double> sum_abs;  // 仅存储每只股票绝对值总和
+  std::vector<int> valid_count;  // 有效值计数
 
   TsConcentOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum_abs(xt::zeros<double>({nstock})),
-      valid_count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum_abs(std::vector<double>(nstock, double{})),
+      valid_count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -811,8 +810,8 @@ struct TsConcentOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_abs, nstock, 0.0);
-    expand_tensor(valid_count, nstock, 0);
+    expand_vector(sum_abs, nstock, 0.0);
+    expand_vector(valid_count, nstock, 0);
   }
 };
 
@@ -831,9 +830,9 @@ public:
     if (buffer.is_full()) {
       auto old_value = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < child_output.size(); ++i) {
-        if (!std::isnan(old_value(i))) {
-          sum_abs(i) -= std::abs(old_value(i));
-          valid_count(i) -= 1;
+        if (!std::isnan(old_value[i])) {
+          sum_abs[i] -= std::abs(old_value[i]);
+          valid_count[i] -= 1;
         }
       }
     }
@@ -841,9 +840,9 @@ public:
     // 添加新值到buffer和sum_abs
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum_abs(i) += std::abs(child_output(i));
-        valid_count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum_abs[i] += std::abs(child_output[i]);
+        valid_count[i] += 1;
       }
     }
 
@@ -851,13 +850,13 @@ public:
 
     for (size_t i = 0; i < child_output.size(); ++i) {
       // 如果没有有效值或sum_abs接近0，返回NaN或0
-      if (valid_count(i) == 0) {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+      if (valid_count[i] == 0) {
+        result[i] = std::numeric_limits<double>::quiet_NaN();
         continue;
       }
 
-      if (FloatUtils::isLess(sum_abs(i), 1e-9)) {
-        result(i) = 0.0;
+      if (FloatUtils::isLess(sum_abs[i], 1e-9)) {
+        result[i] = 0.0;
         continue;
       }
 
@@ -870,12 +869,12 @@ public:
       for (size_t j = 0; j < size; ++j) {
         double val = buffer.at((first_idx + j) % size, i);
         if (!std::isnan(val)) {
-          double normalized = std::abs(val) / sum_abs(i);
+          double normalized = std::abs(val) / sum_abs[i];
           sum_squares += normalized * normalized;
         }
       }
 
-      result(i) = sum_squares;
+      result[i] = sum_squares;
     }
   }
 
@@ -884,14 +883,14 @@ public:
 };
 
 struct TsMeanstdOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<double, 1> sum_of_squares;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<double> sum_of_squares;
+  std::vector<int> count;
 
   TsMeanstdOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      sum_of_squares(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      sum_of_squares(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -905,9 +904,9 @@ struct TsMeanstdOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(sum_of_squares, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(sum_of_squares, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -926,38 +925,39 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          sum_of_squares(i) -= replace(i) * replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          sum_of_squares[i] -= replace[i] * replace[i];
+          count[i] -= 1;
         }
       }
     }
 
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        sum_of_squares(i) += child_output(i) * child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        sum_of_squares[i] += child_output[i] * child_output[i];
+        count[i] += 1;
       }
     }
 
-    xt::xtensor<double, 1> mean_value = xt::zeros<double>({count.size()});
-    xt::xtensor<double, 1> std_value = xt::zeros<double>({count.size()});
+    std::vector<double> mean_value = std::vector<double>(count.size(), double{});
+    std::vector<double> std_value = std::vector<double>(count.size(), double{});
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        mean_value(i) = sum(i) / count(i);
+      if (count[i] > 0) {
+        mean_value[i] = sum[i] / count[i];
         double variance =
-            (sum_of_squares(i) - sum(i) * sum(i) / count(i)) / count(i);
-        std_value(i) = std::sqrt(variance);
+            (sum_of_squares[i] - sum[i] * sum[i] / count[i]) / count[i];
+        std_value[i] = std::sqrt(variance);
       } else {
-        mean_value(i) = std::numeric_limits<double>::quiet_NaN();
-        std_value(i) = std::numeric_limits<double>::quiet_NaN();
+        mean_value[i] = std::numeric_limits<double>::quiet_NaN();
+        std_value[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
 
-    xt::noalias(result) = MathUtils::safe_divide(mean_value, std_value);
+    simd::safe_divide(mean_value.data(), std_value.data(), result.data(),
+                      result.size(), std::numeric_limits<double>::quiet_NaN());
   }
 
 public:
@@ -965,12 +965,12 @@ public:
 };
 
 struct TsMomOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<int> count;
 
   TsMomOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -984,8 +984,8 @@ struct TsMomOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -1002,30 +1002,31 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          count[i] -= 1;
         }
       }
     }
 
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        count[i] += 1;
       }
     }
 
-    xt::xtensor<double, 1> mean_value = xt::zeros<double>({count.size()});
+    std::vector<double> mean_value = std::vector<double>(count.size(), double{});
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        mean_value(i) = sum(i) / count(i);
+      if (count[i] > 0) {
+        mean_value[i] = sum[i] / count[i];
       } else {
-        mean_value(i) = std::numeric_limits<double>::quiet_NaN();
+        mean_value[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
-    xt::noalias(result) = MathUtils::safe_divide(child_output, mean_value);
+    simd::safe_divide(child_output.data(), mean_value.data(), result.data(),
+                      result.size(), std::numeric_limits<double>::quiet_NaN());
   }
 
 public:
@@ -1033,12 +1034,12 @@ public:
 };
 
 struct TsEmaOpState : public BaseState {
-  xt::xtensor<double, 1> current_ema;
+  std::vector<double> current_ema;
   std::vector<bool> has_value;
   std::vector<size_t> nan_counts;
 
   TsEmaOpState(size_t window, size_t nstock) :
-      current_ema(xt::zeros<double>({nstock})),
+      current_ema(std::vector<double>(nstock, double{})),
       has_value(std::vector<bool>(nstock, false)),
       nan_counts(std::vector<size_t>(nstock, 0))
   {
@@ -1051,7 +1052,7 @@ struct TsEmaOpState : public BaseState {
   }
   void ExpandStockNumber(size_t nstock) override final
   {
-    expand_tensor(current_ema, nstock, 0.0);
+    expand_vector(current_ema, nstock, 0.0);
     has_value.resize(nstock, false);
     nan_counts.resize(nstock, 0);
   }
@@ -1073,7 +1074,7 @@ public:
 
     // Update EMA for each stock
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (std::isnan(child_output(i))) {
+      if (std::isnan(child_output[i])) {
         // If current input is NaN
         nan_counts[i]++;  // Increment NaN counter
 
@@ -1081,13 +1082,13 @@ public:
         if (nan_counts[i] >= FORGETTING_WINDOW) {
           // Reset state if we've seen too many consecutive NaNs
           has_value[i] = false;
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         } else if (has_value[i]) {
           // If we still have a valid history, keep previous value
-          result(i) = current_ema[i];
+          result[i] = current_ema[i];
         } else {
           // No valid history
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
         // Current input is not NaN, reset NaN counter
@@ -1095,15 +1096,15 @@ public:
 
         if (!has_value[i]) {
           // First valid observation, EMA starts with this value
-          current_ema[i] = child_output(i);
+          current_ema[i] = child_output[i];
           has_value[i] = true;
-          result(i) = child_output(i);
+          result[i] = child_output[i];
         } else {
           // Apply EMA formula: new_ema = alpha * current_value + (1 - alpha)
           // * previous_ema
           current_ema[i] =
-              alpha * child_output(i) + (1.0 - alpha) * current_ema[i];
-          result(i) = current_ema[i];
+              alpha * child_output[i] + (1.0 - alpha) * current_ema[i];
+          result[i] = current_ema[i];
         }
       }
     }
@@ -1135,7 +1136,7 @@ struct TsRankOpState : public TsUnaryState {
       for (size_t i = 0; i < nstock; ++i) {
         rank_trees[i].clear();
         for (size_t j = 0; j < size; ++j) {
-          double value = buffer.data((first_idx + j) % size)(i);
+          double value = buffer.data((first_idx + j) % size)[i];
           if (!std::isnan(value)) {
             rank_trees[i].insert(value);
           }
@@ -1162,12 +1163,12 @@ public:
     auto &buffer = GetState().buffer;
     auto &rank_trees = GetState().rank_trees;
 
-    result.fill(std::numeric_limits<double>::quiet_NaN());
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < child_output.size(); ++i) {
-        double oldest_value = replace(i);
+        double oldest_value = replace[i];
         if (!std::isnan(oldest_value)) {
           auto [removed, last] = rank_trees[i].remove(oldest_value);
           if (!removed) {
@@ -1185,12 +1186,12 @@ public:
     // Process each stock
     for (size_t i = 0; i < child_output.size(); ++i) {
       // Skip if current value is NaN
-      if (std::isnan(child_output(i))) {
+      if (std::isnan(child_output[i])) {
         continue;
       }
 
       // 获取当前值
-      double current_value = child_output(i);
+      double current_value = child_output[i];
       rank_trees[i].insert(current_value);
       // 插入当前值到红黑树并获取排名
       auto [less_than_count, equal_count] =
@@ -1202,14 +1203,14 @@ public:
       if (total_nodes > 1) {
         // 检查当前值是否是最大值
         if (less_than_count + equal_count == total_nodes) {
-          result(i) = 1.0;  // 最高排名
+          result[i] = 1.0;  // 最高排名
         } else {
           // 归一化到[0,1]范围
-          result(i) = static_cast<double>(less_than_count) / total_nodes;
+          result[i] = static_cast<double>(less_than_count) / total_nodes;
         }
       } else {
         // 只有当前值，返回0
-        result(i) = 0.0;
+        result[i] = 0.0;
       }
     }
   }
@@ -1232,7 +1233,7 @@ public:
     auto &buffer = GetState().buffer;
 
     // 初始化结果向量，用NaN填充
-    result.fill(std::numeric_limits<double>::quiet_NaN());
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
 
     // 将新数据添加到缓冲区
     buffer.push(child_output);
@@ -1263,12 +1264,12 @@ public:
     // 计算加速度：x_t - 2*x_{t-window} + x_{t-2*window}
     for (size_t i = 0; i < result.size(); ++i) {
       // 检查是否有NaN值
-      if (std::isnan(current_data(i)) || std::isnan(prev_data(i)) ||
-          std::isnan(prev_prev_data(i))) {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+      if (std::isnan(current_data[i]) || std::isnan(prev_data[i]) ||
+          std::isnan(prev_prev_data[i])) {
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       } else {
         // 二阶差分计算
-        result(i) = current_data(i) - 2.0 * prev_data(i) + prev_prev_data(i);
+        result[i] = current_data[i] - 2.0 * prev_data[i] + prev_prev_data[i];
       }
     }
   }
@@ -1309,12 +1310,12 @@ public:
     auto &current_index = GetState().current_index;
 
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
+      if (!std::isnan(child_output[i])) {
         while (!deques[i].empty() &&
-               deques[i].back().first <= child_output(i)) {
+               deques[i].back().first <= child_output[i]) {
           deques[i].pop_back();
         }
-        deques[i].emplace_back(child_output(i), current_index);
+        deques[i].emplace_back(child_output[i], current_index);
       }
 
       while (!deques[i].empty() &&
@@ -1323,9 +1324,9 @@ public:
       }
 
       if (!deques[i].empty()) {
-        result(i) = deques[i].front().first;
+        result[i] = deques[i].front().first;
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
 
@@ -1367,12 +1368,12 @@ public:
     auto &current_index = GetState().current_index;
 
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
+      if (!std::isnan(child_output[i])) {
         while (!deques[i].empty() &&
-               deques[i].back().first >= child_output(i)) {
+               deques[i].back().first >= child_output[i]) {
           deques[i].pop_back();
         }
-        deques[i].emplace_back(child_output(i), current_index);
+        deques[i].emplace_back(child_output[i], current_index);
       }
 
       while (!deques[i].empty() &&
@@ -1381,9 +1382,9 @@ public:
       }
 
       if (!deques[i].empty()) {
-        result(i) = deques[i].front().first;
+        result[i] = deques[i].front().first;
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
 
@@ -1394,14 +1395,14 @@ public:
   using TsUnaryOp::TsUnaryOp;
 };
 struct TsZscoreOpState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<double, 1> sum_of_squares;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<double> sum_of_squares;
+  std::vector<int> count;
 
   TsZscoreOpState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      sum_of_squares(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      sum_of_squares(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
   template <class Archive>
@@ -1413,9 +1414,9 @@ struct TsZscoreOpState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(sum_of_squares, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(sum_of_squares, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 class TsZscoreOp : public TsUnaryOp<TsZscoreOp, TsZscoreOpState> {
@@ -1433,38 +1434,40 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          sum_of_squares(i) -= replace(i) * replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          sum_of_squares[i] -= replace[i] * replace[i];
+          count[i] -= 1;
         }
       }
     }
 
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        sum_of_squares(i) += child_output(i) * child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        sum_of_squares[i] += child_output[i] * child_output[i];
+        count[i] += 1;
       }
     }
 
-    xt::xtensor<double, 1> mean = xt::zeros<double>({count.size()});
-    xt::xtensor<double, 1> stddev = xt::zeros<double>({count.size()});
+    std::vector<double> mean = std::vector<double>(count.size(), double{});
+    std::vector<double> stddev = std::vector<double>(count.size(), double{});
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        mean(i) = sum(i) / count(i);
-        double variance = (sum_of_squares(i) - sum(i) * mean(i)) / count(i);
-        stddev(i) = std::sqrt(variance);
+      if (count[i] > 0) {
+        mean[i] = sum[i] / count[i];
+        double variance = (sum_of_squares[i] - sum[i] * mean[i]) / count[i];
+        stddev[i] = std::sqrt(variance);
       } else {
-        mean(i) = std::numeric_limits<double>::quiet_NaN();
-        stddev(i) = std::numeric_limits<double>::quiet_NaN();
+        mean[i] = std::numeric_limits<double>::quiet_NaN();
+        stddev[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
 
-    xt::xtensor<double, 1> diff = child_output - mean;
-    xt::noalias(result) = MathUtils::safe_divide(diff, stddev);
+    std::vector<double> diff(result.size());
+    simd::subtract(child_output.data(), mean.data(), diff.data(), result.size());
+    simd::safe_divide(diff.data(), stddev.data(), result.data(), result.size(),
+                      std::numeric_limits<double>::quiet_NaN());
   }
 
 public:
@@ -1485,11 +1488,11 @@ public:
     // Add new values to buffer
     buffer.push(child_output);
     size_t window = GetWindow();
-    size_t nstock = child_output.shape(0);
+    size_t nstock = child_output.size();
 
     // Only compute correlation when buffer is full
     if (!buffer.is_full()) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
@@ -1544,12 +1547,12 @@ public:
         double stddev_y = std::sqrt(var_y);
         if (FloatUtils::isGreater(stddev_x, 1e-9) &&
             FloatUtils::isGreater(stddev_y, 1e-9)) {
-          result(i) = covar / (stddev_x * stddev_y);
+          result[i] = covar / (stddev_x * stddev_y);
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -1559,18 +1562,18 @@ public:
 };
 
 struct TsCorrOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of left inputs
-  xt::xtensor<double, 1> sum_y;  // Sum of right inputs
-  xt::xtensor<double, 1> sum_xy;  // Sum of products
-  xt::xtensor<double, 1> sum_x2;  // Sum of squares of left inputs
-  xt::xtensor<double, 1> sum_y2;  // Sum of squares of right inputs
-  xt::xtensor<int, 1> count;  // Count of valid pairs
+  std::vector<double> sum_x;  // Sum of left inputs
+  std::vector<double> sum_y;  // Sum of right inputs
+  std::vector<double> sum_xy;  // Sum of products
+  std::vector<double> sum_x2;  // Sum of squares of left inputs
+  std::vector<double> sum_y2;  // Sum of squares of right inputs
+  std::vector<int> count;  // Count of valid pairs
 
   TsCorrOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-      sum_x2(xt::zeros<double>({nstock})), sum_y2(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_y(std::vector<double>(nstock, double{})), sum_xy(std::vector<double>(nstock, double{})),
+      sum_x2(std::vector<double>(nstock, double{})), sum_y2(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -1584,12 +1587,12 @@ struct TsCorrOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_y2, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(sum_y2, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -1616,13 +1619,13 @@ public:
       auto right_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < left_old.size(); ++i) {
-        if (!std::isnan(left_old(i)) && !std::isnan(right_old(i))) {
-          sum_x(i) -= left_old(i);
-          sum_y(i) -= right_old(i);
-          sum_xy(i) -= left_old(i) * right_old(i);
-          sum_x2(i) -= left_old(i) * left_old(i);
-          sum_y2(i) -= right_old(i) * right_old(i);
-          count(i) -= 1;
+        if (!std::isnan(left_old[i]) && !std::isnan(right_old[i])) {
+          sum_x[i] -= left_old[i];
+          sum_y[i] -= right_old[i];
+          sum_xy[i] -= left_old[i] * right_old[i];
+          sum_x2[i] -= left_old[i] * left_old[i];
+          sum_y2[i] -= right_old[i] * right_old[i];
+          count[i] -= 1;
         }
       }
     }
@@ -1632,42 +1635,42 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_x(i) += left_output(i);
-        sum_y(i) += right_output(i);
-        sum_xy(i) += left_output(i) * right_output(i);
-        sum_x2(i) += left_output(i) * left_output(i);
-        sum_y2(i) += right_output(i) * right_output(i);
-        count(i) += 1;
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_x[i] += left_output[i];
+        sum_y[i] += right_output[i];
+        sum_xy[i] += left_output[i] * right_output[i];
+        sum_x2[i] += left_output[i] * left_output[i];
+        sum_y2[i] += right_output[i] * right_output[i];
+        count[i] += 1;
       }
     }
 
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     // Calculate correlation coefficient
 
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean_x = sum_x(i) / count(i);
-        double mean_y = sum_y(i) / count(i);
-        double var_x = sum_x2(i) / count(i) - mean_x * mean_x;
-        double var_y = sum_y2(i) / count(i) - mean_y * mean_y;
-        double cov_xy = sum_xy(i) / count(i) - mean_x * mean_y;
+      if (count[i] >= 2) {
+        double mean_x = sum_x[i] / count[i];
+        double mean_y = sum_y[i] / count[i];
+        double var_x = sum_x2[i] / count[i] - mean_x * mean_x;
+        double var_y = sum_y2[i] / count[i] - mean_y * mean_y;
+        double cov_xy = sum_xy[i] / count[i] - mean_x * mean_y;
 
         // Prevent division by zero and handle numerical errors
         double stddev_x = std::sqrt(var_x);
         double stddev_y = std::sqrt(var_y);
         if (FloatUtils::isGreater(stddev_x, 1e-9) &&
             FloatUtils::isGreater(stddev_y, 1e-9)) {
-          result(i) = cov_xy / (stddev_x * stddev_y);
+          result[i] = cov_xy / (stddev_x * stddev_y);
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -1692,7 +1695,7 @@ public:
     right_buffer.push(right_output);
 
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
@@ -1715,7 +1718,7 @@ public:
 
       // 需要至少2个点才能计算相关系数
       if (data_pairs.size() < 2) {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
         continue;
       }
 
@@ -1798,9 +1801,9 @@ public:
 
       if (FloatUtils::isGreater(stddev_x, 1e-9) &&
           FloatUtils::isGreater(stddev_y, 1e-9)) {
-        result(i) = sum_xy / (stddev_x * stddev_y);
+        result[i] = sum_xy / (stddev_x * stddev_y);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -1810,15 +1813,15 @@ public:
 };
 
 struct TsCovOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of left inputs
-  xt::xtensor<double, 1> sum_y;  // Sum of right inputs
-  xt::xtensor<double, 1> sum_xy;  // Sum of products
-  xt::xtensor<int, 1> count;  // Count of valid pairs
+  std::vector<double> sum_x;  // Sum of left inputs
+  std::vector<double> sum_y;  // Sum of right inputs
+  std::vector<double> sum_xy;  // Sum of products
+  std::vector<int> count;  // Count of valid pairs
 
   TsCovOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-      count(xt::zeros<double>({nstock}))
+      TsBinaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_y(std::vector<double>(nstock, double{})), sum_xy(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -1832,10 +1835,10 @@ struct TsCovOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -1859,11 +1862,11 @@ public:
       auto right_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < left_old.size(); ++i) {
-        if (!std::isnan(left_old(i)) && !std::isnan(right_old(i))) {
-          sum_x(i) -= left_old(i);
-          sum_y(i) -= right_old(i);
-          sum_xy(i) -= left_old(i) * right_old(i);
-          count(i) -= 1;
+        if (!std::isnan(left_old[i]) && !std::isnan(right_old[i])) {
+          sum_x[i] -= left_old[i];
+          sum_y[i] -= right_old[i];
+          sum_xy[i] -= left_old[i] * right_old[i];
+          count[i] -= 1;
         }
       }
     }
@@ -1872,28 +1875,28 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_x(i) += left_output(i);
-        sum_y(i) += right_output(i);
-        sum_xy(i) += left_output(i) * right_output(i);
-        count(i) += 1;
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_x[i] += left_output[i];
+        sum_y[i] += right_output[i];
+        sum_xy[i] += left_output[i] * right_output[i];
+        count[i] += 1;
       }
     }
 
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
     // Calculate correlation coefficient
 
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean_x = sum_x(i) / count(i);
-        double mean_y = sum_y(i) / count(i);
-        double cov_xy = sum_xy(i) / count(i) - mean_x * mean_y;
-        result(i) = cov_xy;
+      if (count[i] >= 2) {
+        double mean_x = sum_x[i] / count[i];
+        double mean_y = sum_y[i] / count[i];
+        double cov_xy = sum_xy[i] / count[i] - mean_x * mean_y;
+        result[i] = cov_xy;
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -1903,16 +1906,16 @@ public:
 };
 
 struct TsOLSBetaOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
-  xt::xtensor<int, 1> count;  // Count of valid pairs
+  std::vector<double> sum_x;  // Sum of X
+  std::vector<double> sum_y;  // Sum of Y
+  std::vector<double> sum_xy;  // Sum of X * Y
+  std::vector<double> sum_x2;  // Sum of X^2
+  std::vector<int> count;  // Count of valid pairs
 
   TsOLSBetaOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-      sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_y(std::vector<double>(nstock, double{})), sum_xy(std::vector<double>(nstock, double{})),
+      sum_x2(std::vector<double>(nstock, double{})), count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -1926,11 +1929,11 @@ struct TsOLSBetaOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -1959,12 +1962,12 @@ public:
       auto right_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < left_old.size(); ++i) {
-        if (!std::isnan(left_old(i)) && !std::isnan(right_old(i))) {
-          sum_x(i) -= left_old(i);
-          sum_y(i) -= right_old(i);
-          sum_xy(i) -= left_old(i) * right_old(i);
-          sum_x2(i) -= left_old(i) * left_old(i);
-          count(i) -= 1;
+        if (!std::isnan(left_old[i]) && !std::isnan(right_old[i])) {
+          sum_x[i] -= left_old[i];
+          sum_y[i] -= right_old[i];
+          sum_xy[i] -= left_old[i] * right_old[i];
+          sum_x2[i] -= left_old[i] * left_old[i];
+          count[i] -= 1;
         }
       }
     }
@@ -1974,35 +1977,35 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_x(i) += left_output(i);
-        sum_y(i) += right_output(i);
-        sum_xy(i) += left_output(i) * right_output(i);
-        sum_x2(i) += left_output(i) * left_output(i);
-        count(i) += 1;
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_x[i] += left_output[i];
+        sum_y[i] += right_output[i];
+        sum_xy[i] += left_output[i] * right_output[i];
+        sum_x2[i] += left_output[i] * left_output[i];
+        count[i] += 1;
       }
     }
 
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean_x = sum_x(i) / count(i);
-        double mean_y = sum_y(i) / count(i);
-        double cov_xy = sum_xy(i) / count(i) - mean_x * mean_y;
-        double var_x = sum_x2(i) / count(i) - mean_x * mean_x;
+      if (count[i] >= 2) {
+        double mean_x = sum_x[i] / count[i];
+        double mean_y = sum_y[i] / count[i];
+        double cov_xy = sum_xy[i] / count[i] - mean_x * mean_y;
+        double var_x = sum_x2[i] / count[i] - mean_x * mean_x;
 
         // Prevent division by zero
         if (FloatUtils::isGreater(var_x, 1e-9)) {
-          result(i) = cov_xy / var_x;
+          result[i] = cov_xy / var_x;
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2012,16 +2015,16 @@ public:
 };
 
 struct TsOLSAlphaOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
-  xt::xtensor<int, 1> count;  // Count of valid pairs
+  std::vector<double> sum_x;  // Sum of X
+  std::vector<double> sum_y;  // Sum of Y
+  std::vector<double> sum_xy;  // Sum of X * Y
+  std::vector<double> sum_x2;  // Sum of X^2
+  std::vector<int> count;  // Count of valid pairs
 
   TsOLSAlphaOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-      sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_y(std::vector<double>(nstock, double{})), sum_xy(std::vector<double>(nstock, double{})),
+      sum_x2(std::vector<double>(nstock, double{})), count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -2034,11 +2037,11 @@ struct TsOLSAlphaOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -2067,12 +2070,12 @@ public:
       auto right_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < left_old.size(); ++i) {
-        if (!std::isnan(left_old(i)) && !std::isnan(right_old(i))) {
-          sum_x(i) -= left_old(i);
-          sum_y(i) -= right_old(i);
-          sum_xy(i) -= left_old(i) * right_old(i);
-          sum_x2(i) -= left_old(i) * left_old(i);
-          count(i) -= 1;
+        if (!std::isnan(left_old[i]) && !std::isnan(right_old[i])) {
+          sum_x[i] -= left_old[i];
+          sum_y[i] -= right_old[i];
+          sum_xy[i] -= left_old[i] * right_old[i];
+          sum_x2[i] -= left_old[i] * left_old[i];
+          count[i] -= 1;
         }
       }
     }
@@ -2082,36 +2085,36 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_x(i) += left_output(i);
-        sum_y(i) += right_output(i);
-        sum_xy(i) += left_output(i) * right_output(i);
-        sum_x2(i) += left_output(i) * left_output(i);
-        count(i) += 1;
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_x[i] += left_output[i];
+        sum_y[i] += right_output[i];
+        sum_xy[i] += left_output[i] * right_output[i];
+        sum_x2[i] += left_output[i] * left_output[i];
+        count[i] += 1;
       }
     }
 
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
     // Calculate alpha values
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean_x = sum_x(i) / count(i);
-        double mean_y = sum_y(i) / count(i);
-        double cov_xy = sum_xy(i) / count(i) - mean_x * mean_y;
-        double var_x = sum_x2(i) / count(i) - mean_x * mean_x;
+      if (count[i] >= 2) {
+        double mean_x = sum_x[i] / count[i];
+        double mean_y = sum_y[i] / count[i];
+        double cov_xy = sum_xy[i] / count[i] - mean_x * mean_y;
+        double var_x = sum_x2[i] / count[i] - mean_x * mean_x;
 
         // Prevent division by zero
         if (FloatUtils::isGreater(var_x, 1e-9)) {
           double beta = cov_xy / var_x;
-          result(i) = mean_y - beta * mean_x;
+          result[i] = mean_y - beta * mean_x;
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2121,18 +2124,18 @@ public:
 };
 
 struct TsOlsResStdOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
-  xt::xtensor<double, 1> sum_y2;  // Sum of Y^2
-  xt::xtensor<int, 1> count;  // Count of valid elements
+  std::vector<double> sum_x;  // Sum of X
+  std::vector<double> sum_y;  // Sum of Y
+  std::vector<double> sum_xy;  // Sum of X * Y
+  std::vector<double> sum_x2;  // Sum of X^2
+  std::vector<double> sum_y2;  // Sum of Y^2
+  std::vector<int> count;  // Count of valid elements
 
   TsOlsResStdOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-      sum_x2(xt::zeros<double>({nstock})), sum_y2(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_y(std::vector<double>(nstock, double{})), sum_xy(std::vector<double>(nstock, double{})),
+      sum_x2(std::vector<double>(nstock, double{})), sum_y2(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -2145,12 +2148,12 @@ struct TsOlsResStdOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_y2, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(sum_y2, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -2178,13 +2181,13 @@ public:
       auto y_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < x_old.size(); ++i) {
-        if (!std::isnan(x_old(i)) && !std::isnan(y_old(i))) {
-          sum_x(i) -= x_old(i);
-          sum_y(i) -= y_old(i);
-          sum_xy(i) -= x_old(i) * y_old(i);
-          sum_x2(i) -= x_old(i) * x_old(i);
-          sum_y2(i) -= y_old(i) * y_old(i);
-          count(i) -= 1;
+        if (!std::isnan(x_old[i]) && !std::isnan(y_old[i])) {
+          sum_x[i] -= x_old[i];
+          sum_y[i] -= y_old[i];
+          sum_xy[i] -= x_old[i] * y_old[i];
+          sum_x2[i] -= x_old[i] * x_old[i];
+          sum_y2[i] -= y_old[i] * y_old[i];
+          count[i] -= 1;
         }
       }
     }
@@ -2194,45 +2197,45 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_x(i) += left_output(i);
-        sum_y(i) += right_output(i);
-        sum_xy(i) += left_output(i) * right_output(i);
-        sum_x2(i) += left_output(i) * left_output(i);
-        sum_y2(i) += right_output(i) * right_output(i);
-        count(i) += 1;
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_x[i] += left_output[i];
+        sum_y[i] += right_output[i];
+        sum_xy[i] += left_output[i] * right_output[i];
+        sum_x2[i] += left_output[i] * left_output[i];
+        sum_y2[i] += right_output[i] * right_output[i];
+        count[i] += 1;
       }
     }
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
     // Calculate standard deviation of residuals
     for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean_x = sum_x(i) / count(i);
-        double mean_y = sum_y(i) / count(i);
-        double cov_xy = (sum_xy(i) / count(i)) - (mean_x * mean_y);
-        double var_x = (sum_x2(i) / count(i)) - (mean_x * mean_x);
+      if (count[i] >= 2) {
+        double mean_x = sum_x[i] / count[i];
+        double mean_y = sum_y[i] / count[i];
+        double cov_xy = (sum_xy[i] / count[i]) - (mean_x * mean_y);
+        double var_x = (sum_x2[i] / count[i]) - (mean_x * mean_x);
 
         if (FloatUtils::isGreater(var_x, 1e-9)) {
           double beta = cov_xy / var_x;
           double alpha = mean_y - beta * mean_x;
 
           // Calculate residuals and their variance
-          double residual_variance = (sum_y2(i) / count(i)) -
-              2 * alpha * mean_y - 2 * beta * (sum_xy(i) / count(i)) +
+          double residual_variance = (sum_y2[i] / count[i]) -
+              2 * alpha * mean_y - 2 * beta * (sum_xy[i] / count[i]) +
               alpha * alpha + 2 * alpha * beta * mean_x +
-              beta * beta * (sum_x2(i) / count(i));
+              beta * beta * (sum_x2[i] / count[i]);
 
-          result(i) = FloatUtils::isGreater(residual_variance, 0.0)
+          result[i] = FloatUtils::isGreater(residual_variance, 0.0)
               ? std::sqrt(residual_variance)
               : std::numeric_limits<double>::quiet_NaN();
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2242,16 +2245,16 @@ public:
 };
 
 struct TsOlsYhatStdOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
-  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
-  xt::xtensor<int, 1> count;  // Count of valid elements
+  std::vector<double> sum_x;  // Sum of X
+  std::vector<double> sum_y;  // Sum of Y
+  std::vector<double> sum_xy;  // Sum of X * Y
+  std::vector<double> sum_x2;  // Sum of X^2
+  std::vector<int> count;  // Count of valid elements
 
   TsOlsYhatStdOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_y(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-      sum_x2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_y(std::vector<double>(nstock, double{})), sum_xy(std::vector<double>(nstock, double{})),
+      sum_x2(std::vector<double>(nstock, double{})), count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -2264,11 +2267,11 @@ struct TsOlsYhatStdOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -2295,12 +2298,12 @@ public:
       auto y_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < x_old.size(); ++i) {
-        if (!std::isnan(x_old(i)) && !std::isnan(y_old(i))) {
-          sum_x(i) -= x_old(i);
-          sum_y(i) -= y_old(i);
-          sum_xy(i) -= x_old(i) * y_old(i);
-          sum_x2(i) -= x_old(i) * x_old(i);
-          count(i) -= 1;
+        if (!std::isnan(x_old[i]) && !std::isnan(y_old[i])) {
+          sum_x[i] -= x_old[i];
+          sum_y[i] -= y_old[i];
+          sum_xy[i] -= x_old[i] * y_old[i];
+          sum_x2[i] -= x_old[i] * x_old[i];
+          count[i] -= 1;
         }
       }
     }
@@ -2310,25 +2313,25 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_x(i) += left_output(i);
-        sum_y(i) += right_output(i);
-        sum_xy(i) += left_output(i) * right_output(i);
-        sum_x2(i) += left_output(i) * left_output(i);
-        count(i) += 1;
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_x[i] += left_output[i];
+        sum_y[i] += right_output[i];
+        sum_xy[i] += left_output[i] * right_output[i];
+        sum_x2[i] += left_output[i] * left_output[i];
+        count[i] += 1;
       }
     }
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count(i) >= 2) {
-        double mean_x = sum_x(i) / count(i);
-        double mean_y = sum_y(i) / count(i);
-        double cov_xy = (sum_xy(i) / count(i)) - (mean_x * mean_y);
-        double var_x = (sum_x2(i) / count(i)) - (mean_x * mean_x);
+      if (count[i] >= 2) {
+        double mean_x = sum_x[i] / count[i];
+        double mean_y = sum_y[i] / count[i];
+        double cov_xy = (sum_xy[i] / count[i]) - (mean_x * mean_y);
+        double var_x = (sum_x2[i] / count[i]) - (mean_x * mean_x);
 
         if (FloatUtils::isGreater(var_x, 1e-9)) {
           double beta = cov_xy / var_x;
@@ -2336,16 +2339,16 @@ public:
 
           // Calculate y_hat variance
           double y_hat_variance = (alpha * alpha) + 2 * alpha * beta * mean_x +
-              beta * beta * (sum_x2(i) / count(i));
+              beta * beta * (sum_x2[i] / count[i]);
 
-          result(i) = FloatUtils::isGreater(y_hat_variance, 0.0)
+          result[i] = FloatUtils::isGreater(y_hat_variance, 0.0)
               ? std::sqrt(y_hat_variance)
               : std::numeric_limits<double>::quiet_NaN();
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2355,12 +2358,12 @@ public:
 };
 
 struct TsWmeanOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_y;
-  xt::xtensor<double, 1> sum_xy;
+  std::vector<double> sum_y;
+  std::vector<double> sum_xy;
 
   TsWmeanOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_y(xt::zeros<double>({nstock})),
-      sum_xy(xt::zeros<double>({nstock}))
+      TsBinaryState(window, nstock), sum_y(std::vector<double>(nstock, double{})),
+      sum_xy(std::vector<double>(nstock, double{}))
   {
   }
   template <class Archive>
@@ -2373,8 +2376,8 @@ struct TsWmeanOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
   }
 };
 
@@ -2394,9 +2397,9 @@ public:
       auto replace_x = left_buffer.data(left_buffer.oldest_index());
       auto replace_y = right_buffer.data(right_buffer.oldest_index());
       for (size_t i = 0; i < Nstock(); ++i) {
-        if (!std::isnan(replace_x(i)) && !std::isnan(replace_y(i))) {
-          sum_y(i) -= replace_y(i);
-          sum_xy(i) -= replace_y(i) * replace_x(i);
+        if (!std::isnan(replace_x[i]) && !std::isnan(replace_y[i])) {
+          sum_y[i] -= replace_y[i];
+          sum_xy[i] -= replace_y[i] * replace_x[i];
         }
       }
     }
@@ -2404,17 +2407,17 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < Nstock(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_y(i) += right_output(i);
-        sum_xy(i) += right_output(i) * left_output(i);
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_y[i] += right_output[i];
+        sum_xy[i] += right_output[i] * left_output[i];
       }
     }
 
     for (size_t i = 0; i < Nstock(); ++i) {
-      if (FloatUtils::isGreater(std::abs(sum_y(i)), 1e-9)) {
-        result(i) = sum_xy(i) / sum_y(i);
+      if (FloatUtils::isGreater(std::abs(sum_y[i]), 1e-9)) {
+        result[i] = sum_xy[i] / sum_y[i];
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2424,13 +2427,13 @@ public:
 };
 
 struct TsWstdOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_w;  // Sum of weights
-  xt::xtensor<double, 1> sum_wx;  // Weighted sum of X
-  xt::xtensor<double, 1> sum_wx2;  // Weighted sum of X^2
+  std::vector<double> sum_w;  // Sum of weights
+  std::vector<double> sum_wx;  // Weighted sum of X
+  std::vector<double> sum_wx2;  // Weighted sum of X^2
 
   TsWstdOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_w(xt::zeros<double>({nstock})),
-      sum_wx(xt::zeros<double>({nstock})), sum_wx2(xt::zeros<double>({nstock}))
+      TsBinaryState(window, nstock), sum_w(std::vector<double>(nstock, double{})),
+      sum_wx(std::vector<double>(nstock, double{})), sum_wx2(std::vector<double>(nstock, double{}))
   {
   }
 
@@ -2443,9 +2446,9 @@ struct TsWstdOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_w, nstock, 0.0);
-    expand_tensor(sum_wx, nstock, 0.0);
-    expand_tensor(sum_wx2, nstock, 0.0);
+    expand_vector(sum_w, nstock, 0.0);
+    expand_vector(sum_wx, nstock, 0.0);
+    expand_vector(sum_wx2, nstock, 0.0);
   }
 };
 
@@ -2470,10 +2473,10 @@ public:
       auto w_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < x_old.size(); ++i) {
-        if (!std::isnan(x_old(i)) && !std::isnan(w_old(i))) {
-          sum_w(i) -= w_old(i);
-          sum_wx(i) -= w_old(i) * x_old(i);
-          sum_wx2(i) -= w_old(i) * x_old(i) * x_old(i);
+        if (!std::isnan(x_old[i]) && !std::isnan(w_old[i])) {
+          sum_w[i] -= w_old[i];
+          sum_wx[i] -= w_old[i] * x_old[i];
+          sum_wx2[i] -= w_old[i] * x_old[i] * x_old[i];
         }
       }
     }
@@ -2483,28 +2486,28 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_w(i) += right_output(i);
-        sum_wx(i) += right_output(i) * left_output(i);
-        sum_wx2(i) += right_output(i) * left_output(i) * left_output(i);
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_w[i] += right_output[i];
+        sum_wx[i] += right_output[i] * left_output[i];
+        sum_wx2[i] += right_output[i] * left_output[i] * left_output[i];
       }
     }
 
     if (left_buffer.size() < 2) {  // min_count = 2
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     // Calculate weighted standard deviation
     for (size_t i = 0; i < sum_w.size(); ++i) {
-      if (FloatUtils::isGreater(std::abs(sum_w(i)), 1e-9)) {
-        double mean = sum_wx(i) / sum_w(i);
-        double variance = (sum_wx2(i) / sum_w(i)) - (mean * mean);
-        result(i) = FloatUtils::isGreater(variance, 0.0)
+      if (FloatUtils::isGreater(std::abs(sum_w[i]), 1e-9)) {
+        double mean = sum_wx[i] / sum_w[i];
+        double variance = (sum_wx2[i] / sum_w[i]) - (mean * mean);
+        result[i] = FloatUtils::isGreater(variance, 0.0)
             ? std::sqrt(variance)
             : std::numeric_limits<double>::quiet_NaN();
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2514,15 +2517,15 @@ public:
 };
 
 struct TsWskewOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_w;  // Sum of weights
-  xt::xtensor<double, 1> sum_wx;  // Weighted sum of X
-  xt::xtensor<double, 1> sum_wx2;  // Weighted sum of X^2
-  xt::xtensor<double, 1> sum_wx3;  // Weighted sum of X^3
+  std::vector<double> sum_w;  // Sum of weights
+  std::vector<double> sum_wx;  // Weighted sum of X
+  std::vector<double> sum_wx2;  // Weighted sum of X^2
+  std::vector<double> sum_wx3;  // Weighted sum of X^3
 
   TsWskewOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_w(xt::zeros<double>({nstock})),
-      sum_wx(xt::zeros<double>({nstock})), sum_wx2(xt::zeros<double>({nstock})),
-      sum_wx3(xt::zeros<double>({nstock}))
+      TsBinaryState(window, nstock), sum_w(std::vector<double>(nstock, double{})),
+      sum_wx(std::vector<double>(nstock, double{})), sum_wx2(std::vector<double>(nstock, double{})),
+      sum_wx3(std::vector<double>(nstock, double{}))
   {
   }
 
@@ -2535,10 +2538,10 @@ struct TsWskewOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_w, nstock, 0.0);
-    expand_tensor(sum_wx, nstock, 0.0);
-    expand_tensor(sum_wx2, nstock, 0.0);
-    expand_tensor(sum_wx3, nstock, 0.0);
+    expand_vector(sum_w, nstock, 0.0);
+    expand_vector(sum_wx, nstock, 0.0);
+    expand_vector(sum_wx2, nstock, 0.0);
+    expand_vector(sum_wx3, nstock, 0.0);
   }
 };
 
@@ -2564,11 +2567,11 @@ public:
       auto w_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < x_old.size(); ++i) {
-        if (!std::isnan(x_old(i)) && !std::isnan(w_old(i))) {
-          sum_w(i) -= w_old(i);
-          sum_wx(i) -= w_old(i) * x_old(i);
-          sum_wx2(i) -= w_old(i) * x_old(i) * x_old(i);
-          sum_wx3(i) -= w_old(i) * x_old(i) * x_old(i) * x_old(i);
+        if (!std::isnan(x_old[i]) && !std::isnan(w_old[i])) {
+          sum_w[i] -= w_old[i];
+          sum_wx[i] -= w_old[i] * x_old[i];
+          sum_wx2[i] -= w_old[i] * x_old[i] * x_old[i];
+          sum_wx3[i] -= w_old[i] * x_old[i] * x_old[i] * x_old[i];
         }
       }
     }
@@ -2578,39 +2581,39 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        sum_w(i) += right_output(i);
-        sum_wx(i) += right_output(i) * left_output(i);
-        sum_wx2(i) += right_output(i) * left_output(i) * left_output(i);
-        sum_wx3(i) +=
-            right_output(i) * left_output(i) * left_output(i) * left_output(i);
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        sum_w[i] += right_output[i];
+        sum_wx[i] += right_output[i] * left_output[i];
+        sum_wx2[i] += right_output[i] * left_output[i] * left_output[i];
+        sum_wx3[i] +=
+            right_output[i] * left_output[i] * left_output[i] * left_output[i];
       }
     }
 
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     // Calculate weighted skewness
     for (size_t i = 0; i < sum_w.size(); ++i) {
-      if (FloatUtils::isGreater(std::abs(sum_w(i)), 1e-9)) {
-        double mean = sum_wx(i) / sum_w(i);
-        double variance = (sum_wx2(i) / sum_w(i)) - (mean * mean);
+      if (FloatUtils::isGreater(std::abs(sum_w[i]), 1e-9)) {
+        double mean = sum_wx[i] / sum_w[i];
+        double variance = (sum_wx2[i] / sum_w[i]) - (mean * mean);
         if (FloatUtils::isGreater(variance, 0.0)) {
           double stddev = std::sqrt(variance);
-          double m3 = (sum_wx3(i) / sum_w(i)) -
-              3 * mean * (sum_wx2(i) / sum_w(i)) + 2 * mean * mean * mean;
+          double m3 = (sum_wx3[i] / sum_w[i]) -
+              3 * mean * (sum_wx2[i] / sum_w[i]) + 2 * mean * mean * mean;
           if (FloatUtils::isLess(stddev, 1e-9)) {
-            result(i) = std::numeric_limits<double>::quiet_NaN();
+            result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
-            result(i) = m3 / (stddev * stddev * stddev);
+            result[i] = m3 / (stddev * stddev * stddev);
           }
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2620,19 +2623,19 @@ public:
 };
 
 struct TsCoskewnessOpState : public TsBinaryState {
-  xt::xtensor<double, 1> sum_x;  // Sum of X
-  xt::xtensor<double, 1> sum_y;  // Sum of Y
-  xt::xtensor<double, 1> sum_x2;  // Sum of X^2
-  xt::xtensor<double, 1> sum_y2;  // Sum of Y^2
-  xt::xtensor<double, 1> sum_xy;  // Sum of X * Y
-  xt::xtensor<double, 1> sum_xy2;  // Sum of X * Y^2
-  xt::xtensor<int, 1> count;  // Count of valid elements
+  std::vector<double> sum_x;  // Sum of X
+  std::vector<double> sum_y;  // Sum of Y
+  std::vector<double> sum_x2;  // Sum of X^2
+  std::vector<double> sum_y2;  // Sum of Y^2
+  std::vector<double> sum_xy;  // Sum of X * Y
+  std::vector<double> sum_xy2;  // Sum of X * Y^2
+  std::vector<int> count;  // Count of valid elements
 
   TsCoskewnessOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), sum_x(xt::zeros<double>({nstock})),
-      sum_y(xt::zeros<double>({nstock})), sum_x2(xt::zeros<double>({nstock})),
-      sum_y2(xt::zeros<double>({nstock})), sum_xy(xt::zeros<double>({nstock})),
-      sum_xy2(xt::zeros<double>({nstock})), count(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), sum_x(std::vector<double>(nstock, double{})),
+      sum_y(std::vector<double>(nstock, double{})), sum_x2(std::vector<double>(nstock, double{})),
+      sum_y2(std::vector<double>(nstock, double{})), sum_xy(std::vector<double>(nstock, double{})),
+      sum_xy2(std::vector<double>(nstock, double{})), count(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -2645,13 +2648,13 @@ struct TsCoskewnessOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum_x, nstock, 0.0);
-    expand_tensor(sum_y, nstock, 0.0);
-    expand_tensor(sum_x2, nstock, 0.0);
-    expand_tensor(sum_y2, nstock, 0.0);
-    expand_tensor(sum_xy, nstock, 0.0);
-    expand_tensor(sum_xy2, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum_x, nstock, 0.0);
+    expand_vector(sum_y, nstock, 0.0);
+    expand_vector(sum_x2, nstock, 0.0);
+    expand_vector(sum_y2, nstock, 0.0);
+    expand_vector(sum_xy, nstock, 0.0);
+    expand_vector(sum_xy2, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -2680,14 +2683,14 @@ public:
       auto y_old = right_buffer.data(right_buffer.oldest_index());
 
       for (size_t i = 0; i < x_old.size(); ++i) {
-        if (!std::isnan(x_old(i)) && !std::isnan(y_old(i))) {
-          sum_x(i) -= x_old(i);
-          sum_y(i) -= y_old(i);
-          sum_x2(i) -= x_old(i) * x_old(i);
-          sum_y2(i) -= y_old(i) * y_old(i);
-          sum_xy(i) -= x_old(i) * y_old(i);
-          sum_xy2(i) -= x_old(i) * y_old(i) * y_old(i);
-          count(i) -= 1;
+        if (!std::isnan(x_old[i]) && !std::isnan(y_old[i])) {
+          sum_x[i] -= x_old[i];
+          sum_y[i] -= y_old[i];
+          sum_x2[i] -= x_old[i] * x_old[i];
+          sum_y2[i] -= y_old[i] * y_old[i];
+          sum_xy[i] -= x_old[i] * y_old[i];
+          sum_xy2[i] -= x_old[i] * y_old[i] * y_old[i];
+          count[i] -= 1;
         }
       }
     }
@@ -2697,37 +2700,37 @@ public:
     right_buffer.push(y);
 
     for (size_t i = 0; i < x.size(); ++i) {
-      if (!std::isnan(x(i)) && !std::isnan(y(i))) {
-        sum_x(i) += x(i);
-        sum_y(i) += y(i);
-        sum_x2(i) += x(i) * x(i);
-        sum_y2(i) += y(i) * y(i);
-        sum_xy(i) += x(i) * y(i);
-        sum_xy2(i) += x(i) * y(i) * y(i);
-        count(i) += 1;
+      if (!std::isnan(x[i]) && !std::isnan(y[i])) {
+        sum_x[i] += x[i];
+        sum_y[i] += y[i];
+        sum_x2[i] += x[i] * x[i];
+        sum_y2[i] += y[i] * y[i];
+        sum_xy[i] += x[i] * y[i];
+        sum_xy2[i] += x[i] * y[i] * y[i];
+        count[i] += 1;
       }
     }
 
     // Check if we have enough data points
     if (!left_buffer.is_full()) {  // min_count = window
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     // Calculate coskewness
     for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count(i) >= 3) {  // Need at least 3 points for meaningful skewness
+      if (count[i] >= 3) {  // Need at least 3 points for meaningful skewness
         // Calculate means
-        double mean_x = sum_x(i) / count(i);
-        double mean_y = sum_y(i) / count(i);
+        double mean_x = sum_x[i] / count[i];
+        double mean_y = sum_y[i] / count[i];
 
         // Calculate variances
-        double var_x = (sum_x2(i) / count(i)) - (mean_x * mean_x);
-        double var_y = (sum_y2(i) / count(i)) - (mean_y * mean_y);
+        double var_x = (sum_x2[i] / count[i]) - (mean_x * mean_x);
+        double var_y = (sum_y2[i] / count[i]) - (mean_y * mean_y);
 
         // Calculate expected values
-        double E_xy2 = sum_xy2(i) / count(i);  // E[XY²]
-        double E_xy = sum_xy(i) / count(i);  // E[XY]
+        double E_xy2 = sum_xy2[i] / count[i];  // E[XY²]
+        double E_xy = sum_xy[i] / count[i];  // E[XY]
 
         // Compute the third moment - final simplified formula
         double third_moment = E_xy2 - 2 * mean_y * E_xy +
@@ -2738,12 +2741,12 @@ public:
         if (FloatUtils::isGreater(sigma_x, 1e-9) &&
             FloatUtils::isGreater(sigma_y, 1e-9)) {
           // Normalized co-skewness: E[(X-μx)(Y-μy)²]/(σx·σy²)
-          result(i) = third_moment / (sigma_x * var_y);
+          result[i] = third_moment / (sigma_x * var_y);
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2753,11 +2756,11 @@ public:
 };
 
 struct TsConvOpState : public TsBinaryState {
-  xt::xtensor<double, 1> weighted_sum;
-  xt::xtensor<int, 1> num;
+  std::vector<double> weighted_sum;
+  std::vector<int> num;
   TsConvOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), weighted_sum(xt::zeros<double>({nstock})),
-      num(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), weighted_sum(std::vector<double>(nstock, double{})),
+      num(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -2771,8 +2774,8 @@ struct TsConvOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(weighted_sum, nstock, 0.0);
-    expand_tensor(num, nstock, 0);
+    expand_vector(weighted_sum, nstock, 0.0);
+    expand_vector(num, nstock, 0);
   }
 };
 
@@ -2792,9 +2795,9 @@ public:
       auto left_replace = left_buffer.data(left_buffer.oldest_index());
       auto right_replace = right_buffer.data(right_buffer.oldest_index());
       for (size_t i = 0; i < left_replace.size(); ++i) {
-        if (!std::isnan(left_replace(i)) && !std::isnan(right_replace(i))) {
-          weighted_sum(i) -= left_replace(i) * right_replace(i);
-          num(i) -= 1;
+        if (!std::isnan(left_replace[i]) && !std::isnan(right_replace[i])) {
+          weighted_sum[i] -= left_replace[i] * right_replace[i];
+          num[i] -= 1;
         }
       }
     }
@@ -2803,17 +2806,17 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i)) && !std::isnan(right_output(i))) {
-        weighted_sum(i) += left_output(i) * right_output(i);
-        num(i) += 1;
+      if (!std::isnan(left_output[i]) && !std::isnan(right_output[i])) {
+        weighted_sum[i] += left_output[i] * right_output[i];
+        num[i] += 1;
       }
     }
 
     for (size_t i = 0; i < num.size(); ++i) {
-      if (num(i) > 0) {
-        result(i) = weighted_sum(i) / num(i);
+      if (num[i] > 0) {
+        result[i] = weighted_sum[i] / num[i];
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2823,17 +2826,17 @@ public:
 };
 
 struct TsYwapOpState : public TsBinaryState {
-  xt::xtensor<double, 1> left_sum;
-  xt::xtensor<double, 1> right_sum;
-  xt::xtensor<double, 1> weighted_sum;
-  xt::xtensor<int, 1> left_num;
-  xt::xtensor<int, 1> right_num;
+  std::vector<double> left_sum;
+  std::vector<double> right_sum;
+  std::vector<double> weighted_sum;
+  std::vector<int> left_num;
+  std::vector<int> right_num;
 
   TsYwapOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), left_sum(xt::zeros<double>({nstock})),
-      right_sum(xt::zeros<double>({nstock})),
-      weighted_sum(xt::zeros<double>({nstock})),
-      left_num(xt::zeros<int>({nstock})), right_num(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), left_sum(std::vector<double>(nstock, double{})),
+      right_sum(std::vector<double>(nstock, double{})),
+      weighted_sum(std::vector<double>(nstock, double{})),
+      left_num(std::vector<int>(nstock, int{})), right_num(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -2848,11 +2851,11 @@ struct TsYwapOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(left_sum, nstock, 0.0);
-    expand_tensor(right_sum, nstock, 0.0);
-    expand_tensor(weighted_sum, nstock, 0.0);
-    expand_tensor(left_num, nstock, 0);
-    expand_tensor(right_num, nstock, 0);
+    expand_vector(left_sum, nstock, 0.0);
+    expand_vector(right_sum, nstock, 0.0);
+    expand_vector(weighted_sum, nstock, 0.0);
+    expand_vector(left_num, nstock, 0);
+    expand_vector(right_num, nstock, 0);
   }
 };
 class TsYwapOp : public TsBinaryOp<TsYwapOp, TsYwapOpState> {
@@ -2876,16 +2879,16 @@ public:
       auto left_replace = left_buffer.data(left_buffer.oldest_index());
       auto right_replace = right_buffer.data(right_buffer.oldest_index());
       for (size_t i = 0; i < left_replace.size(); ++i) {
-        if (!std::isnan(left_replace(i))) {
-          left_sum(i) -= left_replace(i);
-          left_num(i) -= 1;
+        if (!std::isnan(left_replace[i])) {
+          left_sum[i] -= left_replace[i];
+          left_num[i] -= 1;
         }
-        if (!std::isnan(right_replace(i))) {
-          right_sum(i) -= right_replace(i);
-          if (!std::isnan(left_replace(i))) {
-            weighted_sum(i) -= left_replace(i) * right_replace(i);
+        if (!std::isnan(right_replace[i])) {
+          right_sum[i] -= right_replace[i];
+          if (!std::isnan(left_replace[i])) {
+            weighted_sum[i] -= left_replace[i] * right_replace[i];
           }
-          right_num(i) -= 1;
+          right_num[i] -= 1;
         }
       }
     }
@@ -2894,24 +2897,24 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i))) {
-        left_sum(i) += left_output(i);
-        left_num(i) += 1;
+      if (!std::isnan(left_output[i])) {
+        left_sum[i] += left_output[i];
+        left_num[i] += 1;
       }
-      if (!std::isnan(right_output(i))) {
-        right_sum(i) += right_output(i);
-        if (!std::isnan(left_output(i))) {
-          weighted_sum(i) += left_output(i) * right_output(i);
+      if (!std::isnan(right_output[i])) {
+        right_sum[i] += right_output[i];
+        if (!std::isnan(left_output[i])) {
+          weighted_sum[i] += left_output[i] * right_output[i];
         }
-        right_num(i) += 1;
+        right_num[i] += 1;
       }
     }
 
     for (size_t i = 0; i < right_num.size(); ++i) {
-      if (FloatUtils::isGreater(std::abs(right_sum(i)), 1e-9)) {
-        result(i) = weighted_sum(i) / right_sum(i);
+      if (FloatUtils::isGreater(std::abs(right_sum[i]), 1e-9)) {
+        result[i] = weighted_sum[i] / right_sum[i];
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -2921,17 +2924,17 @@ public:
 };
 
 struct TsTwapywapOpState : public TsBinaryState {
-  xt::xtensor<double, 1> left_sum;
-  xt::xtensor<double, 1> right_sum;
-  xt::xtensor<double, 1> weighted_sum;
-  xt::xtensor<int, 1> left_num;
-  xt::xtensor<int, 1> right_num;
+  std::vector<double> left_sum;
+  std::vector<double> right_sum;
+  std::vector<double> weighted_sum;
+  std::vector<int> left_num;
+  std::vector<int> right_num;
 
   TsTwapywapOpState(size_t window, size_t nstock) :
-      TsBinaryState(window, nstock), left_sum(xt::zeros<double>({nstock})),
-      right_sum(xt::zeros<double>({nstock})),
-      weighted_sum(xt::zeros<double>({nstock})),
-      left_num(xt::zeros<int>({nstock})), right_num(xt::zeros<int>({nstock}))
+      TsBinaryState(window, nstock), left_sum(std::vector<double>(nstock, double{})),
+      right_sum(std::vector<double>(nstock, double{})),
+      weighted_sum(std::vector<double>(nstock, double{})),
+      left_num(std::vector<int>(nstock, int{})), right_num(std::vector<int>(nstock, int{}))
   {
   }
 
@@ -2945,11 +2948,11 @@ struct TsTwapywapOpState : public TsBinaryState {
   void ExpandStockNumber(size_t nstock) override final
   {
     TsBinaryState::ExpandStockNumber(nstock);
-    expand_tensor(left_sum, nstock, 0.0);
-    expand_tensor(right_sum, nstock, 0.0);
-    expand_tensor(weighted_sum, nstock, 0.0);
-    expand_tensor(left_num, nstock, 0);
-    expand_tensor(right_num, nstock, 0);
+    expand_vector(left_sum, nstock, 0.0);
+    expand_vector(right_sum, nstock, 0.0);
+    expand_vector(weighted_sum, nstock, 0.0);
+    expand_vector(left_num, nstock, 0);
+    expand_vector(right_num, nstock, 0);
   }
 };
 
@@ -2974,16 +2977,16 @@ public:
       auto left_replace = left_buffer.data(left_buffer.oldest_index());
       auto right_replace = right_buffer.data(right_buffer.oldest_index());
       for (size_t i = 0; i < left_replace.size(); ++i) {
-        if (!std::isnan(left_replace(i))) {
-          left_sum(i) -= left_replace(i);
-          left_num(i) -= 1;
+        if (!std::isnan(left_replace[i])) {
+          left_sum[i] -= left_replace[i];
+          left_num[i] -= 1;
         }
-        if (!std::isnan(right_replace(i))) {
-          right_sum(i) -= right_replace(i);
-          if (!std::isnan(left_replace(i))) {
-            weighted_sum(i) -= left_replace(i) * right_replace(i);
+        if (!std::isnan(right_replace[i])) {
+          right_sum[i] -= right_replace[i];
+          if (!std::isnan(left_replace[i])) {
+            weighted_sum[i] -= left_replace[i] * right_replace[i];
           }
-          right_num(i) -= 1;
+          right_num[i] -= 1;
         }
       }
     }
@@ -2992,35 +2995,36 @@ public:
     right_buffer.push(right_output);
 
     for (size_t i = 0; i < left_output.size(); ++i) {
-      if (!std::isnan(left_output(i))) {
-        left_sum(i) += left_output(i);
-        left_num(i) += 1;
+      if (!std::isnan(left_output[i])) {
+        left_sum[i] += left_output[i];
+        left_num[i] += 1;
       }
-      if (!std::isnan(right_output(i))) {
-        right_sum(i) += right_output(i);
-        if (!std::isnan(left_output(i))) {
-          weighted_sum(i) += left_output(i) * right_output(i);
+      if (!std::isnan(right_output[i])) {
+        right_sum[i] += right_output[i];
+        if (!std::isnan(left_output[i])) {
+          weighted_sum[i] += left_output[i] * right_output[i];
         }
-        right_num(i) += 1;
+        right_num[i] += 1;
       }
     }
 
-    xt::xtensor<double, 1> twap = xt::empty<double>({left_num.size()});
-    xt::xtensor<double, 1> ywap = xt::empty<double>({right_num.size()});
+    std::vector<double> twap = std::vector<double>(left_num.size());
+    std::vector<double> ywap = std::vector<double>(right_num.size());
     for (size_t i = 0; i < left_num.size(); ++i) {
-      if (left_num(i) > 0) {
-        twap(i) = left_sum(i) / left_num(i);
+      if (left_num[i] > 0) {
+        twap[i] = left_sum[i] / left_num[i];
       } else {
-        twap(i) = std::numeric_limits<double>::quiet_NaN();
+        twap[i] = std::numeric_limits<double>::quiet_NaN();
       }
-      if (FloatUtils::isGreater(std::abs(right_sum(i)), 1e-9)) {
-        ywap(i) = weighted_sum(i) / right_sum(i);
+      if (FloatUtils::isGreater(std::abs(right_sum[i]), 1e-9)) {
+        ywap[i] = weighted_sum[i] / right_sum[i];
       } else {
-        ywap(i) = std::numeric_limits<double>::quiet_NaN();
+        ywap[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
 
-    xt::noalias(result) = MathUtils::safe_divide(twap, ywap);
+    simd::safe_divide(twap.data(), ywap.data(), result.data(), result.size(),
+                      std::numeric_limits<double>::quiet_NaN());
   }
 
 public:
@@ -3028,12 +3032,12 @@ public:
 };
 
 struct InTsEmaOpState : public BaseState {
-  xt::xtensor<double, 1> current_ema;
+  std::vector<double> current_ema;
   std::vector<bool> has_value;
   std::vector<size_t> nan_counts;
 
   InTsEmaOpState(size_t window, size_t nstock) :
-      current_ema(xt::zeros<double>({nstock})),
+      current_ema(std::vector<double>(nstock, double{})),
       has_value(std::vector<bool>(nstock, false)),
       nan_counts(std::vector<size_t>(nstock, 0))
   {
@@ -3041,7 +3045,7 @@ struct InTsEmaOpState : public BaseState {
 
   void OnDayBegin() override final
   {
-    current_ema = xt::zeros<double>({current_ema.size()});
+    current_ema = std::vector<double>(current_ema.size(), double{});
     std::fill(has_value.begin(), has_value.end(), false);
     std::fill(nan_counts.begin(), nan_counts.end(), 0);
   }
@@ -3054,7 +3058,7 @@ struct InTsEmaOpState : public BaseState {
 
   void ExpandStockNumber(size_t nstock) override
   {
-    expand_tensor(current_ema, nstock, 0.0);
+    expand_vector(current_ema, nstock, 0.0);
     if (has_value.size() < nstock) {
       // resize会填充新增的部分为设置的默认值
       has_value.resize(nstock, false);
@@ -3079,7 +3083,7 @@ public:
 
     // Update EMA for each stock
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (std::isnan(child_output(i))) {
+      if (std::isnan(child_output[i])) {
         // If current input is NaN
         nan_counts[i]++;  // Increment NaN counter
 
@@ -3087,13 +3091,13 @@ public:
         if (nan_counts[i] >= FORGETTING_WINDOW) {
           // Reset state if we've seen too many consecutive NaNs
           has_value[i] = false;
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         } else if (has_value[i]) {
           // If we still have a valid history, keep previous value
-          result(i) = current_ema[i];
+          result[i] = current_ema[i];
         } else {
           // No valid history
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
         // Current input is not NaN, reset NaN counter
@@ -3101,15 +3105,15 @@ public:
 
         if (!has_value[i]) {
           // First valid observation, EMA starts with this value
-          current_ema[i] = child_output(i);
+          current_ema[i] = child_output[i];
           has_value[i] = true;
-          result(i) = child_output(i);
+          result[i] = child_output[i];
         } else {
           // Apply EMA formula: new_ema = alpha * current_value + (1 - alpha)
           // * previous_ema
           current_ema[i] =
-              alpha * child_output(i) + (1.0 - alpha) * current_ema[i];
-          result(i) = current_ema[i];
+              alpha * child_output[i] + (1.0 - alpha) * current_ema[i];
+          result[i] = current_ema[i];
         }
       }
     }
@@ -3123,20 +3127,20 @@ public:
 };
 
 struct InTsMeanState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<int> count;
 
   void OnDayBegin() override final
   {
     int nstock = sum.size();
     buffer.reset();
-    sum = xt::zeros<double>({nstock});
-    count = xt::zeros<double>({nstock});
+    sum = std::vector<double>(nstock, double{});
+    count = std::vector<int>(nstock, int{});
   }
 
   InTsMeanState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
   template <class Archive>
@@ -3149,8 +3153,8 @@ struct InTsMeanState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -3167,24 +3171,24 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          count[i] -= 1;
         }
       }
     }
     buffer.push(child_output);
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        count[i] += 1;
       }
     }
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        result(i) = sum(i) / count(i);
+      if (count[i] > 0) {
+        result[i] = sum[i] / count[i];
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -3194,22 +3198,22 @@ public:
 };
 
 struct InTsStdState : public TsUnaryState {
-  xt::xtensor<double, 1> sum;
-  xt::xtensor<double, 1> sum_of_squares;
-  xt::xtensor<int, 1> count;
+  std::vector<double> sum;
+  std::vector<double> sum_of_squares;
+  std::vector<int> count;
 
   void OnDayBegin() override
   {
     buffer.reset();
-    sum = xt::zeros<double>({sum.size()});
-    sum_of_squares = xt::zeros<double>({sum_of_squares.size()});
-    count = xt::zeros<int>({count.size()});
+    sum = std::vector<double>(sum.size(), double{});
+    sum_of_squares = std::vector<double>(sum_of_squares.size(), double{});
+    count = std::vector<int>(count.size(), int{});
   }
 
   InTsStdState(size_t window, size_t nstock) :
-      TsUnaryState(window, nstock), sum(xt::zeros<double>({nstock})),
-      sum_of_squares(xt::zeros<double>({nstock})),
-      count(xt::zeros<int>({nstock}))
+      TsUnaryState(window, nstock), sum(std::vector<double>(nstock, double{})),
+      sum_of_squares(std::vector<double>(nstock, double{})),
+      count(std::vector<int>(nstock, int{}))
   {
   }
   template <class Archive>
@@ -3222,9 +3226,9 @@ struct InTsStdState : public TsUnaryState {
   void ExpandStockNumber(size_t nstock) override
   {
     TsUnaryState::ExpandStockNumber(nstock);
-    expand_tensor(sum, nstock, 0.0);
-    expand_tensor(sum_of_squares, nstock, 0.0);
-    expand_tensor(count, nstock, 0);
+    expand_vector(sum, nstock, 0.0);
+    expand_vector(sum_of_squares, nstock, 0.0);
+    expand_vector(count, nstock, 0);
   }
 };
 
@@ -3242,10 +3246,10 @@ public:
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
       for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace(i))) {
-          sum(i) -= replace(i);
-          sum_of_squares(i) -= replace(i) * replace(i);
-          count(i) -= 1;
+        if (!std::isnan(replace[i])) {
+          sum[i] -= replace[i];
+          sum_of_squares[i] -= replace[i] * replace[i];
+          count[i] -= 1;
         }
       }
     }
@@ -3253,23 +3257,23 @@ public:
     buffer.push(child_output);
 
     for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output(i))) {
-        sum(i) += child_output(i);
-        sum_of_squares(i) += child_output(i) * child_output(i);
-        count(i) += 1;
+      if (!std::isnan(child_output[i])) {
+        sum[i] += child_output[i];
+        sum_of_squares[i] += child_output[i] * child_output[i];
+        count[i] += 1;
       }
     }
 
     if (buffer.size() < 2) {
-      result.fill(std::numeric_limits<double>::quiet_NaN());
+      std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
     for (size_t i = 0; i < count.size(); ++i) {
-      if (count(i) > 0) {
-        double mean = sum(i) / count(i);
-        double variance = (sum_of_squares(i) - sum(i) * mean) / count(i);
-        result(i) = std::sqrt(variance);
+      if (count[i] > 0) {
+        double mean = sum[i] / count[i];
+        double variance = (sum_of_squares[i] - sum[i] * mean) / count[i];
+        result[i] = std::sqrt(variance);
       } else {
       }
     }
@@ -3428,9 +3432,9 @@ public:
 
       // 对每只股票处理其最旧的数据
       for (size_t i = 0; i < this->Nstock(); ++i) {
-        if (!std::isnan(old_right(i))) {
+        if (!std::isnan(old_right[i])) {
           // 检查是否需要更新topk
-          auto it = value_map[i].find(old_right(i));
+          auto it = value_map[i].find(old_right[i]);
           if (it != value_map[i].end()) {
             it->second.erase(y_idx);
 
@@ -3443,8 +3447,8 @@ public:
 
             if (is_in_topk) {
               right_num--;
-              if (!std::isnan(old_left(i))) {
-                static_cast<RealOp *>(this)->PopState(old_left(i), i);
+              if (!std::isnan(old_left[i])) {
+                static_cast<RealOp *>(this)->PopState(old_left[i], i);
               }
             }
 
@@ -3482,10 +3486,10 @@ public:
 
     // 处理新添加的数据
     for (size_t i = 0; i < this->Nstock(); ++i) {
-      if (!std::isnan(right_output(i))) {
+      if (!std::isnan(right_output[i])) {
         int cur_idx = left_buffer.last_index();
         // 更新value_map,如果键存在,返回原本的it,inserted=false.
-        auto [it, inserted] = value_map[i].insert({right_output(i), {}});
+        auto [it, inserted] = value_map[i].insert({right_output[i], {}});
         it->second.insert(cur_idx);
         valid_y_count[i]++;
 
@@ -3521,8 +3525,8 @@ public:
         // 2.维护topk(y)的x的sum和count
         bool is_in_topk = it->first >= topk_it->first;
         // 添加新X值到topk_sums
-        if (is_in_topk && !std::isnan(left_output(i))) {
-          static_cast<RealOp *>(this)->PushState(left_output(i), i);
+        if (is_in_topk && !std::isnan(left_output[i])) {
+          static_cast<RealOp *>(this)->PushState(left_output[i], i);
         }
       }
     }
@@ -3632,9 +3636,9 @@ public:
 
       // 对每只股票处理其最旧的数据
       for (size_t i = 0; i < this->Nstock(); ++i) {
-        if (!std::isnan(old_right(i))) {
+        if (!std::isnan(old_right[i])) {
           // 检查是否需要更新topk
-          auto it = value_map[i].find(old_right(i));
+          auto it = value_map[i].find(old_right[i]);
           if (it != value_map[i].end()) {
             it->second.erase(y_idx);
 
@@ -3646,8 +3650,8 @@ public:
 
             if (is_in_botk) {
               right_num--;
-              if (!std::isnan(old_left(i))) {
-                static_cast<RealOp *>(this)->PopState(old_left(i), i);
+              if (!std::isnan(old_left[i])) {
+                static_cast<RealOp *>(this)->PopState(old_left[i], i);
               }
             }
 
@@ -3685,10 +3689,10 @@ public:
 
     // 处理新添加的数据
     for (size_t i = 0; i < this->Nstock(); ++i) {
-      if (!std::isnan(right_output(i))) {
+      if (!std::isnan(right_output[i])) {
         int cur_idx = left_buffer.last_index();
         // 更新value_map,如果键存在,返回原本的it,inserted=false.
-        auto [it, inserted] = value_map[i].insert({right_output(i), {}});
+        auto [it, inserted] = value_map[i].insert({right_output[i], {}});
         it->second.insert(cur_idx);
         valid_y_count[i]++;
 
@@ -3722,8 +3726,8 @@ public:
           }
         }
         bool is_in_botk = it->first <= botk_it->first;
-        if (is_in_botk && !std::isnan(left_output(i))) {
-          static_cast<RealOp *>(this)->PushState(left_output(i), i);
+        if (is_in_botk && !std::isnan(left_output[i])) {
+          static_cast<RealOp *>(this)->PushState(left_output[i], i);
         }
       }
     }
@@ -3784,9 +3788,9 @@ public:
     int nstock = Nstock();
     for (int i = 0; i < nstock; ++i) {
       if (topk_counts[i] > 0) {
-        result(i) = topk_sums[i] / static_cast<double>(topk_counts[i]);
+        result[i] = topk_sums[i] / static_cast<double>(topk_counts[i]);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -3840,9 +3844,9 @@ public:
     int nstock = Nstock();
     for (int i = 0; i < nstock; ++i) {
       if (botk_counts[i] > 0) {
-        result(i) = botk_sums[i] / static_cast<double>(botk_counts[i]);
+        result[i] = botk_sums[i] / static_cast<double>(botk_counts[i]);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -3915,9 +3919,9 @@ public:
         double variance =
             (topk_sum_of_squares[i] / topk_counts[i]) - (mean * mean);
         // 避免数值不稳定性
-        result(i) = std::sqrt(variance);
+        result[i] = std::sqrt(variance);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -3990,9 +3994,9 @@ public:
         double mean = botk_sums[i] / botk_counts[i];
         double variance =
             (botk_sum_of_squares[i] / botk_counts[i]) - (mean * mean);
-        result(i) = std::sqrt(variance);
+        result[i] = std::sqrt(variance);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4055,9 +4059,9 @@ public:
     for (size_t i = 0; i < Nstock(); ++i) {
       if (counts[i] > 0) {
         double square_mean = sum_of_squares[i] / counts[i];
-        result(i) = std::sqrt(square_mean);
+        result[i] = std::sqrt(square_mean);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4121,9 +4125,9 @@ public:
     for (size_t i = 0; i < Nstock(); ++i) {
       if (counts[i] > 0) {
         double square_mean = sum_of_squares[i] / counts[i];
-        result(i) = std::sqrt(square_mean);
+        result[i] = std::sqrt(square_mean);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4157,7 +4161,7 @@ struct TsFilterTopRatioOpState : public TsBinaryState {
       for (size_t i = 0; i < nstock; ++i) {
         rank_trees[i].clear();
         for (size_t j = 0; j < size; ++j) {
-          double value = right_buffer.data((first_idx + j) % size)(i);
+          double value = right_buffer.data((first_idx + j) % size)[i];
           if (!std::isnan(value)) {
             rank_trees[i].insert(value);
           }
@@ -4184,8 +4188,8 @@ public:
     if (right_buffer.is_full()) {
       auto old_right = right_buffer.data(right_buffer.oldest_index());
       for (size_t i = 0; i < Nstock(); ++i) {
-        if (!std::isnan(old_right(i))) {
-          rank_trees[i].remove(old_right(i));
+        if (!std::isnan(old_right[i])) {
+          rank_trees[i].remove(old_right[i]);
         }
       }
     }
@@ -4195,17 +4199,17 @@ public:
     right_buffer.push(right_output);
 
     // 处理新数据前先准备结果数组
-    result.fill(std::numeric_limits<double>::quiet_NaN());  // 默认为NaN
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());  // 默认为NaN
 
     // 将新数据添加到树中并处理
     for (size_t i = 0; i < Nstock(); ++i) {
       // 跳过NaN值
-      if (std::isnan(right_output(i))) {
+      if (std::isnan(right_output[i])) {
         continue;
       }
 
       // 插入当前Y值到红黑树
-      rank_trees[i].insert(right_output(i));
+      rank_trees[i].insert(right_output[i]);
 
       // 获取树中节点总数
       size_t total_nodes = rank_trees[i].size();
@@ -4220,8 +4224,8 @@ public:
         double threshold = rank_trees[i].get_value(threshold_rank);
 
         // 如果当前Y值大于等于阈值，保留X值
-        if (FloatUtils::isGreaterOrEqual(right_output(i), threshold)) {
-          result(i) = left_output(i);
+        if (FloatUtils::isGreaterOrEqual(right_output[i], threshold)) {
+          result[i] = left_output[i];
         }
       }
     }
@@ -4258,7 +4262,7 @@ struct TsFilterBotRatioOpState : public TsBinaryState {
       for (size_t i = 0; i < nstock; ++i) {
         rank_trees[i].clear();
         for (size_t j = 0; j < size; ++j) {
-          double value = right_buffer.data((first_idx + j) % size)(i);
+          double value = right_buffer.data((first_idx + j) % size)[i];
           if (!std::isnan(value)) {
             rank_trees[i].insert(value);
           }
@@ -4285,8 +4289,8 @@ public:
     if (right_buffer.is_full()) {
       auto old_right = right_buffer.data(right_buffer.oldest_index());
       for (size_t i = 0; i < Nstock(); ++i) {
-        if (!std::isnan(old_right(i))) {
-          rank_trees[i].remove(old_right(i));
+        if (!std::isnan(old_right[i])) {
+          rank_trees[i].remove(old_right[i]);
         }
       }
     }
@@ -4296,17 +4300,17 @@ public:
     right_buffer.push(right_output);
 
     // 处理新数据前先准备结果数组
-    result.fill(std::numeric_limits<double>::quiet_NaN());  // 默认为NaN
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());  // 默认为NaN
 
     // 将新数据添加到树中并处理
     for (size_t i = 0; i < Nstock(); ++i) {
       // 跳过NaN值
-      if (std::isnan(right_output(i))) {
+      if (std::isnan(right_output[i])) {
         continue;
       }
 
       // 插入当前Y值到红黑树
-      rank_trees[i].insert(right_output(i));
+      rank_trees[i].insert(right_output[i]);
 
       // 获取树中节点总数
       size_t total_nodes = rank_trees[i].size();
@@ -4320,8 +4324,8 @@ public:
         // 使用get_value获取阈值
         double threshold = rank_trees[i].get_value(threshold_rank);
 
-        if (FloatUtils::isLessOrEqual(right_output(i), threshold)) {
-          result(i) = left_output(i);
+        if (FloatUtils::isLessOrEqual(right_output[i], threshold)) {
+          result[i] = left_output[i];
         }
       }
     }
@@ -4351,12 +4355,12 @@ public:
     auto &left_buffer = state.left_buffer;
     auto &right_buffer = state.right_buffer;
 
-    result.fill(std::numeric_limits<double>::quiet_NaN());  // Default to NaN
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());  // Default to NaN
 
     // Only proceed if we have at least `window_` values in buffer
     if (right_buffer.size() >= GetWindow()) {
       for (size_t i = 0; i < Nstock(); ++i) {
-        double curr_y = right_output(i);
+        double curr_y = right_output[i];
 
         // Skip if current Y is NaN
         if (std::isnan(curr_y)) {
@@ -4369,12 +4373,12 @@ public:
           size_t prev_idx = (right_buffer.last_index() +
                              right_buffer.capacity() - GetWindow() + 1) %
               right_buffer.capacity();
-          prev_y = right_buffer.data(prev_idx)(i);
+          prev_y = right_buffer.data(prev_idx)[i];
         }
 
         // Only keep X if Y is up compared to previous window value
         if (!std::isnan(prev_y) && FloatUtils::isGreater(curr_y, prev_y)) {
-          result(i) = left_output(i);
+          result[i] = left_output[i];
         }
       }
     }
@@ -4407,12 +4411,12 @@ public:
     auto &left_buffer = state.left_buffer;
     auto &right_buffer = state.right_buffer;
 
-    result.fill(std::numeric_limits<double>::quiet_NaN());  // Default to NaN
+    std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());  // Default to NaN
 
     // Only proceed if we have at least `window_` values in buffer
     if (right_buffer.size() >= GetWindow()) {
       for (size_t i = 0; i < Nstock(); ++i) {
-        double curr_y = right_output(i);
+        double curr_y = right_output[i];
 
         // Skip if current Y is NaN
         if (std::isnan(curr_y)) {
@@ -4425,12 +4429,12 @@ public:
           size_t prev_idx = (right_buffer.last_index() +
                              right_buffer.capacity() - GetWindow() + 1) %
               right_buffer.capacity();
-          prev_y = right_buffer.data(prev_idx)(i);
+          prev_y = right_buffer.data(prev_idx)[i];
         }
 
         // Only keep X if Y is down compared to previous window value
         if (!std::isnan(prev_y) && FloatUtils::isLess(curr_y, prev_y)) {
-          result(i) = left_output(i);
+          result[i] = left_output[i];
         }
       }
     }
@@ -4496,10 +4500,10 @@ public:
     // 计算结果
     for (size_t i = 0; i < Nstock(); ++i) {
       if (topk_counts[i] > 0) {
-        result(i) =
+        result[i] =
             topk_sum_of_squares[i] / static_cast<double>(topk_counts[i]);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4555,10 +4559,10 @@ public:
     // 计算结果
     for (size_t i = 0; i < Nstock(); ++i) {
       if (botk_counts[i] > 0) {
-        result(i) =
+        result[i] =
             botk_sum_of_squares[i] / static_cast<double>(botk_counts[i]);
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4642,15 +4646,15 @@ public:
               2 * mean * mean * mean;
 
           if (FloatUtils::isLess(stddev, 1e-9)) {
-            result(i) = std::numeric_limits<double>::quiet_NaN();
+            result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
-            result(i) = m3 / (stddev * stddev * stddev);
+            result[i] = m3 / (stddev * stddev * stddev);
           }
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4736,15 +4740,15 @@ public:
               2 * mean * mean * mean;
 
           if (FloatUtils::isLess(stddev, 1e-9)) {
-            result(i) = std::numeric_limits<double>::quiet_NaN();
+            result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
-            result(i) = m3 / (stddev * stddev * stddev);
+            result[i] = m3 / (stddev * stddev * stddev);
           }
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4828,15 +4832,15 @@ public:
           double m3 = (topk_sum_x3[i] / topk_counts[i]);
 
           if (FloatUtils::isLess(stddev, 1e-9)) {
-            result(i) = std::numeric_limits<double>::quiet_NaN();
+            result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
-            result(i) = m3 / (stddev * stddev * stddev);
+            result[i] = m3 / (stddev * stddev * stddev);
           }
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }
@@ -4920,15 +4924,15 @@ public:
           double m3 = (botk_sum_x3[i] / botk_counts[i]);
 
           if (FloatUtils::isLess(stddev, 1e-9)) {
-            result(i) = std::numeric_limits<double>::quiet_NaN();
+            result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
-            result(i) = m3 / (stddev * stddev * stddev);
+            result[i] = m3 / (stddev * stddev * stddev);
           }
         } else {
-          result(i) = std::numeric_limits<double>::quiet_NaN();
+          result[i] = std::numeric_limits<double>::quiet_NaN();
         }
       } else {
-        result(i) = std::numeric_limits<double>::quiet_NaN();
+        result[i] = std::numeric_limits<double>::quiet_NaN();
       }
     }
   }

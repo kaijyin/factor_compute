@@ -7,11 +7,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <xtensor/xrandom.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xview.hpp>
 
 #include "executor_test_adapter.h"
+#include "test_matrix.h"
 
 inline void BuildTree(factor_compute::TestExecutorAdapter &tree,
                       const std::string &expression)
@@ -22,7 +20,7 @@ inline void BuildTree(factor_compute::TestExecutorAdapter &tree,
 }
 
 template <typename InputMap>
-xt::xtensor<double, 1> ExecuteTree(factor_compute::TestExecutorAdapter &tree,
+std::vector<double> ExecuteTree(factor_compute::TestExecutorAdapter &tree,
                                    const InputMap &data)
 {
   std::vector<std::span<const double>> columns;
@@ -40,16 +38,13 @@ xt::xtensor<double, 1> ExecuteTree(factor_compute::TestExecutorAdapter &tree,
   tree.SetOutput(factor_compute::TestExecutorOutput(std::span<double>(output)));
   tree.Execute();
 
-  xt::xtensor<double, 1> result =
-      xt::xtensor<double, 1>::from_shape({output.size()});
-  std::copy(output.begin(), output.end(), result.begin());
-  return result;
+  return output;
 }
 
-inline xt::xtensor<double, 2> generate_2d_tensor(size_t nrow, size_t ncol,
+inline TestMatrix generate_2d_tensor(size_t nrow, size_t ncol,
                                                  size_t num_nan)
 {
-  xt::xtensor<double, 2> data = xt::random::randn<double>({nrow, ncol}, 0, 1);
+  TestMatrix data = test_support::random::randn({nrow, ncol}, 0, 1);
   for (size_t i = 0; i < num_nan; ++i) {
     size_t row_idx = rand() % nrow;
     size_t col_idx = rand() % ncol;

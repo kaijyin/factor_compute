@@ -35,7 +35,7 @@ TEST(Basic, Ringbuffer)
 
   // 将数据推入 RingBuffer
   for (int i = 0; i < 5; ++i) {
-    buffer.push(xt::view(data, i, xt::all()));
+    buffer.push(test_support::view(data, i, test_support::all()));
   }
 
   // 获取 RingBuffer 的第 0 行数据

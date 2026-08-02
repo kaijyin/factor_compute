@@ -4,640 +4,293 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numeric>
+#include <span>
+#include <stdexcept>
 #include <type_traits>
+#include <utility>
 #include <vector>
-#include <xtensor/xmath.hpp>
-#include <xtensor/xsort.hpp>
-#include <xtensor/xtensor.hpp>
-#include <xtensor/xview.hpp>
 
 #include "floatutils.h"
+#include "matrix_view.h"
+#include "simd/kernel.h"
 
 namespace MathUtils {
 
-template <typename E>
-inline E &rank_in_place(E &alpha)
+template <typename E> E &rank_in_place(E &values)
 {
   using T = typename E::value_type;
-  size_t n = alpha.shape()[0];
-
-  // Create vector of pairs (value, index) for valid values
-  std::vector<std::pair<T, size_t>> valid_pairs;
-  valid_pairs.reserve(n);
-
-  // Collect valid values and their indices
-  for (size_t i = 0; i < n; i++) {
-    if (std::isfinite(alpha[i])) {
-      valid_pairs.push_back({alpha[i], i});
-    }
+  std::vector<std::pair<T, std::size_t>> valid;
+  valid.reserve(values.size());
+  for (std::size_t i = 0; i < values.size(); ++i)
+    if (std::isfinite(values[i])) valid.emplace_back(values[i], i);
+  std::sort(valid.begin(), valid.end());
+  const T denominator = static_cast<T>(valid.size()) - T{1};
+  for (std::size_t first = 0; first < valid.size();) {
+    std::size_t last = first + 1;
+    while (last < valid.size() && valid[last].first == valid[first].first) ++last;
+    const T rank = denominator == T{} ? T{} :
+        static_cast<T>(first + last - 1) / T{2} / denominator;
+    for (std::size_t i = first; i < last; ++i) values[valid[i].second] = rank;
+    first = last;
   }
-
-  // Sort by value
-  std::sort(valid_pairs.begin(), valid_pairs.end());
-
-  // Calculate denominator
-  T denom = valid_pairs.size() - 1.0;
-
-  // Assign ranks with handling of ties
-  size_t i = 0;
-  while (i < valid_pairs.size()) {
-    // Find the end of the current group of ties
-    size_t j = i + 1;
-    while (j < valid_pairs.size() &&
-           valid_pairs[j].first == valid_pairs[i].first) {
-      j++;
-    }
-
-    // Calculate average rank for this group
-    T avg_rank = (i + j - 1) / 2.0;  // Average of start and end positions
-    T normalized_rank = avg_rank / denom;  // Normalize to [0,1]
-
-    // Assign the same rank to all tied values
-    for (size_t k = i; k < j; k++) {
-      size_t orig_idx = valid_pairs[k].second;
-      alpha[orig_idx] = normalized_rank;
-    }
-
-    i = j;  // Move to next group
-  }
-
-  return alpha;
+  return values;
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> rank(const xt::xtensor<T, 1> &alpha)
-{
-  // Create a copy of the input
-  xt::xtensor<T, 1> result = alpha;
-
-  // Call rank_in_place on the copy
-  rank_in_place(result);
-
-  return result;
-}
-
-template <typename E, typename T>
-inline E &power_in_place(E &alpha, T exponent)
-{
-  // Get output
-  rank_in_place(alpha);
-  alpha -= 0.5;
-
-  // Apply power transformation if exponent != 1
-  if (!FloatUtils::isEqual<T>(exponent, 1.0)) {
-    alpha = xt::sign(alpha) * xt::pow(xt::abs(alpha), exponent);
-  }
-
-  return alpha;
-}
-
-template <typename T>
-inline xt::xtensor<T, 1> power(const xt::xtensor<T, 1> &alpha, T exponent)
-{
-  // Create a copy of the input
-  xt::xtensor<T, 1> result = alpha;
-
-  // Call power_in_place on the copy
-  power_in_place(result, exponent);
-
-  return result;
-}
-
-template <typename T>
-inline xt::xtensor<T, 1> &scaleToBook_in_place(xt::xtensor<T, 1> &arr, T book)
-{
-  T cbook = xt::nansum(xt::abs(arr))();
-  if (!FloatUtils::isEqual<T>(cbook, 0.0)) {
-    arr *= (book / cbook);
-  }
-  return arr;
-}
-
-template <typename T>
-inline xt::xtensor<T, 1> scaleToBook(const xt::xtensor<T, 1> &arr, T book)
-{
-  // Create a copy of the input
-  xt::xtensor<T, 1> result = arr;
-
-  // Call scaleToBook_in_place on the copy
-  scaleToBook_in_place(result, book);
-
-  return result;
-}
-
-template <typename E>
-inline E &normalize_in_place(E &alpha, bool use_std = true)
+template <typename E> auto rank(const E &values)
 {
   using T = typename E::value_type;
-  // Filter out NaN values for calculations
-  auto valid_data = xt::filter(alpha, !xt::isnan(alpha));
+  std::vector<T> result(values.begin(), values.end());
+  return rank_in_place(result);
+}
 
-  // Calculate the mean and standard deviation using only valid data
-  T mean = valid_data.size() > 0 ? xt::mean(valid_data)() : T(0);
-  T stddev = valid_data.size() > 1 ? xt::stddev(valid_data)() : T(0);
-
-  // Normalize the input tensor
-  alpha -= mean;
-  if (use_std && FloatUtils::isNotEqual<T>(stddev, 0.0)) {
-    alpha /= stddev;
+template <typename E, typename T> E &power_in_place(E &values, T exponent)
+{
+  rank_in_place(values);
+  for (auto &value : values) {
+    value -= T{0.5};
+    if (!FloatUtils::isEqual<T>(exponent, T{1}))
+      value = std::copysign(std::pow(std::abs(value), exponent), value);
   }
-  return alpha;
+  return values;
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> normalize(const xt::xtensor<T, 1> &alpha,
-                                   bool use_std = true)
+template <typename E, typename T> auto power(const E &values, T exponent)
 {
-  // Create a copy of the input
-  xt::xtensor<T, 1> result = alpha;
-
-  // Call normalize_in_place on the copy
-  normalize_in_place(result, use_std);
-
-  return result;
+  std::vector<typename E::value_type> result(values.begin(), values.end());
+  return power_in_place(result, exponent);
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> &winsorize_in_place(xt::xtensor<T, 1> &alpha,
-                                             T num_std)
+template <typename E, typename T> E &scaleToBook_in_place(E &values, T book)
 {
-  // Create a mask for non-NaN values
-  auto valid_mask = !xt::isnan(alpha);
+  T current{};
+  for (T value : values) if (!std::isnan(value)) current += std::abs(value);
+  if (!FloatUtils::isEqual<T>(current, T{}))
+    for (auto &value : values) value *= book / current;
+  return values;
+}
 
-  // Only winsorize valid values
-  if (xt::any(valid_mask)) {
-    // Filter out NaN values for calculations
-    auto valid_data = xt::filter(alpha, valid_mask);
+template <typename E, typename T> auto scaleToBook(const E &values, T book)
+{
+  std::vector<typename E::value_type> result(values.begin(), values.end());
+  return scaleToBook_in_place(result, book);
+}
 
-    // Calculate statistics only on valid data
-    T mean = xt::mean(valid_data)();
-    T stddev = xt::stddev(valid_data)();
-
-    // Define the lower and upper bounds for Winsorization
-    T lower_bound = mean - num_std * stddev;
-    T upper_bound = mean + num_std * stddev;
-
-    // Apply Winsorization only to non-NaN elements
-    for (size_t i = 0; i < alpha.shape()[0]; ++i) {
-      if (!std::isnan(alpha(i))) {
-        if (FloatUtils::isLess<T>(alpha(i), lower_bound)) {
-          alpha(i) = lower_bound;
-        } else if (FloatUtils::isGreater<T>(alpha(i), upper_bound)) {
-          alpha(i) = upper_bound;
-        }
-      }
-    }
+template <typename E> E &normalize_in_place(E &values, bool use_std = true)
+{
+  using T = typename E::value_type;
+  T sum{};
+  std::size_t count = 0;
+  for (T value : values) if (!std::isnan(value)) { sum += value; ++count; }
+  const T mean = count ? sum / static_cast<T>(count) : T{};
+  T variance{};
+  for (T value : values) if (!std::isnan(value)) variance += (value - mean) * (value - mean);
+  const T stddev = count ? std::sqrt(variance / static_cast<T>(count)) : T{};
+  for (auto &value : values) {
+    value -= mean;
+    if (use_std && FloatUtils::isNotEqual<T>(stddev, T{})) value /= stddev;
   }
-
-  return alpha;
+  return values;
 }
 
-template <typename E, typename T>
-inline xt::xtensor<typename E::value_type, 1> winsorize(const E &alpha,
-                                                        T num_std)
+template <typename E> auto normalize(const E &values, bool use_std = true)
 {
-  // Create a copy of the input
-  xt::xtensor<typename E::value_type, 1> result = alpha;
+  std::vector<typename E::value_type> result(values.begin(), values.end());
+  return normalize_in_place(result, use_std);
+}
 
-  // Call winsorize_in_place on the copy
-  winsorize_in_place(result, num_std);
+template <typename E, typename T> E &winsorize_in_place(E &values, T num_std)
+{
+  T sum{};
+  std::size_t count = 0;
+  for (T value : values) if (!std::isnan(value)) { sum += value; ++count; }
+  if (!count) return values;
+  const T mean = sum / static_cast<T>(count);
+  T variance{};
+  for (T value : values) if (!std::isnan(value)) variance += (value - mean) * (value - mean);
+  const T stddev = std::sqrt(variance / static_cast<T>(count));
+  const T lower = mean - num_std * stddev;
+  const T upper = mean + num_std * stddev;
+  for (auto &value : values) if (!std::isnan(value)) value = std::clamp(value, lower, upper);
+  return values;
+}
 
-  return result;
+template <typename E, typename T> auto winsorize(const E &values, T num_std)
+{
+  std::vector<typename E::value_type> result(values.begin(), values.end());
+  return winsorize_in_place(result, num_std);
 }
 
 template <typename E1, typename E2>
-inline xt::xtensor<
-    std::common_type_t<typename E1::value_type, typename E2::value_type>, 1>
-safe_divide(
-    const E1 &numerator, const E2 &denominator,
-    std::common_type_t<typename E1::value_type, typename E2::value_type>
-        fill_value = std::numeric_limits<std::common_type_t<
-            typename E1::value_type, typename E2::value_type>>::quiet_NaN(),
-    std::common_type_t<typename E1::value_type, typename E2::value_type>
-        epsilon = 1e-9)
+auto safe_divide(const E1 &numerator, const E2 &denominator,
+                 std::common_type_t<typename E1::value_type,
+                                    typename E2::value_type> fill_value =
+                     std::numeric_limits<std::common_type_t<
+                         typename E1::value_type,
+                         typename E2::value_type>>::quiet_NaN(),
+                 std::common_type_t<typename E1::value_type,
+                                    typename E2::value_type> epsilon = 1e-9)
 {
-  // 创建分母接近零的掩码 (包括等于零和绝对值小于epsilon的情况)
-  auto near_zero_denom = xt::abs(denominator) < epsilon;
+  using T = std::common_type_t<typename E1::value_type, typename E2::value_type>;
+  if (numerator.size() != denominator.size())
+    throw std::invalid_argument("safe_divide size mismatch");
+  std::vector<T> result(numerator.size());
+  if constexpr (std::same_as<T, double>) {
+    factor_compute::simd::safe_divide(numerator.data(), denominator.data(),
+                                      result.data(), result.size(), fill_value,
+                                      epsilon);
+  } else {
+    for (std::size_t i = 0; i < result.size(); ++i)
+      result[i] = std::abs(denominator[i]) < epsilon ? fill_value :
+                                                      numerator[i] / denominator[i];
+  }
+  return result;
+}
 
-  // 执行除法并立即具体化结果
-  auto result = xt::eval(numerator / denominator);
-
-  // 对无效结果应用填充值
-  return xt::where(near_zero_denom, fill_value, result);
+template <typename T, typename Accumulator>
+std::vector<T> paired_statistic(factor_compute::MatrixView<const T> x,
+                                factor_compute::MatrixView<const T> y,
+                                std::size_t minimum_count,
+                                Accumulator accumulator)
+{
+  if (x.rows() != y.rows() || x.columns() != y.columns())
+    throw std::invalid_argument("matrix size mismatch");
+  std::vector<T> result(x.columns(), std::numeric_limits<T>::quiet_NaN());
+  for (std::size_t column = 0; column < x.columns(); ++column) {
+    T sum_x{}, sum_y{};
+    std::size_t count = 0;
+    for (std::size_t row = 0; row < x.rows(); ++row) {
+      const T a = x(row, column), b = y(row, column);
+      if (!std::isnan(a) && !std::isnan(b)) { sum_x += a; sum_y += b; ++count; }
+    }
+    if (count < minimum_count) continue;
+    result[column] = accumulator(x, y, column, sum_x / count, sum_y / count, count);
+  }
+  return result;
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> niocorr(const xt::xtensor<T, 2> &X,
-                                 const xt::xtensor<T, 2> &Y)
+std::vector<T> niocorr(factor_compute::MatrixView<const T> x,
+                       factor_compute::MatrixView<const T> y)
 {
-  size_t numDays = X.shape()[0];
-  size_t numInsts = X.shape()[1];
-
-  // Initialize output correlation vector
-  xt::xtensor<T, 1> cor = xt::xtensor<T, 1>::from_shape({numInsts});
-
-  // For each instance (column)
-  for (size_t iidx = 0; iidx < numInsts; iidx++) {
-    // Initialize validity array for this column
-    std::vector<bool> valid(numDays, false);
-    int count = 0;
-    T meanx = 0.0;
-    T meany = 0.0;
-
-    // First pass: compute means and count valid pairs
-    for (size_t dd = 0; dd < numDays; dd++) {
-      T a = X(dd, iidx);
-      T b = Y(dd, iidx);
-
-      if (!std::isnan(a) && !std::isnan(b)) {
-        meanx += a;
-        meany += b;
-        count += 1;
-        valid[dd] = true;
-      }
+  return paired_statistic<T>(x, y, 2, [](auto a, auto b, std::size_t column,
+                                         T mean_x, T mean_y, std::size_t) {
+    T xx{}, yy{}, xy{};
+    for (std::size_t row = 0; row < a.rows(); ++row) {
+      if (std::isnan(a(row,column)) || std::isnan(b(row,column))) continue;
+      const T dx=a(row,column)-mean_x, dy=b(row,column)-mean_y;
+      xx+=dx*dx; yy+=dy*dy; xy+=dx*dy;
     }
-
-    // Check if we have enough valid points
-    if (count < 2) {
-      cor[iidx] = std::numeric_limits<T>::quiet_NaN();
-      continue;
-    }
-
-    // Compute means
-    meanx /= count;
-    meany /= count;
-
-    // Second pass: compute correlation
-    T stdx = 0.0;
-    T stdy = 0.0;
-    T covar = 0.0;
-
-    for (size_t dd = 0; dd < numDays; dd++) {
-      if (valid[dd]) {
-        T a = X(dd, iidx) - meanx;
-        T b = Y(dd, iidx) - meany;
-        stdx += a * a;
-        stdy += b * b;
-        covar += a * b;
-      }
-    }
-
-    // Compute correlation coefficient
-    cor[iidx] = covar / std::sqrt(stdx * stdy);
-  }
-
-  return cor;
+    return xy/std::sqrt(xx*yy);
+  });
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> niocov(const xt::xtensor<T, 2> &X,
-                                const xt::xtensor<T, 2> &Y)
+std::vector<T> niocov(factor_compute::MatrixView<const T> x,
+                      factor_compute::MatrixView<const T> y)
 {
-  size_t numDays = X.shape()[0];
-  size_t numInsts = X.shape()[1];
-
-  // Initialize output covariance vector
-  xt::xtensor<T, 1> cov = xt::xtensor<T, 1>::from_shape({numInsts});
-
-  // For each instance (column)
-  for (size_t iidx = 0; iidx < numInsts; iidx++) {
-    // Initialize validity array for this column
-    std::vector<bool> valid(numDays, false);
-    int count = 0;
-    T meanx = 0.0;
-    T meany = 0.0;
-
-    // First pass: compute means and count valid pairs
-    for (size_t dd = 0; dd < numDays; dd++) {
-      T a = X(dd, iidx);
-      T b = Y(dd, iidx);
-
-      if (!std::isnan(a) && !std::isnan(b)) {
-        meanx += a;
-        meany += b;
-        count += 1;
-        valid[dd] = true;
-      }
-    }
-
-    // Check if we have enough valid points
-    if (count < 2) {
-      cov[iidx] = std::numeric_limits<T>::quiet_NaN();
-      continue;
-    }
-
-    // Compute means
-    meanx /= count;
-    meany /= count;
-
-    // Second pass: compute covariance
-    T covar = 0.0;
-
-    for (size_t dd = 0; dd < numDays; dd++) {
-      if (valid[dd]) {
-        T a = X(dd, iidx) - meanx;
-        T b = Y(dd, iidx) - meany;
-        covar += a * b;
-      }
-    }
-
-    // Compute covariance value (normalize by count for an unbiased estimate)
-    cov[iidx] = covar / count;
-  }
-
-  return cov;
+  return paired_statistic<T>(x, y, 2, [](auto a, auto b, std::size_t column,
+                                         T mean_x, T mean_y, std::size_t count) {
+    T covariance{};
+    for(std::size_t row=0;row<a.rows();++row)
+      if(!std::isnan(a(row,column))&&!std::isnan(b(row,column)))
+        covariance+=(a(row,column)-mean_x)*(b(row,column)-mean_y);
+    return covariance/static_cast<T>(count);
+  });
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> niocoskew(const xt::xtensor<T, 2> &X,
-                                   const xt::xtensor<T, 2> &Y)
+std::vector<T> niobeta(factor_compute::MatrixView<const T> x,
+                       factor_compute::MatrixView<const T> y)
 {
-  size_t numDays = X.shape()[0];
-  size_t numInsts = X.shape()[1];
-
-  // Initialize output co-skewness vector
-  xt::xtensor<T, 1> coskew = xt::xtensor<T, 1>::from_shape({numInsts});
-
-  // For each instance (column)
-  for (size_t iidx = 0; iidx < numInsts; iidx++) {
-    // Initialize validity array for this column
-    std::vector<bool> valid(numDays, false);
-    int count = 0;
-    T meanx = 0.0;
-    T meany = 0.0;
-
-    // First pass: compute means and count valid pairs
-    for (size_t dd = 0; dd < numDays; dd++) {
-      T a = X(dd, iidx);
-      T b = Y(dd, iidx);
-
-      if (!std::isnan(a) && !std::isnan(b)) {
-        meanx += a;
-        meany += b;
-        count += 1;
-        valid[dd] = true;
+  return paired_statistic<T>(x, y, 2, [](auto a, auto b, std::size_t column,
+                                         T mean_x, T mean_y, std::size_t) {
+    T variance{}, covariance{};
+    for(std::size_t row=0;row<a.rows();++row)
+      if(!std::isnan(a(row,column))&&!std::isnan(b(row,column))) {
+        const T dx=a(row,column)-mean_x;
+        variance+=dx*dx; covariance+=dx*(b(row,column)-mean_y);
       }
-    }
-
-    // Check if we have enough valid points
-    if (count < 3) {
-      coskew[iidx] = std::numeric_limits<T>::quiet_NaN();
-      continue;
-    }
-
-    // Compute means
-    meanx /= count;
-    meany /= count;
-
-    // Second pass: compute co-skewness E[(X-μx)(Y-μy)²]/(σx*σy²)
-    T sum_x_squared = 0.0;  // For σx
-    T sum_y_squared = 0.0;  // For σy
-    T sum_x_y_squared = 0.0;  // For E[(X-μx)(Y-μy)²]
-
-    for (size_t dd = 0; dd < numDays; dd++) {
-      if (valid[dd]) {
-        T a = X(dd, iidx) - meanx;
-        T b = Y(dd, iidx) - meany;
-        sum_x_squared += a * a;
-        sum_y_squared += b * b;
-        sum_x_y_squared += a * b * b;
-      }
-    }
-
-    // Compute co-skewness coefficient
-    T sigma_x = std::sqrt(sum_x_squared / count);
-    T sigma_y = std::sqrt(sum_y_squared / count);
-
-    if (FloatUtils::isLess(sigma_x, 1e-9) ||
-        FloatUtils::isLess(sigma_y, 1e-9)) {
-      coskew[iidx] = std::numeric_limits<T>::quiet_NaN();
-    } else {
-      // Normalized co-skewness: E[(X-μx)(Y-μy)²]/(σx*σy²)
-      coskew[iidx] = (sum_x_y_squared / count) / (sigma_x * sigma_y * sigma_y);
-    }
-  }
-
-  return coskew;
+    return covariance/variance;
+  });
 }
 
 template <typename T>
-inline xt::xtensor<T, 1> niobeta(const xt::xtensor<T, 2> &X,
-                                 const xt::xtensor<T, 2> &Y)
+std::vector<T> niocoskew(factor_compute::MatrixView<const T> x,
+                         factor_compute::MatrixView<const T> y)
 {
-  size_t numDays = X.shape()[0];
-  size_t numInsts = X.shape()[1];
-
-  // Initialize output correlation vector
-  xt::xtensor<T, 1> beta = xt::xtensor<T, 1>::from_shape({numInsts});
-
-  // For each instance (column)
-  for (size_t iidx = 0; iidx < numInsts; iidx++) {
-    // Initialize validity array for this column
-    std::vector<bool> valid(numDays, false);
-    int count = 0;
-    T meanx = 0.0;
-    T meany = 0.0;
-
-    // First pass: compute means and count valid pairs
-    for (size_t dd = 0; dd < numDays; dd++) {
-      T a = X(dd, iidx);
-      T b = Y(dd, iidx);
-
-      if (!std::isnan(a) && !std::isnan(b)) {
-        meanx += a;
-        meany += b;
-        count += 1;
-        valid[dd] = true;
+  return paired_statistic<T>(x, y, 3, [](auto a, auto b, std::size_t column,
+                                         T mean_x, T mean_y, std::size_t count) {
+    T xx{}, yy{}, xyy{};
+    for(std::size_t row=0;row<a.rows();++row)
+      if(!std::isnan(a(row,column))&&!std::isnan(b(row,column))) {
+        const T dx=a(row,column)-mean_x, dy=b(row,column)-mean_y;
+        xx+=dx*dx; yy+=dy*dy; xyy+=dx*dy*dy;
       }
-    }
-
-    // Check if we have enough valid points
-    if (count < 2) {
-      beta[iidx] = std::numeric_limits<T>::quiet_NaN();
-      continue;
-    }
-
-    // Compute means
-    meanx /= count;
-    meany /= count;
-
-    // Second pass: compute correlation
-    T stdx = 0.0;
-    // T stdy = 0.0;
-    T covar = 0.0;
-
-    for (size_t dd = 0; dd < numDays; dd++) {
-      if (valid[dd]) {
-        T a = X(dd, iidx) - meanx;
-        T b = Y(dd, iidx) - meany;
-        stdx += a * a;
-        covar += a * b;
-      }
-    }
-
-    // Compute correlation coefficient
-    beta[iidx] = covar / stdx;
-  }
-
-  return beta;
+    const T sx=std::sqrt(xx/count), sy=std::sqrt(yy/count);
+    return sx < 1e-9 || sy < 1e-9 ? std::numeric_limits<T>::quiet_NaN() :
+                                    (xyy/count)/(sx*sy*sy);
+  });
 }
 
 template <typename T>
-inline xt::xtensor<T, 2> nioregress(const xt::xtensor<T, 2> &X,
-                                    const xt::xtensor<T, 2> &Y)
+std::vector<T> nioregress(factor_compute::MatrixView<const T> x,
+                          factor_compute::MatrixView<const T> y)
 {
-  // output first row is alpha, second row is beta; Y = a + bX + e
-  size_t numDays = X.shape()[0];
-  size_t numInsts = X.shape()[1];
-
-  // Initialize output correlation vector
-  xt::xtensor<T, 2> params = xt::xtensor<T, 2>::from_shape({2, numInsts});
-
-  // For each instance (column)
-  for (size_t iidx = 0; iidx < numInsts; iidx++) {
-    // Initialize validity array for this column
-    std::vector<bool> valid(numDays, false);
-    int count = 0;
-    T meanx = 0.0;
-    T meany = 0.0;
-
-    // First pass: compute means and count valid pairs
-    for (size_t dd = 0; dd < numDays; dd++) {
-      T a = X(dd, iidx);
-      T b = Y(dd, iidx);
-
-      if (!std::isnan(a) && !std::isnan(b)) {
-        meanx += a;
-        meany += b;
-        count += 1;
-        valid[dd] = true;
+  const auto beta = niobeta(x, y);
+  std::vector<T> result(2 * x.columns(), std::numeric_limits<T>::quiet_NaN());
+  for(std::size_t column=0;column<x.columns();++column) {
+    T sx{}, sy{}; std::size_t count=0;
+    for(std::size_t row=0;row<x.rows();++row)
+      if(!std::isnan(x(row,column))&&!std::isnan(y(row,column))) {
+        sx+=x(row,column); sy+=y(row,column); ++count;
       }
-    }
-
-    // Check if we have enough valid points
-    if (count < 2) {
-      params(0, iidx) = std::numeric_limits<T>::quiet_NaN();
-      params(1, iidx) = std::numeric_limits<T>::quiet_NaN();
-      continue;
-    }
-
-    // Compute means
-    meanx /= count;
-    meany /= count;
-
-    // Second pass: compute correlation
-    T stdx = 0.0;
-    // T stdy = 0.0;
-    T covar = 0.0;
-
-    for (size_t dd = 0; dd < numDays; dd++) {
-      if (valid[dd]) {
-        T a = X(dd, iidx) - meanx;
-        T b = Y(dd, iidx) - meany;
-        stdx += a * a;
-        covar += a * b;
-      }
-    }
-
-    // Compute correlation coefficient
-    params(1, iidx) = covar / stdx;
-    params(0, iidx) = meany - params(1, iidx) * meanx;
+    if(count>=2) { result[x.columns()+column]=beta[column]; result[column]=sy/count-beta[column]*sx/count; }
   }
-
-  return params;
+  return result;
 }
 
-template <typename T>
-inline xt::xtensor<T, 1> niotsrank(const xt::xtensor<T, 2> &data,
-                                   const xt::xtensor<T, 1> &curr)
+template <typename T, typename E>
+std::vector<T> niotsrank(factor_compute::MatrixView<const T> data,
+                        const E &current)
 {
-  // Get dimensions
-  std::size_t numDays = data.shape()[0];
-  std::size_t numInsts = data.shape()[1];
-
-  // Initialize output tensor with NaN
-  xt::xtensor<T, 1> total = xt::empty<T>({numInsts});
-  total.fill(std::numeric_limits<T>::quiet_NaN());
-
-  // Process each instrument
-  for (std::size_t iidx = 0; iidx < numInsts; ++iidx) {
-    T a0 = curr(iidx);
-
-    // Check if initial value is not NaN
-    if (!std::isnan(a0)) {
-      int total_count = 0;
-      T larger = 0.0;
-      T smaller = 0.0;
-
-      // Process subsequent days
-      for (std::size_t dd = 0; dd < numDays; ++dd) {
-        T a = data(dd, iidx);
-
-        if (!std::isnan(a)) {
-          total_count += 1;
-
-          // Compare with tolerance
-          T tolerance = std::fabs(a + a0) * 1e-9;
-          T diff = a - a0;
-
-          if (diff > 0 && std::fabs(diff) > tolerance) {
-            larger += 1.0;
-          } else if (diff < 0 && std::fabs(diff) > tolerance) {
-            smaller += 1.0;
-          }
-        }
-      }
-
-      // Calculate final value
-      if (total_count >= 1) {
-        T a0_final = (total_count - larger - smaller) / 2.0;
-        total(iidx) = (smaller + a0_final) / total_count;
-      }
+  if (data.columns() != current.size())
+    throw std::invalid_argument("matrix and current row size mismatch");
+  std::vector<T> result(data.columns(), std::numeric_limits<T>::quiet_NaN());
+  for (std::size_t column = 0; column < data.columns(); ++column) {
+    const T value = current[column];
+    if (std::isnan(value)) continue;
+    std::size_t valid = 0;
+    T larger{}, smaller{};
+    for (std::size_t row = 0; row < data.rows(); ++row) {
+      const T historical = data(row, column);
+      if (std::isnan(historical)) continue;
+      ++valid;
+      const T difference = historical - value;
+      const T tolerance = std::abs(historical + value) * T{1e-9};
+      if (difference > 0 && std::abs(difference) > tolerance) ++larger;
+      else if (difference < 0 && std::abs(difference) > tolerance) ++smaller;
+    }
+    if (valid) {
+      const T tied = (static_cast<T>(valid) - larger - smaller) / T{2};
+      result[column] = (smaller + tied) / static_cast<T>(valid);
     }
   }
-
-  return total;
+  return result;
 }
 
-template <typename T>
-inline T pearson_correlation(const xt::xtensor<T, 1> &alpha,
-                             const xt::xtensor<T, 1> &rets)
+template <typename E1, typename E2> auto pearson_correlation(const E1 &a, const E2 &b)
 {
-  // Create mask for valid (non-nan) pairs
-  auto alpha_valid = !xt::isnan(alpha);
-  auto rets_valid = !xt::isnan(rets);
-  auto valid_mask = alpha_valid && rets_valid;  // Element-wise AND operator
-
-  // Filter out nan values
-  auto valid_alpha = xt::filter(alpha, valid_mask);
-  auto valid_rets = xt::filter(rets, valid_mask);
-
-  // Check if we have enough valid data points
-  if (valid_alpha.size() < 2) {
-    return std::numeric_limits<T>::quiet_NaN();
+  using T = std::common_type_t<typename E1::value_type, typename E2::value_type>;
+  T sum_a{}, sum_b{}; std::size_t count=0;
+  for(std::size_t i=0;i<a.size();++i) if(!std::isnan(a[i])&&!std::isnan(b[i])) {sum_a+=a[i];sum_b+=b[i];++count;}
+  if(count<2) return std::numeric_limits<T>::quiet_NaN();
+  const T mean_a=sum_a/count, mean_b=sum_b/count;
+  T aa{},bb{},ab{};
+  for(std::size_t i=0;i<a.size();++i) if(!std::isnan(a[i])&&!std::isnan(b[i])) {
+    const T da=a[i]-mean_a, db=b[i]-mean_b; aa+=da*da;bb+=db*db;ab+=da*db;
   }
-
-  // Calculate means
-  T alpha_mean = xt::mean(valid_alpha)();
-  T rets_mean = xt::mean(valid_rets)();
-
-  // Calculate covariance and standard deviations
-  auto alpha_diff = valid_alpha - alpha_mean;
-  auto rets_diff = valid_rets - rets_mean;
-
-  T covariance = xt::sum(alpha_diff * rets_diff)() / (valid_alpha.size() - 1);
-  T alpha_std =
-      std::sqrt(xt::sum(xt::pow(alpha_diff, 2))() / (valid_alpha.size() - 1));
-  T rets_std =
-      std::sqrt(xt::sum(xt::pow(rets_diff, 2))() / (valid_rets.size() - 1));
-
-  // Check for zero standard deviation
-  if (alpha_std == 0 || rets_std == 0) {
-    return std::numeric_limits<T>::quiet_NaN();
-  }
-
-  // Calculate correlation
-  return covariance / (alpha_std * rets_std);
+  return aa==0 || bb==0 ? std::numeric_limits<T>::quiet_NaN() : ab/std::sqrt(aa*bb);
 }
 
 }  // namespace MathUtils
