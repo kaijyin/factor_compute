@@ -1,7 +1,6 @@
-#include <gtest/gtest.h>
-
 #include <array>
 #include <cmath>
+#include <gtest/gtest.h>
 #include <limits>
 
 #include "simd/kernel.h"
@@ -29,12 +28,79 @@ TEST(SimdKernelTest, SafeDivideFillsNearZeroDenominators)
   std::array<double, 5> out{};
   const double nan = std::numeric_limits<double>::quiet_NaN();
 
-  safe_divide(numerator.data(), denominator.data(), out.data(), out.size(), nan);
+  safe_divide(numerator.data(), denominator.data(), out.data(), out.size(),
+              nan);
   EXPECT_DOUBLE_EQ(out[0], 1.0);
   EXPECT_TRUE(std::isnan(out[1]));
   EXPECT_TRUE(std::isnan(out[2]));
   EXPECT_DOUBLE_EQ(out[3], -2.0);
   EXPECT_DOUBLE_EQ(out[4], 1.0);
+}
+
+TEST(SimdKernelTest, NanAwareFusedAccumulatorsHandleVectorTail)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const std::array<double, 7> values{1, nan, -2, 3, 4, nan, -1};
+  std::array<double, 7> sum{};
+  std::array<double, 7> square_sum{};
+  std::array<double, 7> cube_sum{};
+  std::array<double, 7> fourth_sum{};
+  std::array<int, 7> count{};
+
+  nan_add_sum_fourth_count(values.data(), sum.data(), square_sum.data(),
+                           cube_sum.data(), fourth_sum.data(), count.data(),
+                           values.size());
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    if (std::isnan(values[i])) {
+      EXPECT_EQ(count[i], 0);
+      EXPECT_DOUBLE_EQ(sum[i], 0.0);
+      continue;
+    }
+    EXPECT_EQ(count[i], 1);
+    EXPECT_DOUBLE_EQ(sum[i], values[i]);
+    EXPECT_DOUBLE_EQ(square_sum[i], values[i] * values[i]);
+    EXPECT_DOUBLE_EQ(cube_sum[i], values[i] * values[i] * values[i]);
+    EXPECT_DOUBLE_EQ(fourth_sum[i],
+                     values[i] * values[i] * values[i] * values[i]);
+  }
+
+  nan_subtract_sum_fourth_count(values.data(), sum.data(), square_sum.data(),
+                                cube_sum.data(), fourth_sum.data(),
+                                count.data(), values.size());
+  EXPECT_EQ(count, (std::array<int, 7>{0, 0, 0, 0, 0, 0, 0}));
+  EXPECT_EQ(sum, (std::array<double, 7>{0, 0, 0, 0, 0, 0, 0}));
+  EXPECT_EQ(square_sum, (std::array<double, 7>{0, 0, 0, 0, 0, 0, 0}));
+}
+
+TEST(SimdKernelTest, NanAwareAddAndSubtractIgnoreNan)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const std::array<double, 7> values{1, nan, -2, 3, 4, nan, -1};
+  std::array<double, 7> total{10, 10, 10, 10, 10, 10, 10};
+
+  nan_add(values.data(), total.data(), total.size());
+  EXPECT_EQ(total, (std::array<double, 7>{11, 10, 8, 13, 14, 10, 9}));
+  nan_subtract(values.data(), total.data(), total.size());
+  EXPECT_EQ(total, (std::array<double, 7>{10, 10, 10, 10, 10, 10, 10}));
+}
+
+TEST(SimdKernelTest, NanAwareReductionsComputeSumMeanAndStd)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const std::array<double, 19> values{1, nan, -2, 3, 4, nan, -1, 0, 0, 0,
+                                      0, 0,   0,  0, 0, 0,   0,  0, 0};
+
+  const SumCount sum_count = reduce_sum_count(values.data(), values.size());
+  const SumSquareCount moments =
+      reduce_sum_square_count(values.data(), values.size());
+  EXPECT_DOUBLE_EQ(sum_count.sum, 5.0);
+  EXPECT_EQ(sum_count.count, 17);
+  EXPECT_DOUBLE_EQ(moments.sum, 5.0);
+  EXPECT_DOUBLE_EQ(moments.square_sum, 31.0);
+  EXPECT_EQ(moments.count, 17);
+  EXPECT_DOUBLE_EQ(reduce_mean(values.data(), values.size()), 5.0 / 17.0);
+  EXPECT_NEAR(reduce_std(values.data(), values.size()),
+              std::sqrt(31.0 / 17.0 - 25.0 / (17.0 * 17.0)), 1e-15);
 }
 
 }  // namespace

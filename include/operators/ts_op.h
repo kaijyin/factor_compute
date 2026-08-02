@@ -17,7 +17,6 @@
 #include <vector>
 
 #include "baseoperator.h"
-#include "utils/floatutils.h"
 #include "utils/mathutils.h"
 #include "utils/rank_red_black_tree.h"
 #include "utils/ringbuffer.h"
@@ -241,22 +240,11 @@ public:
     auto &sum = GetState().sum;
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-        }
-      }
+      simd::nan_subtract(replace.data(), sum.data(), sum.size());
     }
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-      }
-    }
-
-    for (size_t i = 0; i < sum.size(); ++i) {
-      result[i] = sum[i];
-    }
+    simd::nan_add(child_output.data(), sum.data(), sum.size());
+    simd::copy(sum.data(), result.data(), sum.size());
   }
 
 public:
@@ -298,27 +286,14 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_count(replace.data(), sum.data(), count.data(),
+                                   sum.size());
     }
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        count[i] += 1;
-      }
-    }
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        result[i] = sum[i] / count[i];
-      } else {
-        result[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
+    simd::nan_add_sum_count(child_output.data(), sum.data(), count.data(),
+                            sum.size());
+    simd::mean_from_sum_count(sum.data(), count.data(), result.data(),
+                              result.size());
   }
 
 public:
@@ -363,29 +338,15 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_count(replace.data(), sum.data(), count.data(),
+                                   sum.size());
     }
 
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        count[i] += 1;
-      }
-    }
-
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        result[i] = child_output[i] - (sum[i] / count[i]);
-      } else {
-        result[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
+    simd::nan_add_sum_count(child_output.data(), sum.data(), count.data(),
+                            sum.size());
+    simd::demean_from_sum_count(child_output.data(), sum.data(), count.data(),
+                                result.data(), result.size());
   }
 
 public:
@@ -432,38 +393,23 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          sum_of_squares[i] -= replace[i] * replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_square_count(
+          replace.data(), sum.data(), sum_of_squares.data(), count.data(),
+          sum.size());
     }
 
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        sum_of_squares[i] += child_output[i] * child_output[i];
-        count[i] += 1;
-      }
-    }
+    simd::nan_add_sum_square_count(
+        child_output.data(), sum.data(), sum_of_squares.data(), count.data(),
+        sum.size());
 
     if (buffer.size() < 2) {
       std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        double mean = sum[i] / count[i];
-        double variance = (sum_of_squares[i] - sum[i] * mean) / count[i];
-        result[i] = std::sqrt(variance);
-      } else {
-        result[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
+    simd::std_from_sum_square_count(sum.data(), sum_of_squares.data(),
+                                    count.data(), result.data(), result.size());
   }
 
 public:
@@ -517,52 +463,24 @@ public:
     // Remove old values if the buffer is full
     if (buffer.is_full()) {
       auto old_value = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < old_value.size(); ++i) {
-        if (!std::isnan(old_value[i])) {
-          sum_x[i] -= old_value[i];
-          sum_x2[i] -= old_value[i] * old_value[i];
-          sum_x3[i] -= old_value[i] * old_value[i] * old_value[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_cube_count(
+          old_value.data(), sum_x.data(), sum_x2.data(), sum_x3.data(),
+          count.data(), sum_x.size());
     }
 
     // Add new values
     buffer.push(input_data);
-    for (size_t i = 0; i < input_data.size(); ++i) {
-      if (!std::isnan(input_data[i])) {
-        sum_x[i] += input_data[i];
-        sum_x2[i] += input_data[i] * input_data[i];
-        sum_x3[i] += input_data[i] * input_data[i] * input_data[i];
-        count[i] += 1;
-      }
-    }
+    simd::nan_add_sum_cube_count(input_data.data(), sum_x.data(),
+                                 sum_x2.data(), sum_x3.data(), count.data(),
+                                 sum_x.size());
 
     if (!buffer.is_full()) {
       std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
-    for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count[i] >= 2) {
-        double mean = sum_x[i] / count[i];
-        double variance = (sum_x2[i] / count[i]) - (mean * mean);
-        if (FloatUtils::isGreater(variance, 0.0)) {
-          double stddev = std::sqrt(variance);
-          double m3 = (sum_x3[i] / count[i]) -
-              3 * mean * (sum_x2[i] / count[i]) + 2 * mean * mean * mean;
-          if (FloatUtils::isLess(stddev, 1e-9)) {
-            result[i] = std::numeric_limits<double>::quiet_NaN();
-          } else {
-            result[i] = m3 / (stddev * stddev * stddev);
-          }
-        } else {
-          result[i] = std::numeric_limits<double>::quiet_NaN();
-        }
-      } else {
-        result[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
+    simd::skew_from_moments(sum_x.data(), sum_x2.data(), sum_x3.data(),
+                            count.data(), result.data(), result.size());
   }
 
 public:
@@ -614,24 +532,16 @@ public:
     // Remove old values if the buffer is full
     if (buffer.is_full()) {
       auto old_value = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < n_stocks; ++i) {
-        if (!std::isnan(old_value[i])) {
-          sum[i] -= old_value[i];
-          sum_of_squares[i] -= old_value[i] * old_value[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_square_count(
+          old_value.data(), sum.data(), sum_of_squares.data(), count.data(),
+          sum.size());
     }
 
     // Add new values
     buffer.push(input_data);
-    for (size_t i = 0; i < n_stocks; ++i) {
-      if (!std::isnan(input_data[i])) {
-        sum[i] += input_data[i];
-        sum_of_squares[i] += input_data[i] * input_data[i];
-        count[i] += 1;
-      }
-    }
+    simd::nan_add_sum_square_count(
+        input_data.data(), sum.data(), sum_of_squares.data(), count.data(),
+        sum.size());
 
     if (!buffer.is_full()) {
       std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
@@ -643,7 +553,7 @@ public:
         double mean = sum[i] / count[i];
         double variance = (sum_of_squares[i] / count[i]) - (mean * mean);
         double stddev = std::sqrt(variance);
-        if (FloatUtils::isLess(stddev, 1e-9)) {
+        if (stddev < 1e-9) {
           result[i] = std::numeric_limits<double>::quiet_NaN();
           continue;
         }
@@ -731,59 +641,25 @@ public:
     // Remove old values if the buffer is full
     if (buffer.is_full()) {
       auto old_value = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < old_value.size(); ++i) {
-        if (!std::isnan(old_value[i])) {
-          sum_x[i] -= old_value[i];
-          sum_x2[i] -= old_value[i] * old_value[i];
-          sum_x3[i] -= old_value[i] * old_value[i] * old_value[i];
-          sum_x4[i] -=
-              old_value[i] * old_value[i] * old_value[i] * old_value[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_fourth_count(
+          old_value.data(), sum_x.data(), sum_x2.data(), sum_x3.data(),
+          sum_x4.data(), count.data(), sum_x.size());
     }
 
     // Add new values
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum_x[i] += child_output[i];
-        sum_x2[i] += child_output[i] * child_output[i];
-        sum_x3[i] += child_output[i] * child_output[i] * child_output[i];
-        sum_x4[i] += child_output[i] * child_output[i] * child_output[i] *
-            child_output[i];
-        count[i] += 1;
-      }
-    }
+    simd::nan_add_sum_fourth_count(
+        child_output.data(), sum_x.data(), sum_x2.data(), sum_x3.data(),
+        sum_x4.data(), count.data(), sum_x.size());
 
     if (!buffer.is_full()) {
       std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
-    // Calculate kurtosis
-    for (size_t i = 0; i < sum_x.size(); ++i) {
-      if (count[i] >= 2) {
-        double mean = sum_x[i] / count[i];
-        double variance = (sum_x2[i] / count[i]) - (mean * mean);
-        if (FloatUtils::isGreater(variance, 0.0)) {
-          double stddev = std::sqrt(variance);
-          double m4 = (sum_x4[i] / count[i]) -
-              4 * mean * (sum_x3[i] / count[i]) +
-              6 * mean * mean * (sum_x2[i] / count[i]) -
-              3 * mean * mean * mean * mean;
-          if (FloatUtils::isLess(stddev, 1e-9)) {
-            result[i] = std::numeric_limits<double>::quiet_NaN();
-          } else {
-            result[i] = m4 / (stddev * stddev * stddev * stddev);
-          }
-        } else {
-          result[i] = std::numeric_limits<double>::quiet_NaN();
-        }
-      } else {
-        result[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
+    simd::kurt_from_moments(sum_x.data(), sum_x2.data(), sum_x3.data(),
+                            sum_x4.data(), count.data(), result.data(),
+                            result.size());
   }
 
 public:
@@ -855,7 +731,7 @@ public:
         continue;
       }
 
-      if (FloatUtils::isLess(sum_abs[i], 1e-9)) {
+      if (sum_abs[i] < 1e-9) {
         result[i] = 0.0;
         continue;
       }
@@ -924,40 +800,18 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          sum_of_squares[i] -= replace[i] * replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_square_count(
+          replace.data(), sum.data(), sum_of_squares.data(), count.data(),
+          sum.size());
     }
 
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        sum_of_squares[i] += child_output[i] * child_output[i];
-        count[i] += 1;
-      }
-    }
-
-    std::vector<double> mean_value = std::vector<double>(count.size(), double{});
-    std::vector<double> std_value = std::vector<double>(count.size(), double{});
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        mean_value[i] = sum[i] / count[i];
-        double variance =
-            (sum_of_squares[i] - sum[i] * sum[i] / count[i]) / count[i];
-        std_value[i] = std::sqrt(variance);
-      } else {
-        mean_value[i] = std::numeric_limits<double>::quiet_NaN();
-        std_value[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
-
-    simd::safe_divide(mean_value.data(), std_value.data(), result.data(),
-                      result.size(), std::numeric_limits<double>::quiet_NaN());
+    simd::nan_add_sum_square_count(
+        child_output.data(), sum.data(), sum_of_squares.data(), count.data(),
+        sum.size());
+    simd::mean_std_ratio_from_sum_square_count(
+        sum.data(), sum_of_squares.data(), count.data(), result.data(),
+        result.size());
   }
 
 public:
@@ -1001,31 +855,16 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_count(replace.data(), sum.data(), count.data(),
+                                   sum.size());
     }
 
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        count[i] += 1;
-      }
-    }
-
-    std::vector<double> mean_value = std::vector<double>(count.size(), double{});
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        mean_value[i] = sum[i] / count[i];
-      } else {
-        mean_value[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
-    simd::safe_divide(child_output.data(), mean_value.data(), result.data(),
+    simd::nan_add_sum_count(child_output.data(), sum.data(), count.data(),
+                            sum.size());
+    simd::mean_from_sum_count(sum.data(), count.data(), result.data(),
+                              result.size());
+    simd::safe_divide(child_output.data(), result.data(), result.data(),
                       result.size(), std::numeric_limits<double>::quiet_NaN());
   }
 
@@ -1433,41 +1272,18 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          sum_of_squares[i] -= replace[i] * replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_square_count(
+          replace.data(), sum.data(), sum_of_squares.data(), count.data(),
+          sum.size());
     }
 
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        sum_of_squares[i] += child_output[i] * child_output[i];
-        count[i] += 1;
-      }
-    }
-
-    std::vector<double> mean = std::vector<double>(count.size(), double{});
-    std::vector<double> stddev = std::vector<double>(count.size(), double{});
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        mean[i] = sum[i] / count[i];
-        double variance = (sum_of_squares[i] - sum[i] * mean[i]) / count[i];
-        stddev[i] = std::sqrt(variance);
-      } else {
-        mean[i] = std::numeric_limits<double>::quiet_NaN();
-        stddev[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
-
-    std::vector<double> diff(result.size());
-    simd::subtract(child_output.data(), mean.data(), diff.data(), result.size());
-    simd::safe_divide(diff.data(), stddev.data(), result.data(), result.size(),
-                      std::numeric_limits<double>::quiet_NaN());
+    simd::nan_add_sum_square_count(
+        child_output.data(), sum.data(), sum_of_squares.data(), count.data(),
+        sum.size());
+    simd::zscore_from_sum_square_count(
+        child_output.data(), sum.data(), sum_of_squares.data(), count.data(),
+        result.data(), result.size());
   }
 
 public:
@@ -1545,8 +1361,8 @@ public:
         // Calculate correlation coefficient
         double stddev_x = std::sqrt(var_x);
         double stddev_y = std::sqrt(var_y);
-        if (FloatUtils::isGreater(stddev_x, 1e-9) &&
-            FloatUtils::isGreater(stddev_y, 1e-9)) {
+        if (stddev_x > 1e-9 &&
+            stddev_y > 1e-9) {
           result[i] = covar / (stddev_x * stddev_y);
         } else {
           result[i] = std::numeric_limits<double>::quiet_NaN();
@@ -1663,8 +1479,8 @@ public:
         // Prevent division by zero and handle numerical errors
         double stddev_x = std::sqrt(var_x);
         double stddev_y = std::sqrt(var_y);
-        if (FloatUtils::isGreater(stddev_x, 1e-9) &&
-            FloatUtils::isGreater(stddev_y, 1e-9)) {
+        if (stddev_x > 1e-9 &&
+            stddev_y > 1e-9) {
           result[i] = cov_xy / (stddev_x * stddev_y);
         } else {
           result[i] = std::numeric_limits<double>::quiet_NaN();
@@ -1749,7 +1565,7 @@ public:
 
         // 找到相同值的范围
         while (j < n &&
-               FloatUtils::isEqual(data_pairs[x_indices[j]].first, value)) {
+               data_pairs[x_indices[j]].first == value) {
           j++;
         }
 
@@ -1767,7 +1583,7 @@ public:
 
         // 找到相同值的范围
         while (j < n &&
-               FloatUtils::isEqual(data_pairs[y_indices[j]].second, value)) {
+               data_pairs[y_indices[j]].second == value) {
           j++;
         }
 
@@ -1799,8 +1615,8 @@ public:
       double stddev_x = std::sqrt(sum_x2);
       double stddev_y = std::sqrt(sum_y2);
 
-      if (FloatUtils::isGreater(stddev_x, 1e-9) &&
-          FloatUtils::isGreater(stddev_y, 1e-9)) {
+      if (stddev_x > 1e-9 &&
+          stddev_y > 1e-9) {
         result[i] = sum_xy / (stddev_x * stddev_y);
       } else {
         result[i] = std::numeric_limits<double>::quiet_NaN();
@@ -1999,7 +1815,7 @@ public:
         double var_x = sum_x2[i] / count[i] - mean_x * mean_x;
 
         // Prevent division by zero
-        if (FloatUtils::isGreater(var_x, 1e-9)) {
+        if (var_x > 1e-9) {
           result[i] = cov_xy / var_x;
         } else {
           result[i] = std::numeric_limits<double>::quiet_NaN();
@@ -2107,7 +1923,7 @@ public:
         double var_x = sum_x2[i] / count[i] - mean_x * mean_x;
 
         // Prevent division by zero
-        if (FloatUtils::isGreater(var_x, 1e-9)) {
+        if (var_x > 1e-9) {
           double beta = cov_xy / var_x;
           result[i] = mean_y - beta * mean_x;
         } else {
@@ -2218,7 +2034,7 @@ public:
         double cov_xy = (sum_xy[i] / count[i]) - (mean_x * mean_y);
         double var_x = (sum_x2[i] / count[i]) - (mean_x * mean_x);
 
-        if (FloatUtils::isGreater(var_x, 1e-9)) {
+        if (var_x > 1e-9) {
           double beta = cov_xy / var_x;
           double alpha = mean_y - beta * mean_x;
 
@@ -2228,7 +2044,7 @@ public:
               alpha * alpha + 2 * alpha * beta * mean_x +
               beta * beta * (sum_x2[i] / count[i]);
 
-          result[i] = FloatUtils::isGreater(residual_variance, 0.0)
+          result[i] = residual_variance > std::numeric_limits<double>::epsilon()
               ? std::sqrt(residual_variance)
               : std::numeric_limits<double>::quiet_NaN();
         } else {
@@ -2333,7 +2149,7 @@ public:
         double cov_xy = (sum_xy[i] / count[i]) - (mean_x * mean_y);
         double var_x = (sum_x2[i] / count[i]) - (mean_x * mean_x);
 
-        if (FloatUtils::isGreater(var_x, 1e-9)) {
+        if (var_x > 1e-9) {
           double beta = cov_xy / var_x;
           double alpha = mean_y - beta * mean_x;
 
@@ -2341,7 +2157,7 @@ public:
           double y_hat_variance = (alpha * alpha) + 2 * alpha * beta * mean_x +
               beta * beta * (sum_x2[i] / count[i]);
 
-          result[i] = FloatUtils::isGreater(y_hat_variance, 0.0)
+          result[i] = y_hat_variance > std::numeric_limits<double>::epsilon()
               ? std::sqrt(y_hat_variance)
               : std::numeric_limits<double>::quiet_NaN();
         } else {
@@ -2414,7 +2230,7 @@ public:
     }
 
     for (size_t i = 0; i < Nstock(); ++i) {
-      if (FloatUtils::isGreater(std::abs(sum_y[i]), 1e-9)) {
+      if (std::abs(sum_y[i]) > 1e-9) {
         result[i] = sum_xy[i] / sum_y[i];
       } else {
         result[i] = std::numeric_limits<double>::quiet_NaN();
@@ -2500,10 +2316,10 @@ public:
 
     // Calculate weighted standard deviation
     for (size_t i = 0; i < sum_w.size(); ++i) {
-      if (FloatUtils::isGreater(std::abs(sum_w[i]), 1e-9)) {
+      if (std::abs(sum_w[i]) > 1e-9) {
         double mean = sum_wx[i] / sum_w[i];
         double variance = (sum_wx2[i] / sum_w[i]) - (mean * mean);
-        result[i] = FloatUtils::isGreater(variance, 0.0)
+        result[i] = variance > std::numeric_limits<double>::epsilon()
             ? std::sqrt(variance)
             : std::numeric_limits<double>::quiet_NaN();
       } else {
@@ -2597,14 +2413,14 @@ public:
 
     // Calculate weighted skewness
     for (size_t i = 0; i < sum_w.size(); ++i) {
-      if (FloatUtils::isGreater(std::abs(sum_w[i]), 1e-9)) {
+      if (std::abs(sum_w[i]) > 1e-9) {
         double mean = sum_wx[i] / sum_w[i];
         double variance = (sum_wx2[i] / sum_w[i]) - (mean * mean);
-        if (FloatUtils::isGreater(variance, 0.0)) {
+        if (variance > std::numeric_limits<double>::epsilon()) {
           double stddev = std::sqrt(variance);
           double m3 = (sum_wx3[i] / sum_w[i]) -
               3 * mean * (sum_wx2[i] / sum_w[i]) + 2 * mean * mean * mean;
-          if (FloatUtils::isLess(stddev, 1e-9)) {
+          if (stddev < 1e-9) {
             result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
             result[i] = m3 / (stddev * stddev * stddev);
@@ -2738,8 +2554,8 @@ public:
 
         double sigma_x = std::sqrt(var_x);
         double sigma_y = std::sqrt(var_y);
-        if (FloatUtils::isGreater(sigma_x, 1e-9) &&
-            FloatUtils::isGreater(sigma_y, 1e-9)) {
+        if (sigma_x > 1e-9 &&
+            sigma_y > 1e-9) {
           // Normalized co-skewness: E[(X-μx)(Y-μy)²]/(σx·σy²)
           result[i] = third_moment / (sigma_x * var_y);
         } else {
@@ -2911,7 +2727,7 @@ public:
     }
 
     for (size_t i = 0; i < right_num.size(); ++i) {
-      if (FloatUtils::isGreater(std::abs(right_sum[i]), 1e-9)) {
+      if (std::abs(right_sum[i]) > 1e-9) {
         result[i] = weighted_sum[i] / right_sum[i];
       } else {
         result[i] = std::numeric_limits<double>::quiet_NaN();
@@ -3016,7 +2832,7 @@ public:
       } else {
         twap[i] = std::numeric_limits<double>::quiet_NaN();
       }
-      if (FloatUtils::isGreater(std::abs(right_sum[i]), 1e-9)) {
+      if (std::abs(right_sum[i]) > 1e-9) {
         ywap[i] = weighted_sum[i] / right_sum[i];
       } else {
         ywap[i] = std::numeric_limits<double>::quiet_NaN();
@@ -3170,27 +2986,14 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_count(replace.data(), sum.data(), count.data(),
+                                   sum.size());
     }
     buffer.push(child_output);
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        count[i] += 1;
-      }
-    }
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        result[i] = sum[i] / count[i];
-      } else {
-        result[i] = std::numeric_limits<double>::quiet_NaN();
-      }
-    }
+    simd::nan_add_sum_count(child_output.data(), sum.data(), count.data(),
+                            sum.size());
+    simd::mean_from_sum_count(sum.data(), count.data(), result.data(),
+                              result.size());
   }
 
 public:
@@ -3245,38 +3048,23 @@ public:
 
     if (buffer.is_full()) {
       auto replace = buffer.data(buffer.oldest_index());
-      for (size_t i = 0; i < replace.size(); ++i) {
-        if (!std::isnan(replace[i])) {
-          sum[i] -= replace[i];
-          sum_of_squares[i] -= replace[i] * replace[i];
-          count[i] -= 1;
-        }
-      }
+      simd::nan_subtract_sum_square_count(
+          replace.data(), sum.data(), sum_of_squares.data(), count.data(),
+          sum.size());
     }
 
     buffer.push(child_output);
-
-    for (size_t i = 0; i < child_output.size(); ++i) {
-      if (!std::isnan(child_output[i])) {
-        sum[i] += child_output[i];
-        sum_of_squares[i] += child_output[i] * child_output[i];
-        count[i] += 1;
-      }
-    }
+    simd::nan_add_sum_square_count(
+        child_output.data(), sum.data(), sum_of_squares.data(), count.data(),
+        sum.size());
 
     if (buffer.size() < 2) {
       std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
 
-    for (size_t i = 0; i < count.size(); ++i) {
-      if (count[i] > 0) {
-        double mean = sum[i] / count[i];
-        double variance = (sum_of_squares[i] - sum[i] * mean) / count[i];
-        result[i] = std::sqrt(variance);
-      } else {
-      }
-    }
+    simd::std_from_sum_square_count(sum.data(), sum_of_squares.data(),
+                                    count.data(), result.data(), result.size());
   }
 
 public:
@@ -4224,7 +4012,7 @@ public:
         double threshold = rank_trees[i].get_value(threshold_rank);
 
         // 如果当前Y值大于等于阈值，保留X值
-        if (FloatUtils::isGreaterOrEqual(right_output[i], threshold)) {
+        if (right_output[i] >= threshold) {
           result[i] = left_output[i];
         }
       }
@@ -4324,7 +4112,7 @@ public:
         // 使用get_value获取阈值
         double threshold = rank_trees[i].get_value(threshold_rank);
 
-        if (FloatUtils::isLessOrEqual(right_output[i], threshold)) {
+        if (right_output[i] <= threshold) {
           result[i] = left_output[i];
         }
       }
@@ -4377,7 +4165,7 @@ public:
         }
 
         // Only keep X if Y is up compared to previous window value
-        if (!std::isnan(prev_y) && FloatUtils::isGreater(curr_y, prev_y)) {
+        if (!std::isnan(prev_y) && curr_y > prev_y) {
           result[i] = left_output[i];
         }
       }
@@ -4433,7 +4221,7 @@ public:
         }
 
         // Only keep X if Y is down compared to previous window value
-        if (!std::isnan(prev_y) && FloatUtils::isLess(curr_y, prev_y)) {
+        if (!std::isnan(prev_y) && curr_y < prev_y) {
           result[i] = left_output[i];
         }
       }
@@ -4639,13 +4427,13 @@ public:
         double mean = topk_sum_x[i] / topk_counts[i];
         double variance = (topk_sum_x2[i] / topk_counts[i]) - (mean * mean);
 
-        if (FloatUtils::isGreater(variance, 0.0)) {
+        if (variance > std::numeric_limits<double>::epsilon()) {
           double stddev = std::sqrt(variance);
           double m3 = (topk_sum_x3[i] / topk_counts[i]) -
               3 * mean * (topk_sum_x2[i] / topk_counts[i]) +
               2 * mean * mean * mean;
 
-          if (FloatUtils::isLess(stddev, 1e-9)) {
+          if (stddev < 1e-9) {
             result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
             result[i] = m3 / (stddev * stddev * stddev);
@@ -4733,13 +4521,13 @@ public:
         double mean = botk_sum_x[i] / botk_counts[i];
         double variance = (botk_sum_x2[i] / botk_counts[i]) - (mean * mean);
 
-        if (FloatUtils::isGreater(variance, 0.0)) {
+        if (variance > std::numeric_limits<double>::epsilon()) {
           double stddev = std::sqrt(variance);
           double m3 = (botk_sum_x3[i] / botk_counts[i]) -
               3 * mean * (botk_sum_x2[i] / botk_counts[i]) +
               2 * mean * mean * mean;
 
-          if (FloatUtils::isLess(stddev, 1e-9)) {
+          if (stddev < 1e-9) {
             result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
             result[i] = m3 / (stddev * stddev * stddev);
@@ -4827,11 +4615,11 @@ public:
         double mean = topk_sum_x[i] / topk_counts[i];
         double variance = (topk_sum_x2[i] / topk_counts[i]) - (mean * mean);
 
-        if (FloatUtils::isGreater(variance, 0.0)) {
+        if (variance > std::numeric_limits<double>::epsilon()) {
           double stddev = std::sqrt(variance);
           double m3 = (topk_sum_x3[i] / topk_counts[i]);
 
-          if (FloatUtils::isLess(stddev, 1e-9)) {
+          if (stddev < 1e-9) {
             result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
             result[i] = m3 / (stddev * stddev * stddev);
@@ -4919,11 +4707,11 @@ public:
         double mean = botk_sum_x[i] / botk_counts[i];
         double variance = (botk_sum_x2[i] / botk_counts[i]) - (mean * mean);
 
-        if (FloatUtils::isGreater(variance, 0.0)) {
+        if (variance > std::numeric_limits<double>::epsilon()) {
           double stddev = std::sqrt(variance);
           double m3 = (botk_sum_x3[i] / botk_counts[i]);
 
-          if (FloatUtils::isLess(stddev, 1e-9)) {
+          if (stddev < 1e-9) {
             result[i] = std::numeric_limits<double>::quiet_NaN();
           } else {
             result[i] = m3 / (stddev * stddev * stddev);

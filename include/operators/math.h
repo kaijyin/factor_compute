@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "baseoperator.h"
-#include "utils/floatutils.h"
 #include "utils/mathutils.h"
 #include "simd/kernel.h"
 
@@ -145,10 +144,10 @@ public:
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
-    // Use standard C++ approach with FloatUtils
+    // Use standard C++ comparisons.
     for (size_t i = 0; i < child_output.size(); ++i) {
       if (std::isnan(child_output[i]) ||
-          FloatUtils::isLess(child_output[i], 0.0)) {
+          child_output[i] < 0.0) {
         result[i] = std::numeric_limits<double>::quiet_NaN();
       } else {
         result[i] = child_output[i];
@@ -167,10 +166,10 @@ public:
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
-    // Use standard C++ approach with FloatUtils
+    // Use standard C++ comparisons.
     for (size_t i = 0; i < child_output.size(); ++i) {
       if (std::isnan(child_output[i]) ||
-          FloatUtils::isGreater(child_output[i], 0.0)) {
+          child_output[i] > 0.0) {
         result[i] = std::numeric_limits<double>::quiet_NaN();
       } else {
         result[i] = child_output[i];
@@ -191,7 +190,7 @@ public:
     for (size_t i = 0; i < child_output.size(); ++i) {
       if (std::isnan(child_output[i])) {
         result[i] = std::numeric_limits<double>::quiet_NaN();
-      } else if (FloatUtils::isLess(child_output[i], 0.0)) {
+      } else if (child_output[i] < 0.0) {
         result[i] = 0.0;
       } else {
         result[i] = child_output[i];
@@ -215,7 +214,7 @@ public:
     for (int i = 0; i < nstock; ++i) {
       if (std::isnan(first_output[i])) {
         result[i] = std::numeric_limits<double>::quiet_NaN();
-      } else if (FloatUtils::isLess(first_output[i], 0.0)) {
+      } else if (first_output[i] < 0.0) {
         result[i] = third_output[i];
       } else {
         result[i] = second_output[i];
@@ -375,27 +374,10 @@ public:
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
-    // Calculate the finite-value mean explicitly.
-    double sum = 0.0;
-    size_t count = 0;
-
-    // Compute sum and count of non-NaN values
-    for (auto val : child_output) {
-      if (!std::isnan(val)) {
-        sum += val;
-        count++;
-      }
-    }
-
-    // Calculate mean, default to 0 if no valid values
-    double mean = (count > 0) ? sum / count : 0.0;
-
-    simd::copy(child_output.data(), result.data(), result.size());
-    for (size_t i = 0; i < result.size(); ++i) {
-      if (!std::isnan(result[i])) {
-        result[i] -= mean;
-      }
-    }
+    const double mean = simd::reduce_mean(child_output.data(),
+                                          child_output.size());
+    simd::demean_non_nan(child_output.data(), result.data(), result.size(),
+                         mean);
   }
 
 public:
@@ -408,30 +390,10 @@ public:
   {
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
-    // Calculate the finite-value mean explicitly.
-    double sum = 0.0;
-    size_t count = 0;
-
-    // Compute sum and count of non-NaN values
-    for (auto val : child_output) {
-      if (!std::isnan(val)) {
-        sum += val;
-        count++;
-      }
-    }
-
-    // Calculate mean, default to 0 if no valid values
-    double mean = (count > 0) ? sum / count : 0.0;
-
-    // Create result tensor
-    simd::copy(child_output.data(), result.data(), result.size());
-
-    // Replace all non-NaN values with the mean
-    for (size_t i = 0; i < result.size(); ++i) {
-      if (!std::isnan(result[i])) {
-        result[i] = mean;
-      }
-    }
+    const double mean = simd::reduce_mean(child_output.data(),
+                                          child_output.size());
+    simd::replace_non_nan(child_output.data(), result.data(), result.size(),
+                          mean);
   }
 
 public:
@@ -445,41 +407,10 @@ public:
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
-    // Calculate mean and standard deviation manually
-    double sum = 0.0;
-    size_t count = 0;
-
-    // First pass: compute mean
-    for (auto val : child_output) {
-      if (!std::isnan(val)) {
-        sum += val;
-        count++;
-      }
-    }
-
-    double mean = (count > 0) ? sum / count : 0.0;
-
-    // Second pass: compute variance
-    double sum_squared_diff = 0.0;
-    for (auto val : child_output) {
-      if (!std::isnan(val)) {
-        double diff = val - mean;
-        sum_squared_diff += diff * diff;
-      }
-    }
-
-    // Calculate standard deviation
-    double stddev = (count > 0) ? std::sqrt(sum_squared_diff / count) : 0.0;
-
-    // Create result tensor
-    simd::copy(child_output.data(), result.data(), result.size());
-
-    // Replace all non-NaN values with the standard deviation
-    for (size_t i = 0; i < result.size(); ++i) {
-      if (!std::isnan(result[i])) {
-        result[i] = stddev;
-      }
-    }
+    const double stddev = simd::reduce_std(child_output.data(),
+                                           child_output.size());
+    simd::replace_non_nan(child_output.data(), result.data(), result.size(),
+                          stddev);
   }
 
 public:
@@ -493,25 +424,10 @@ public:
     const auto child_output = input.GetColumnData();
     auto result = output.GetColumn();
 
-    // Calculate sum of non-NaN values
-    double sum = 0.0;
-
-    // Compute sum of non-NaN values
-    for (auto val : child_output) {
-      if (!std::isnan(val)) {
-        sum += val;
-      }
-    }
-
-    // Create result tensor
-    simd::copy(child_output.data(), result.data(), result.size());
-
-    // Replace all non-NaN values with the sum
-    for (size_t i = 0; i < result.size(); ++i) {
-      if (!std::isnan(result[i])) {
-        result[i] = sum;
-      }
-    }
+    const double sum = simd::reduce_sum(child_output.data(),
+                                        child_output.size());
+    simd::replace_non_nan(child_output.data(), result.data(), result.size(),
+                          sum);
   }
 
 public:
@@ -548,7 +464,7 @@ public:
       }
 
       // Avoid division by zero
-      if (FloatUtils::isGreater(max_val - min_val, 1e-9)) {
+      if (max_val - min_val > 1e-9) {
         // Apply min-max scaling to non-NaN values
         for (const auto &[value, index] : values_with_indices) {
           result[index] = (value - min_val) / (max_val - min_val);
@@ -737,7 +653,7 @@ public:
     }
 
     // Protect against division by zero
-    if (FloatUtils::isLess(sum_xx, 1e-9)) {
+    if (sum_xx < 1e-9) {
       std::fill(result.begin(), result.end(), std::numeric_limits<double>::quiet_NaN());
       return;
     }
@@ -776,7 +692,7 @@ public:
     // Single pass to collect valid values and organize by group
     for (size_t i = 0; i < group_output.size(); ++i) {
       double group = group_output[i];
-      if (!std::isnan(group) && FloatUtils::isGreaterOrEqual(group, 0.0)) {
+      if (!std::isnan(group) && group >= 0.0) {
         if (!std::isnan(x_output[i])) {
           group_values[group].emplace_back(x_output[i], i);
         } else {
@@ -827,7 +743,7 @@ public:
     // Single pass to collect valid values and organize by group
     for (size_t i = 0; i < group_output.size(); ++i) {
       double group = group_output[i];
-      if (!std::isnan(group) && FloatUtils::isGreaterOrEqual(group, 0.0)) {
+      if (!std::isnan(group) && group >= 0.0) {
         if (!std::isnan(x_output[i])) {
           group_values[group].emplace_back(x_output[i], i);
         } else {
@@ -884,7 +800,7 @@ public:
     // Single pass to collect valid values and organize by group
     for (size_t i = 0; i < group_output.size(); ++i) {
       double group = group_output[i];
-      if (!std::isnan(group) && FloatUtils::isGreaterOrEqual(group, 0.0)) {
+      if (!std::isnan(group) && group >= 0.0) {
         if (!std::isnan(x_output[i])) {
           group_values[group].emplace_back(x_output[i], i);
         } else {
@@ -916,7 +832,7 @@ public:
 
       // Min-max scaling to [0, 1]
       double range = max_val - min_val;
-      if (FloatUtils::isGreater(range, 1e-9)) {
+      if (range > 1e-9) {
         for (const auto &[value, index] : values) {
           result[index] = (value - min_val) / range;
         }
@@ -952,7 +868,7 @@ public:
     // Single pass to collect valid values and organize by group
     for (size_t i = 0; i < group_output.size(); ++i) {
       double group = group_output[i];
-      if (!std::isnan(group) && FloatUtils::isGreaterOrEqual(group, 0.0)) {
+      if (!std::isnan(group) && group >= 0.0) {
         if (!std::isnan(x_output[i])) {
           group_values[group].emplace_back(x_output[i], i);
         } else {
@@ -989,7 +905,7 @@ public:
       double stddev = std::sqrt(sum_sq_diff / values.size());
 
       // Apply zscore normalization
-      if (FloatUtils::isGreater(stddev, 1e-9)) {
+      if (stddev > 1e-9) {
         for (const auto &[value, index] : values) {
           result[index] = (value - mean) / stddev;
         }
@@ -1023,7 +939,7 @@ public:
     // Single pass to collect valid values and organize by group
     for (size_t i = 0; i < group_output.size(); ++i) {
       double group = group_output[i];
-      if (!std::isnan(group) && FloatUtils::isGreaterOrEqual(group, 0.0)) {
+      if (!std::isnan(group) && group >= 0.0) {
         if (!std::isnan(x_output[i])) {
           group_values[group].emplace_back(x_output[i], i);
         } else {
@@ -1076,7 +992,7 @@ public:
     // Single pass to collect valid values and organize by group
     for (size_t i = 0; i < group_output.size(); ++i) {
       double group = group_output[i];
-      if (!std::isnan(group) && FloatUtils::isGreaterOrEqual(group, 0.0)) {
+      if (!std::isnan(group) && group >= 0.0) {
         if (!std::isnan(x_output[i])) {
           group_values[group].emplace_back(x_output[i], i);
         } else {
@@ -1128,7 +1044,7 @@ public:
     // Single pass to collect valid values and organize by group
     for (size_t i = 0; i < group_output.size(); ++i) {
       double group = group_output[i];
-      if (!std::isnan(group) && FloatUtils::isGreaterOrEqual(group, 0.0)) {
+      if (!std::isnan(group) && group >= 0.0) {
         if (!std::isnan(x_output[i])) {
           group_values[group].emplace_back(x_output[i], i);
         } else {
@@ -1190,7 +1106,7 @@ public:
     for (size_t i = 0; i < mask_output.size(); ++i) {
       double mask_value = mask_output[i];
       if (std::isnan(mask_value) ||
-          FloatUtils::isLessOrEqual(mask_value, 0.0)) {
+          mask_value <= 0.0) {
         result[i] = std::numeric_limits<double>::quiet_NaN();
       }
       // Otherwise, keep the original x_output value
@@ -1215,9 +1131,9 @@ public:
       double x = child_output[i];
       if (!std::isnan(x)) {
         // Compute sign of the input
-        double sign_x = (FloatUtils::isGreater(x, 0.0))
+        double sign_x = (x > 0.0)
             ? 1.0
-            : ((FloatUtils::isLess(x, 0.0)) ? -1.0 : 0.0);
+            : ((x < 0.0) ? -1.0 : 0.0);
 
         // Compute log1p(abs(x))*sign(x)
         result[i] = std::log1p(std::abs(x)) * sign_x;
@@ -1242,9 +1158,9 @@ public:
     for (size_t i = 0; i < child_output.size(); ++i) {
       double x = child_output[i];
       if (!std::isnan(x)) {
-        result[i] = (FloatUtils::isGreater(x, 0.0))
+        result[i] = (x > 0.0)
             ? 1.0
-            : ((FloatUtils::isLess(x, 0.0)) ? -1.0 : 0.0);
+            : ((x < 0.0) ? -1.0 : 0.0);
       }
       // Otherwise keep as NaN
     }

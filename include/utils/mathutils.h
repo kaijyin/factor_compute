@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "floatutils.h"
 #include "matrix_view.h"
 #include "simd/kernel.h"
 
@@ -49,7 +48,7 @@ template <typename E, typename T> E &power_in_place(E &values, T exponent)
   rank_in_place(values);
   for (auto &value : values) {
     value -= T{0.5};
-    if (!FloatUtils::isEqual<T>(exponent, T{1}))
+    if (std::abs(exponent - T{1}) >= std::numeric_limits<T>::epsilon())
       value = std::copysign(std::pow(std::abs(value), exponent), value);
   }
   return values;
@@ -65,7 +64,7 @@ template <typename E, typename T> E &scaleToBook_in_place(E &values, T book)
 {
   T current{};
   for (T value : values) if (!std::isnan(value)) current += std::abs(value);
-  if (!FloatUtils::isEqual<T>(current, T{}))
+  if (std::abs(current) >= std::numeric_limits<T>::epsilon())
     for (auto &value : values) value *= book / current;
   return values;
 }
@@ -88,7 +87,8 @@ template <typename E> E &normalize_in_place(E &values, bool use_std = true)
   const T stddev = count ? std::sqrt(variance / static_cast<T>(count)) : T{};
   for (auto &value : values) {
     value -= mean;
-    if (use_std && FloatUtils::isNotEqual<T>(stddev, T{})) value /= stddev;
+    if (use_std &&
+        std::abs(stddev) >= std::numeric_limits<T>::epsilon()) value /= stddev;
   }
   return values;
 }

@@ -1290,7 +1290,7 @@ TEST(ts_rankcorr, test)
 
         // 找到相同值的范围
         while (k < n &&
-               FloatUtils::isEqual(data_pairs[x_indices[k]].first, value)) {
+               data_pairs[x_indices[k]].first == value) {
           k++;
         }
 
@@ -1318,7 +1318,7 @@ TEST(ts_rankcorr, test)
 
         // 找到相同值的范围
         while (k < n &&
-               FloatUtils::isEqual(data_pairs[y_indices[k]].second, value)) {
+               data_pairs[y_indices[k]].second == value) {
           k++;
         }
 
@@ -1350,8 +1350,7 @@ TEST(ts_rankcorr, test)
       double stddev_x = std::sqrt(sum_x2);
       double stddev_y = std::sqrt(sum_y2);
 
-      if (FloatUtils::isGreater(stddev_x, 1e-9) &&
-          FloatUtils::isGreater(stddev_y, 1e-9)) {
+      if (stddev_x > 1e-9 && stddev_y > 1e-9) {
         expected[j] = sum_xy / (stddev_x * stddev_y);
       } else {
         expected[j] = std::numeric_limits<double>::quiet_NaN();
@@ -1956,7 +1955,7 @@ TEST(ts_wstd, test)
       if (std::abs(sum_w) > 1e-10) {
         double mean = sum_wx / sum_w;
         double variance = (sum_wx2 / sum_w) - (mean * mean);
-        expected[j] = FloatUtils::isGreater(variance, 0.0)
+        expected[j] = variance > std::numeric_limits<double>::epsilon()
             ? std::sqrt(variance)
             : std::numeric_limits<double>::quiet_NaN();
       } else {
@@ -2029,12 +2028,12 @@ TEST(ts_wskew, test)
       if (std::abs(sum_w) > 1e-10) {
         double mean = sum_wx / sum_w;
         double variance = (sum_wx2 / sum_w) - (mean * mean);
-        if (FloatUtils::isGreater(variance, 0.0)) {
+        if (variance > std::numeric_limits<double>::epsilon()) {
           double stddev = std::sqrt(variance);
           double m3 = (sum_wx3 / sum_w) - 3 * mean * (sum_wx2 / sum_w) +
               2 * mean * mean * mean;
           double stddev3 = stddev * stddev * stddev;
-          if (FloatUtils::isLess(stddev3, 1e-10)) {
+          if (stddev3 < 1e-10) {
             expected[j] = std::numeric_limits<double>::quiet_NaN();
           } else {
             expected[j] = m3 / stddev3;
