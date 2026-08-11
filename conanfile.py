@@ -20,12 +20,14 @@ class FactorComputeConan(ConanFile):
         "with_python": [True, False],
         "with_tests": [True, False],
         "with_ortools": [True, False],
+        "with_lto": [True, False],
     }
     default_options = {
         "with_benchmarks": True,
         "with_python": True,
         "with_tests": True,
         "with_ortools": True,
+        "with_lto": True,
     }
     exports_sources = (
         "CMakeLists.txt",
@@ -57,6 +59,9 @@ class FactorComputeConan(ConanFile):
         toolchain.cache_variables["BUILD_TESTS"] = self.options.with_tests
         toolchain.cache_variables["FACTOR_COMPUTE_WITH_ORTOOLS"] = (
             self.options.with_ortools
+        )
+        toolchain.cache_variables["FACTOR_COMPUTE_ENABLE_LTO"] = (
+            self.options.with_lto
         )
         toolchain.generate()
 
@@ -120,6 +125,10 @@ class FactorComputeConan(ConanFile):
         self.cpp_info.includedirs = ["include/factor_compute"]
         self.cpp_info.libs = ["factor_compute"]
         self.cpp_info.cxxflags = ["-march=native"]
+        if self.settings.build_type == "Release" and self.options.with_lto:
+            self.cpp_info.cxxflags.append("-flto=auto")
+            self.cpp_info.exelinkflags = ["-flto=auto"]
+            self.cpp_info.sharedlinkflags = ["-flto=auto"]
         if self.options.with_python:
             self.runenv_info.prepend_path(
                 "PYTHONPATH", os.path.join(self.package_folder, "lib", "python")

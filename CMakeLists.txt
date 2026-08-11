@@ -35,6 +35,21 @@ option(FACTOR_OPERATOR_ALWAYS_INLINE
        "Force operator Update methods to inline into Execute" ON)
 option(FACTOR_COMPUTE_WITH_ORTOOLS
        "Enable OR-Tools CP-SAT subgraph partitioning" ON)
+option(FACTOR_COMPUTE_ENABLE_LTO
+       "Enable link-time optimization for Release builds" ON)
+
+if(FACTOR_COMPUTE_ENABLE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(
+        RESULT FACTOR_COMPUTE_LTO_SUPPORTED
+        OUTPUT FACTOR_COMPUTE_LTO_ERROR
+        LANGUAGES CXX)
+    if(NOT FACTOR_COMPUTE_LTO_SUPPORTED)
+        message(FATAL_ERROR
+            "Release LTO was requested but is unsupported: "
+            "${FACTOR_COMPUTE_LTO_ERROR}")
+    endif()
+endif()
 
 # Conan only provides non-numeric infrastructure dependencies.
 find_package(cereal CONFIG REQUIRED)
@@ -76,6 +91,12 @@ if(FACTOR_COMPUTE_WITH_ORTOOLS)
         )
         FetchContent_MakeAvailable(ortools)
     endif()
+endif()
+
+if(FACTOR_COMPUTE_ENABLE_LTO)
+    # Initialize the project targets below, but not fetched dependencies, with
+    # Release-only LTO.
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 endif()
 
 # 添加源文件
